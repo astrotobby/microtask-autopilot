@@ -25,7 +25,7 @@ def opp(n=1, **kw):
             "summary": "Build n8n workflows and Python APIs with Claude Code. Skills test required. Submit your GitHub portfolio.",
             "kenya_eligibility": "kenya_explicitly_eligible", "payment_display": "USD 40/hour", "payment_usd_per_hour": 40,
             "published": (NOW - timedelta(days=1)).isoformat(), "status": "open", "category": "ai-engineering",
-            "skills": ["Python"], "countries": ["KE"], "deadline": (NOW + timedelta(days=10)).isoformat()}
+            "skills": ["Python"], "countries": ["KE"], "deadline": (datetime.now(timezone.utc) + timedelta(days=10)).isoformat()}
     base.update(kw)
     return base
 
@@ -282,6 +282,26 @@ class ReminderTests(Base):
         self.submit(app, real_now.date().isoformat())
         self.generate(real_now + timedelta(days=1))
         self.assertTrue(all(r["status"] == "dismissed" for r in self.reminders_for("deadline")))
+
+    def test_expired_opportunity_dismisses_deadlines_and_never_reappears_in_actions(self):
+        app = self.application(deadline=(NOW + timedelta(days=5)).isoformat())
+        self.generate(NOW)
+        self.assertTrue(self.reminders_for("deadline"))
+        with db.tx(self.conn):
+            self.conn.execute("UPDATE opportunities SET status='expired' WHERE url=?", (app["opportunity_url"],))
+        self.generate(NOW + timedelta(hours=1))
+        self.assertTrue(all(r["status"] == "dismissed" for r in self.reminders_for("deadline")))
+        items = actions.persist_today(self.conn, NOW + timedelta(hours=1))
+        self.assertFalse(any(i["kind"] == "reminder:deadline" for i in items))
+
+    def test_no_new_deadline_or_assessment_reminders_for_an_expired_listing(self):
+        app = self.application(deadline=(NOW + timedelta(days=5)).isoformat())
+        with db.tx(self.conn):
+            self.conn.execute("UPDATE opportunities SET status='expired' WHERE url=?", (app["opportunity_url"],))
+        made = self.generate(NOW)
+        self.assertEqual(made["deadline"], 0)
+        self.assertEqual(made["assessment"], 0)
+        self.assertEqual(self.reminders_for("deadline"), [])
 
     def test_assessment_reminder_comes_from_the_listing(self):
         self.application()

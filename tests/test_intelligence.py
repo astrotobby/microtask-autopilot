@@ -90,9 +90,11 @@ class RequirementTests(unittest.TestCase):
     def test_no_gaps_when_nothing_is_required(self):
         self.assertEqual(ig.qualification_gaps(ig.extract_requirements("Simple data entry"), PROFILE), [])
 
-    def test_profile_does_not_claim_a_degree_or_ios_device(self):
+    def test_profile_confirms_bbit_award_and_does_not_claim_an_ios_device(self):
         self.assertFalse(PROFILE["devices"]["ios_available"])
-        self.assertTrue(any("degree" in x.lower() for x in PROFILE["not_established"]))
+        education = next(x for x in PROFILE["education"] if "BBIT" in x["qualification"])
+        self.assertEqual(education["award"], "Second Class Honours, Upper Division")
+        self.assertEqual(education["awarded_date"], "April 2023")
 
 
 class ScoringTests(unittest.TestCase):

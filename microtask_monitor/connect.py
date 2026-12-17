@@ -1,4 +1,4 @@
-"""Local, terminal-only management of platform API keys in Windows Credential Manager.
+﻿"""Local, terminal-only management of platform API keys in Windows Credential Manager.
 
 Only for a platform that issues YOU an API key for a documented API. Website passwords are never stored here:
 sign in yourself in the dedicated browser window from the dashboard's Connections tab.
@@ -56,7 +56,7 @@ def main(argv: list[str], store=None, ask=getpass.getpass, out=print, clipboard=
         out(__doc__)
         return 2
     pid, name = argv[1], argv[2]
-    owner = pid in ("owner_whop", "owner_gmail", "owner_youtube")   # YOUR OWN business accounts (owner lane), not worker platforms
+    owner = pid in ("owner_whop", "owner_gmail", "owner_youtube", "owner_zoho", "owner_cloudflare")   # YOUR OWN business accounts (owner lane), not worker platforms
     if pid not in caps and not owner:
         out(f"Unknown platform '{pid}'")
         return 2
@@ -70,8 +70,8 @@ def main(argv: list[str], store=None, ask=getpass.getpass, out=print, clipboard=
     if not value.strip():
         out("Empty value: nothing stored.")
         return 1
-    if pid == "owner_gmail":
-        value = value.replace(" ", "")               # Google shows app passwords in groups of four
+    if pid in ("owner_gmail", "owner_zoho"):
+        value = value.replace(" ", "")               # providers may display app passwords grouped for readability
     store.set(pid, name, value.strip())
     if clear:
         clear()

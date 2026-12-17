@@ -1,4 +1,4 @@
-"""The standard PlatformAdapter interface, one instance per registered platform (all 25), without a special case in the
+"""The standard PlatformAdapter interface, one instance per registered platform, without a special case in the
 orchestrator for any of them.
 
 Every method returns a structured result: {"supported": bool, "ok": bool, "reason": str, ...}. A method a platform does

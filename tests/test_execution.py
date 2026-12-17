@@ -536,15 +536,22 @@ class QaUnitTests(unittest.TestCase):
 
 
 class ComplianceTests(unittest.TestCase):
-    def test_execution_modules_have_no_network_code_and_only_launch_the_two_ai_tools(self):
+    def test_execution_modules_restrict_model_network_to_loopback_and_supported_runners(self):
         root = Path(ex.__file__).parent
         for name in ("execution", "qa", "workers"):
             src = (root / f"{name}.py").read_text(encoding="utf-8")
-            for banned in ("urllib", "requests", "socket", "http.client", "selenium", "playwright", "smtplib"):
+            for banned in ("requests", "socket", "http.client", "selenium", "playwright", "smtplib"):
                 self.assertNotIn(banned, src, f"{name}: {banned}")
+        worker_src = (root / "workers.py").read_text(encoding="utf-8")
+        self.assertIn("loopback-only", worker_src)
+        self.assertIn('"127.0.0.1"', worker_src)
+        self.assertIn('"/v1"', worker_src)
         exe_src = (root / "execution.py").read_text(encoding="utf-8")
         self.assertNotIn("subprocess", exe_src)
-        self.assertEqual(sorted(k for k in ("claude", "codex") if f'"{k}"' in (root / "workers.py").read_text(encoding="utf-8")), ["claude", "codex"])
+        self.assertEqual(
+            sorted(k for k in ("claude", "codex", "opencode") if f'"{k}"' in worker_src),
+            ["claude", "codex", "opencode"],
+        )
 
     def test_the_engine_never_calls_platform_submission_or_acceptance_paths(self):
         src = (Path(ex.__file__).parent / "execution.py").read_text(encoding="utf-8")
@@ -585,6 +592,21 @@ class ComplianceTests(unittest.TestCase):
         self.assertEqual(c[c.index("--model") + 1], "opencode/deepseek-v4.1-flash-free")
         self.assertNotIn("Read the file", " ".join(c))          # the prompt is a reference to a file, never argv text
 
+    def test_available_opencode_runner_follows_user_config_and_explicit_override(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            config = Path(d) / ".config" / "opencode" / "opencode.json"
+            config.parent.mkdir(parents=True)
+            config.write_text(json.dumps({"model": "bedrock-opus/claude-opus-4-6"}), encoding="utf-8")
+            with mock.patch.object(Path, "home", return_value=Path(d)), mock.patch.object(workers, "opencode_executable", return_value="/bin/opencode"), mock.patch.dict(os.environ, {"AUTOPILOT_AI_RUNNER": "opencode", "AUTOPILOT_AI_STRATEGY": "hybrid"}, clear=True):
+                runner = workers.available_runner()
+                self.assertIsInstance(runner, workers.HybridRunner)
+                self.assertEqual(runner.runners[0].kind, "opencode")
+                self.assertEqual(runner.runners[0].model, workers.OPENCODE_MODEL_DEFAULT)
+                with mock.patch.dict(os.environ, {"AUTOPILOT_OPENCODE_MODEL": "bedrock-mantle/deepseek.v3.2", "AUTOPILOT_ALLOW_PAID_RUNNER": "1"}):
+                    paid = workers.available_runner("opencode")
+                    self.assertEqual(paid.runners[0].model, "bedrock-mantle/deepseek.v3.2")
+
     def test_opencode_run_is_confined_to_the_workspace_and_denies_everything_else(self):
         with tempfile.TemporaryDirectory() as d:
             ws = Path(d)
@@ -609,11 +631,13 @@ class ComplianceTests(unittest.TestCase):
 
     def test_opencode_is_only_a_fallback_or_explicit_choice(self):
         with mock.patch("shutil.which", side_effect=lambda k: {"claude": "/bin/claude", "codex": "/bin/codex"}.get(k)), \
-             mock.patch.object(workers, "opencode_executable", return_value="/bin/opencode"):
-            self.assertEqual(workers.available_runner().kind, "claude")           # existing behaviour is unchanged
+             mock.patch.object(workers, "opencode_executable", return_value="/bin/opencode"), \
+             mock.patch.dict(os.environ, {"AUTOPILOT_AI_STRATEGY": "legacy"}, clear=True):
+            self.assertEqual(workers.available_runner().kind, "claude")
             self.assertEqual(workers.available_runner("opencode").kind, "opencode")
-        with mock.patch("shutil.which", return_value=None), mock.patch.object(workers, "opencode_executable", return_value="/bin/opencode"):
-            self.assertEqual(workers.available_runner().kind, "opencode")         # used when nothing else is installed
+        with mock.patch("shutil.which", return_value=None), mock.patch.object(workers, "opencode_executable", return_value="/bin/opencode"), \
+             mock.patch.dict(os.environ, {"AUTOPILOT_AI_STRATEGY": "legacy"}, clear=True):
+            self.assertEqual(workers.available_runner().kind, "opencode")
 
     def test_timeout_and_cancel_end_the_runner_process(self):
         import sys

@@ -256,6 +256,9 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
             return {"ok": True, **opportunity_intelligence(conn)}
         if head == "health":
             return {"ok": True, **system_health(conn)}
+        if head == "crm":
+            from microtask_monitor import employer_crm
+            return {"ok": True, **employer_crm.view(conn)}
         if head == "earnings":
             return {"ok": True, **ledger.earnings_overview(conn)}
         if head == "tasks" and n == 3 and rest[2] == "submission":
@@ -297,6 +300,17 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
     if method == "POST" and rest == ["email", "import"]:
         from microtask_monitor import email_discovery as ed
         return {"ok": True, "result": ed.import_messages(conn, ed.EmlFolder().fetch(), "eml_folder")}
+    if method == "POST" and rest == ["crm", "sync"]:
+        if not control.settings(conn).get("email_monitor_enabled"):
+            raise EngineApiError(409, "Enable read-only Gmail monitoring in Automation Settings before syncing the employer CRM")
+        try:
+            from microtask_monitor import employer_crm, outreach
+            cfg = outreach.load_config()
+            mailer = outreach.Mailer(cfg["from_address"], api.store, config=cfg)
+            result = employer_crm.sync_mailbox(conn, mailer)
+        except Exception as exc:  # noqa: BLE001 - surface a clear setup error; no message is sent
+            raise EngineApiError(409, f"Employer CRM sync did not complete: {type(exc).__name__}: {str(exc)[:180]}")
+        return {"ok": True, "result": result, **employer_crm.view(conn)}
     if method == "POST":
         if rest == ["stop"]:
             return {"ok": True, "kill_switch": control.engage_stop(conn, str(body.get("reason") or "Stopped by you from the dashboard"))}

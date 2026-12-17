@@ -81,6 +81,7 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   <button data-tab="daily">Daily Earning Opportunities</button>
   <button data-tab="opportunities">Opportunities</button>
   <button data-tab="applications">Applications</button>
+  <button data-tab="employer-crm">Employer CRM</button>
   <button data-tab="tasks">Tasks</button>
   <button data-tab="whop">Whop Workforce</button>
   <button data-tab="earnings">Earnings</button>
@@ -150,6 +151,19 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   </div>
   <div class="section-head"><h2 id="oppCount">0 opportunities</h2><div class="row" style="flex:0 0 auto"><button class="btn small" id="oppPrev">← Prev</button><span class="muted" id="oppPage"></span><button class="btn small" id="oppNext">Next →</button></div></div>
   <div id="opportunityTable" class="table-wrap"></div>
+ </section>
+
+ <section id="employer-crm" class="panel">
+  <h1>Employer CRM</h1>
+  <p class="muted">Read-only Gmail sync for job and application conversations. Contacts and threads are deduplicated, matched to local applications where the subject is a strong fit, and used to update reply history. This screen never sends email.</p>
+  <div class="card" style="margin:12px 0">
+   <div class="row"><div><strong>Gmail CRM sync</strong><div class="muted" id="crmSyncStatus">No sync run recorded yet.</div></div><button class="btn primary" id="crmSyncNow" onclick="syncEmployerCrm()">Sync Gmail now</button></div>
+  </div>
+  <div class="grid" id="crmCards"></div>
+  <div class="section-head"><h2>Recent employer conversations</h2><span class="muted">Latest 100</span></div>
+  <div id="crmThreads" class="table-wrap"></div>
+  <div class="section-head"><h2>Employer contacts</h2><span class="muted">Deduplicated by email address</span></div>
+  <div id="crmContacts" class="table-wrap"></div>
  </section>
 
  <section id="applications" class="panel">
@@ -1388,7 +1402,44 @@ async function bizPayment(id) { const amount = Number(prompt("Amount received (U
 async function bizCost() { const kind = prompt("Kind: platform_fee, payment_fee, tool, operating, refund"); if (!kind) return; const amount = Number(prompt("Amount (USD)")); const note = prompt("Note") || ""; await bizDo(() => api("POST", "/api/business/costs", {kind, amount, note}), "Cost recorded"); }
 async function bizRetainer(id) { const evidence = prompt("Where did the client agree to the retainer?"); if (evidence) await bizDo(() => api("POST", "/api/business/retainers/" + id + "/activate", {evidence}), "Retainer active"); }
 async function bizBuildSite() { const r = await bizDo(() => api("POST", "/api/business/portfolio/build", {}), "Website built"); if (r) toast(r.path + (r.contact_email ? "" : " — add a contact email before publishing")); }
-Object.assign(loaders, {business: loadBusiness, access: loadAccess, owner: loadOwner, control: loadControl, pmanager: loadPManager, pipeline: loadPipeline, autopilot: loadAutopilot, submissions: loadSubmissions, ledger: loadLedger, automation: loadAutomation});
+async function loadEmployerCrm() {
+  const d = await act(() => api("GET", "/api/engine/crm")); if (!d) return;
+  const s = d.summary || {}, sync = d.sync || {};
+  E("crmCards").innerHTML = [
+    card("Employer contacts", s.contacts || 0),
+    card("Conversations", s.conversations || 0),
+    card("Awaiting employer reply", s.awaiting_reply || 0),
+    card("Needs your review", s.needs_action || 0),
+    card("Applications matched", s.matched_applications || 0)
+  ].join("");
+  const syncMode = sync.incremental ? "incremental UID sync" : "initial 90-day backfill";
+  const fetched = "fetched " + (sync.inbox_fetched || 0) + " inbox / " + (sync.sent_fetched || 0) + " sent";
+  E("crmSyncStatus").textContent = sync.last_sync_at
+    ? "Last read-only sync: " + when(sync.last_sync_at) + " · " + syncMode + " · " + fetched + " · " + (sync.imported || 0) + " new messages · " + (sync.duplicates || 0) + " duplicates · " + (sync.ignored || 0) + " unrelated"
+    : "No sync yet. Enable read-only Gmail monitoring in Automation Settings to start.";
+  E("crmThreads").innerHTML = table(["Last activity", "Contact", "Application", "Conversation", "State", "Latest message"],
+    (d.threads || []).map(t => {
+      const cls = t.status === "needs_action" ? "warn" : t.status === "replied" ? "ok" : "";
+      const msg = t.last_message ? t.last_message.snippet : "";
+      return "<tr><td>" + when(t.last_message_at) + "</td><td><b>" + esc(t.display_name || t.contact_email) + "</b><div class='muted'>" + esc(t.contact_email) + "</div></td>" +
+        "<td>" + (t.application_title ? esc(t.application_title) : "<b>Email application</b><div class='muted'>not linked to a task listing</div>") + "</td><td>" + esc(t.subject) + "</td><td>" + tag(t.status, cls) + '<div class="muted">' + esc(t.last_category || "") + "</div></td>" +
+        '<td class="muted">' + esc(msg) + "</td></tr>";
+    }), "No employer conversations have been synced yet.");
+  E("crmContacts").innerHTML = table(["Contact", "Email", "Domain", "Last message", "Messages", "Contact status"],
+    (d.contacts || []).map(c => "<tr><td>" + esc(c.display_name || "—") + "</td><td>" + esc(c.email) + "</td><td>" + esc(c.domain) +
+      "</td><td>" + when(c.last_message_at) + "</td><td>" + c.message_count + "</td><td>" + tag(c.do_not_contact ? "do not contact" : "active", c.do_not_contact ? "bad" : "ok") + "</td></tr>"),
+    "No employer contacts yet.");
+}
+async function syncEmployerCrm() {
+  const btn = E("crmSyncNow"); btn.disabled = true; btn.textContent = "Syncing…";
+  try {
+    const r = await act(() => api("POST", "/api/engine/crm/sync", {}), "Read-only employer CRM sync finished");
+    if (r) loadEmployerCrm();
+  } finally {
+    btn.disabled = false; btn.textContent = "Sync Gmail now";
+  }
+}
+Object.assign(loaders, {business: loadBusiness, access: loadAccess, owner: loadOwner, control: loadControl, pmanager: loadPManager, pipeline: loadPipeline, autopilot: loadAutopilot, submissions: loadSubmissions, ledger: loadLedger, automation: loadAutomation, "employer-crm": loadEmployerCrm});
 document.addEventListener("DOMContentLoaded", () => { refreshStop(); setInterval(refreshStop, 30000); });
 if (document.readyState !== "loading") refreshStop();
 E("it_platform").innerHTML = '<option value="direct_client">Direct client work (my own client)</option>' + PLATFORMS.map(p => '<option value="' + p.id + '">' + esc(p.name) + "</option>").join("");

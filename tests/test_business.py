@@ -592,9 +592,9 @@ class ApiSiteDashboardTests(Base):
 class PreservationTests(Base):
     def test_migration_is_additive_and_the_27_platforms_remain(self):
         from microtask_monitor import policy
-        self.assertEqual(db.user_version(self.conn), 12)
+        self.assertEqual(db.user_version(self.conn), db.LATEST_VERSION)
         tables = {r[0] for r in self.conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        self.assertTrue({"assignments", "payments", "opportunities", "outreach_leads", "biz_leads", "biz_projects", "biz_invoices", "biz_audit"} <= tables)
+        self.assertTrue({"assignments", "payments", "opportunities", "outreach_leads", "biz_leads", "biz_projects", "biz_invoices", "biz_audit", "employer_contacts", "employer_threads", "employer_messages"} <= tables)
         self.assertEqual(len(policy.load_capabilities()), 27)
 
     def test_business_modules_stay_within_their_bounds(self):

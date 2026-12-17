@@ -2,16 +2,16 @@
 
 Two kinds of worker:
 * deterministic local workers (no AI): ``DataWorker`` applies a spec you supply to CSV data;
-* agent workers (software, writing, evaluation, content, automation): hand the real instructions to a local AI coding
-  tool (Claude Code, Codex CLI, or the OpenCode CLI, using your own existing sign-in) running inside the job's isolated
-  workspace.
+* agent workers (software, writing, evaluation, content, automation): use Claude Code, Codex CLI or OpenCode
+  inside the isolated workspace, with an optional loopback-only Qwen API fallback that has workspace-scoped file tools.
 
 Agent workers are only ever started when AI help is recorded as permitted for the task AND you approved that run.
-Nothing here contacts a work platform; the AI tool's own network access is the tool's, not this program's.
+Nothing here contacts a work platform. The Qwen adapter only connects to a validated loopback model endpoint.
 """
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 import os
@@ -19,6 +19,9 @@ import re
 import shutil
 import subprocess
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -187,24 +190,363 @@ class CliRunner:
         return RunResult(proc.returncode, "".join(chunks))
 
 
-def available_runner(preferred: str | None = None) -> CliRunner | None:
-    if os.environ.get("AUTOPILOT_RUNTIME", "").lower() == "cloud":
-        # A cloud CLI must be separately opted in and have a dedicated API credential.
-        # Never assume the local Windows/ChatGPT sign-in exists in the container.
+def opencode_model() -> str:
+    """Resolve the free-first model without inheriting a paid global OpenCode selection."""
+    override = os.environ.get("AUTOPILOT_OPENCODE_MODEL", "").strip()
+    if override:
+        model = override
+    else:
+        model = ""
+        try:
+            home = Path.home()
+        except (RuntimeError, OSError):
+            home = Path(os.environ.get("USERPROFILE") or os.environ.get("HOME") or Path.cwd())
+        config_override = os.environ.get("OPENCODE_CONFIG", "").strip()
+        config_path = Path(config_override) if config_override else home / ".config" / "opencode" / "opencode.json"
+        try:
+            config = json.loads(config_path.read_text(encoding="utf-8-sig"))
+            if isinstance(config, dict) and isinstance(config.get("model"), str):
+                model = config["model"].strip()
+        except (OSError, ValueError, TypeError):
+            pass
+        model = model or OPENCODE_MODEL_DEFAULT
+    if os.environ.get("AUTOPILOT_ALLOW_PAID_RUNNER") != "1" and not model.rsplit("/", 1)[-1].endswith("-free"):
+        return OPENCODE_MODEL_DEFAULT
+    return model
+
+
+
+class LocalQwenRunner:
+    """Loopback-only OpenAI-compatible Qwen runner with workspace-scoped file tools.
+
+    It can inspect task inputs and write deliverables, but it cannot run shell commands,
+    access the public network, or write outside output/.
+    """
+
+    name = "local-qwen"
+    kind = "qwen"
+
+    TOOL_DEFINITIONS = [
+        {"type": "function", "function": {
+            "name": "list_files", "description": "List workspace files, optionally under a relative directory.",
+            "parameters": {"type": "object", "properties": {"path": {"type": "string", "default": "."}},
+                           "required": [], "additionalProperties": False}}},
+        {"type": "function", "function": {
+            "name": "read_file", "description": "Read a UTF-8 text file in the workspace (never secrets or environment files).",
+            "parameters": {"type": "object", "properties": {"path": {"type": "string"}},
+                           "required": ["path"], "additionalProperties": False}}},
+        {"type": "function", "function": {
+            "name": "write_output", "description": "Write a UTF-8 deliverable under output/. Path is relative to output/.",
+            "parameters": {"type": "object", "properties": {
+                "path": {"type": "string"}, "content": {"type": "string"}},
+                "required": ["path", "content"], "additionalProperties": False}}},
+    ]
+
+    def __init__(self, base_url: str, api_key: str, model: str, max_tokens: int = 768):
+        parsed = urllib.parse.urlsplit(base_url.strip())
+        if (parsed.scheme not in {"http", "https"} or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+                or parsed.username or parsed.password or parsed.query or parsed.fragment
+                or parsed.path.rstrip("/") != "/v1"):
+            raise ValueError("Local Qwen must use a loopback-only /v1 endpoint.")
+        if not api_key.strip() or not model.strip():
+            raise ValueError("Local Qwen API key and model are required.")
+        self.endpoint = base_url.rstrip("/") + "/chat/completions"
+        self.api_key, self.model = api_key.strip(), model.strip()
+        self.max_tokens = max(128, min(int(max_tokens), 2048))
+
+    @classmethod
+    def from_environment(cls):
+        base_url = os.environ.get("AUTOPILOT_LLAMACPP_URL", "").strip()
+        api_key = os.environ.get("AUTOPILOT_LLAMACPP_API_KEY") or os.environ.get("QWEN_LOCAL_API_KEY", "")
+        model = os.environ.get("AUTOPILOT_LLAMACPP_MODEL", "qwen3-0.6b")
+        if not base_url or not api_key:
+            return None
+        try:
+            return cls(base_url, api_key, model,
+                       int(os.environ.get("AUTOPILOT_LOCAL_QWEN_MAX_TOKENS", "768")))
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _inside(base: Path, relative: str) -> Path:
+        raw = str(relative or "").strip().replace("\\", "/")
+        if not raw or raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
+            raise ValueError("Use a non-empty relative workspace path.")
+        parts = [part for part in raw.split("/") if part not in ("", ".")]
+        if any(part == ".." for part in parts):
+            raise ValueError("Parent-directory traversal is not allowed.")
+        candidate = (base / Path(*parts)).resolve()
+        if candidate != base and base not in candidate.parents:
+            raise ValueError("Path escapes the assignment workspace.")
+        return candidate
+
+    @staticmethod
+    def _is_secret_path(path: Path) -> bool:
+        return any(part.lower() in {".git", ".opencode", "__pycache__"} or
+                   part.lower() == ".env" or part.lower().startswith(".env.")
+                   for part in path.parts)
+
+    def _execute_tool(self, name: str, args: dict[str, Any], cwd: Path) -> dict[str, Any]:
+        base = Path(cwd).resolve()
+        if name == "list_files":
+            relative = args.get("path", ".")
+            folder = base if relative == "." else self._inside(base, relative)
+            if self._is_secret_path(folder) or not folder.is_dir():
+                raise ValueError("Directory is unavailable.")
+            found = []
+            for item in sorted(folder.rglob("*")):
+                if len(found) >= 200:
+                    break
+                if item.is_file() and not item.is_symlink() and not self._is_secret_path(item):
+                    found.append(item.relative_to(base).as_posix())
+            return {"files": found, "truncated": len(found) >= 200}
+
+        if name == "read_file":
+            target = self._inside(base, args.get("path", ""))
+            if self._is_secret_path(target) or target.is_symlink() or not target.is_file():
+                raise ValueError("File is unavailable.")
+            if target.stat().st_size > 1_000_000:
+                raise ValueError("File exceeds the 1 MB read limit.")
+            return {"path": target.relative_to(base).as_posix(),
+                    "content": target.read_text(encoding="utf-8", errors="replace")}
+
+        if name == "write_output":
+            relative = str(args.get("path", "")).strip().replace("\\", "/")
+            if relative.startswith("output/"):
+                relative = relative[len("output/"):]
+            output = base / "output"
+            if output.is_symlink():
+                raise ValueError("Output directory symlinks are not allowed.")
+            output.mkdir(parents=True, exist_ok=True)
+            output_base = output.resolve()
+            target = self._inside(output_base, relative)
+            if target == output_base or target.is_symlink():
+                raise ValueError("Choose a new file path inside output/.")
+            content = args.get("content")
+            if not isinstance(content, str) or len(content.encode("utf-8")) > 1_000_000:
+                raise ValueError("Output content must be text no larger than 1 MB.")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if output_base not in target.parent.resolve().parents and target.parent.resolve() != output_base:
+                raise ValueError("Output path escapes output/.")
+            target.write_text(content, encoding="utf-8")
+            return {"written": target.relative_to(output_base).as_posix(),
+                    "bytes": len(content.encode("utf-8"))}
+
+        raise ValueError("Unknown tool.")
+
+    def _chat(self, messages: list[dict[str, Any]], timeout: float) -> dict[str, Any]:
+        body = json.dumps({
+            "model": self.model, "messages": messages, "tools": self.TOOL_DEFINITIONS,
+            "tool_choice": "auto", "temperature": 0.2, "max_tokens": self.max_tokens,
+        }).encode("utf-8")
+        request = urllib.request.Request(
+            self.endpoint, data=body, method="POST",
+            headers={"Authorization": f"Bearer {self.api_key}",
+                     "Content-Type": "application/json", "Accept": "application/json"})
+        with urllib.request.urlopen(request, timeout=max(1.0, timeout)) as response:
+            payload = response.read(2_000_000)
+        result = json.loads(payload.decode("utf-8"))
+        if not isinstance(result, dict) or not result.get("choices"):
+            raise WorkerError("Local Qwen returned an invalid chat-completions response.")
+        return result
+
+    def run(self, prompt: str, cwd: Path, timeout: int,
+            should_stop: Callable[[], str | None], log: Callable[[str], None]) -> RunResult:
+        messages: list[dict[str, Any]] = [
+            {"role": "system", "content": (
+                "You are a workspace-only task worker. Read the task instructions and input files. "
+                "Use list_files and read_file to inspect them, then write every final deliverable with write_output. "
+                "You have no shell or network tools. Never claim a test was run. Keep file output accurate and complete."
+            )},
+            {"role": "user", "content": prompt},
+        ]
+        started = time.monotonic()
+        transcript: list[str] = []
+        tool_count = 0
+        for turn in range(10):
+            why = should_stop()
+            if why:
+                raise Stopped(why)
+            remaining = timeout - (time.monotonic() - started)
+            if remaining <= 0:
+                raise WorkerError("Local Qwen exceeded the assignment time limit.")
+            try:
+                response = self._chat(messages, min(45.0, remaining))
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+                raise WorkerError(f"Local Qwen API request failed: {type(exc).__name__}: {str(exc)[:200]}") from exc
+            message = response["choices"][0].get("message") or {}
+            calls = message.get("tool_calls") or []
+            content = message.get("content")
+            if content:
+                transcript.append(str(content))
+            if calls:
+                messages.append({"role": "assistant", "content": content, "tool_calls": calls})
+                for call in calls:
+                    tool_count += 1
+                    if tool_count > 16:
+                        raise WorkerError("Local Qwen exceeded the 16-tool-call limit.")
+                    call_id = call.get("id", f"qwen-tool-{tool_count}")
+                    function = call.get("function") or {}
+                    try:
+                        arguments = function.get("arguments", "{}")
+                        if isinstance(arguments, str):
+                            arguments = json.loads(arguments)
+                        if not isinstance(arguments, dict):
+                            raise ValueError("Tool arguments must be a JSON object.")
+                        result = self._execute_tool(function.get("name", ""), arguments, Path(cwd))
+                        tool_result = {"ok": True, **result}
+                    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+                        tool_result = {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}
+                    messages.append({"role": "tool", "tool_call_id": call_id,
+                                     "content": json.dumps(tool_result, ensure_ascii=False)})
+                    log(f"Local Qwen tool: {function.get('name', 'unknown')} ({'ok' if tool_result.get('ok') else 'blocked/error'}).")
+                continue
+            output = Path(cwd) / "output"
+            if output.is_dir() and any(p.is_file() and not p.is_symlink() for p in output.rglob("*")):
+                return RunResult(0, "\n".join(transcript)[-200000:])
+            messages.extend([
+                {"role": "assistant", "content": content or ""},
+                {"role": "user", "content": "Create the requested final deliverable now. Use write_output to save it under output/."},
+            ])
+        return RunResult(1, "\n".join(transcript)[-200000:] or "Local Qwen did not create a deliverable.")
+
+
+class HybridRunner:
+    """Execute with the free local model first; use paid providers only after explicit opt-in."""
+
+    name = "hybrid"
+
+    def __init__(self, runners: list[Any]):
+        if not runners:
+            raise ValueError("HybridRunner needs at least one runner")
+        self.runners = runners
+        self.kind = getattr(runners[0], "kind", "opencode")
+
+    @staticmethod
+    def _clear_output(cwd: Path) -> None:
+        base = Path(cwd).resolve()
+        raw_output = base / "output"
+        if raw_output.is_symlink():
+            raw_output.unlink()
+            raw_output.mkdir(parents=True, exist_ok=True)
+            return
+        output = raw_output.resolve()
+        if base not in output.parents:
+            raise WorkerError("Assignment output directory escapes the workspace.")
+        if output.exists():
+            shutil.rmtree(output)
+        output.mkdir(parents=True, exist_ok=True)
+
+    @staticmethod
+    def _output_snapshot(cwd: Path) -> dict[str, str]:
+        output = Path(cwd) / "output"
+        if output.is_symlink() or not output.is_dir():
+            return {}
+        snapshot = {}
+        for item in output.rglob("*"):
+            if not item.is_file() or item.is_symlink() or "__pycache__" in item.parts or ".pytest_cache" in item.parts:
+                continue
+            try:
+                digest = hashlib.sha256(item.read_bytes()).hexdigest()
+                snapshot[item.relative_to(output).as_posix()] = digest
+            except OSError:
+                continue
+        return snapshot
+
+    @classmethod
+    def _has_deliverables(cls, cwd: Path, before: dict[str, str] | None = None) -> bool:
+        current = cls._output_snapshot(cwd)
+        if before is None:
+            return bool(current)
+        return any(path not in before or before[path] != digest for path, digest in current.items())
+
+    def run(self, prompt: str, cwd: Path, timeout: int, should_stop, log) -> RunResult:
+        started = time.monotonic()
+        failures: list[str] = []
+        for index, runner in enumerate(self.runners):
+            why = should_stop()
+            if why:
+                raise Stopped(why)
+            remaining = timeout - int(time.monotonic() - started)
+            if remaining <= 0:
+                break
+            label = getattr(runner, "kind", getattr(runner, "name", type(runner).__name__))
+            if index:
+                self._clear_output(cwd)
+                log(f"Free-first worker failed; attempting explicitly configured fallback {label}.")
+            try:
+                output_before = self._output_snapshot(cwd)
+                result = runner.run(prompt, cwd, remaining, should_stop, log)
+                if result.returncode == 0 and self._has_deliverables(cwd, output_before):
+                    if index:
+                        log(f"Fallback {label} produced deliverables.")
+                    return result
+                if result.returncode == 0:
+                    failures.append(f"{label} returned success but created no deliverables")
+                else:
+                    failures.append(f"{label} exited {result.returncode}: {result.output[-250:]}")
+            except Stopped:
+                raise
+            except Exception as exc:
+                failures.append(f"{label}: {type(exc).__name__}: {str(exc)[:250]}")
+                log(f"{label} failed: {type(exc).__name__}; checking configured fallback.")
+        raise WorkerError("All configured AI workers failed or produced no deliverable: " + " | ".join(failures))
+
+
+def available_runner(preferred: str | None = None) -> CliRunner | HybridRunner | None:
+    runtime = os.environ.get("AUTOPILOT_RUNTIME", "").strip().lower()
+    if runtime == "cloud":
+        # Cloud execution remains opt-in and needs a dedicated API credential.
         if os.environ.get("AUTOPILOT_ENABLE_CLOUD_AI", "").lower() not in {"1", "true", "yes", "on"}:
             return None
-        if not os.environ.get("CODEX_API_KEY"):
+        if not os.environ.get("CODEX_API_KEY") or not shutil.which("codex"):
             return None
-        preferred = "codex"
+        return CliRunner("codex", shutil.which("codex"))
+
+    strategy = os.environ.get("AUTOPILOT_AI_STRATEGY", "hybrid").strip().lower()
+    if strategy == "hybrid":
+        runners: list[Any] = []
+        opencode = opencode_executable()
+        if opencode:
+            models = [opencode_model()]
+            raw_fallbacks = os.environ.get("AUTOPILOT_OPENCODE_FALLBACK_MODELS", "")
+            for model in raw_fallbacks.replace(";", ",").split(","):
+                model = model.strip()
+                if model and (os.environ.get("AUTOPILOT_ALLOW_PAID_RUNNER") == "1" or model.rsplit("/", 1)[-1].endswith("-free")):
+                    if model not in models:
+                        models.append(model)
+            runners.extend(CliRunner("opencode", opencode, model=model) for model in models)
+
+        # Optional local Qwen is free and loopback-only. It is a fallback, never a public API destination.
+        local_qwen = LocalQwenRunner.from_environment()
+        if local_qwen is not None:
+            runners.append(local_qwen)
+
+        paid_enabled = os.environ.get("AUTOPILOT_ALLOW_PAID_RUNNER") == "1"
+        if paid_enabled:
+            # The Bedrock runner is a local optional fallback, never the default in the $0 profile.
+            if os.environ.get("AWS_BEARER_TOKEN_BEDROCK"):
+                from microtask_monitor.bedrock_runner import BedrockRunner
+                runners.append(BedrockRunner())
+            codex_key = os.environ.get("CODEX_API_KEY")
+            codex = shutil.which("codex")
+            if codex_key and codex:
+                runners.append(CliRunner("codex", codex))
+            anthropic_key = os.environ.get("ANTHROPIC_API_KEY")
+            claude = shutil.which("claude")
+            if anthropic_key and claude:
+                runners.append(CliRunner("claude", claude))
+        return HybridRunner(runners) if runners else None
+
     order = [preferred] if preferred in RUNNER_KINDS else []
     wanted = os.environ.get("AUTOPILOT_AI_RUNNER", "").strip().lower()
     if wanted in RUNNER_KINDS and wanted not in order:
         order.append(wanted)
-    order += [k for k in ("claude", "codex", "opencode") if k not in order]
+    order += [kind for kind in ("claude", "codex", "opencode") if kind not in order]
     for kind in order:
-        exe = opencode_executable() if kind == "opencode" else shutil.which(kind)
-        if exe:
-            return CliRunner(kind, exe)
+        executable = opencode_executable() if kind == "opencode" else shutil.which(kind)
+        if executable:
+            return CliRunner(kind, executable, model=opencode_model()) if kind == "opencode" else CliRunner(kind, executable)
     return None
 
 
@@ -264,7 +606,7 @@ class AgentWorker(Worker):
     def run(self, job, paths, runner, log, should_stop) -> dict[str, Any]:
         runner = runner or available_runner()
         if runner is None:
-            raise WorkerError("No local AI tool was found. Install and sign in to Claude Code (claude), Codex (codex) or OpenCode (opencode), then resume.")
+            raise WorkerError("No local AI tool is available. Install/sign in to OpenCode and verify a free model, or explicitly enable and configure a paid fallback.")
         timeout = int(os.environ.get("AUTOPILOT_EXEC_TIMEOUT", "1800"))
         prompt = self.prompt(job, paths)
         paths["logs"].mkdir(parents=True, exist_ok=True)

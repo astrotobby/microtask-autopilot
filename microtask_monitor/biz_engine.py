@@ -54,17 +54,18 @@ def inbound(conn, inbox: Path | None = None, imap: Any = None) -> dict[str, Any]
     return {"messages": len(raws), "by_source": out, "imap_error": imap_error}
 
 
-def enquiry_reader(address: str, password: str, days: int = 14, connect: Any = None) -> Callable[[], list[bytes]]:
+def enquiry_reader(address: str, password: str, days: int = 14, connect: Any = None,
+                   host: str = "imap.gmail.com", port: int = 993, mailbox: str = "INBOX") -> Callable[[], list[bytes]]:
     """Read-only: messages in your inbox whose subject contains 'Project enquiry' (the website form's fallback). BODY.PEEK, readonly select."""
     def fetch() -> list[bytes]:
         import imaplib
         import ssl
         from datetime import datetime, timedelta, timezone
-        m = (connect or (lambda: imaplib.IMAP4_SSL("imap.gmail.com", 993, ssl_context=ssl.create_default_context(), timeout=60)))()
+        m = (connect or (lambda: imaplib.IMAP4_SSL(host, int(port), ssl_context=ssl.create_default_context(), timeout=60)))()
         out: list[bytes] = []
         try:
             m.login(address, password)
-            m.select("INBOX", readonly=True)
+            m.select(mailbox, readonly=True)
             since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%d-%b-%Y")
             typ, data = m.search(None, "SUBJECT", '"Project enquiry"', "SINCE", since)
             for num in (data[0].split() if typ == "OK" and data and data[0] else [])[-50:]:
@@ -81,14 +82,25 @@ def enquiry_reader(address: str, password: str, days: int = 14, connect: Any = N
 
 
 def auto_propose(conn, cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    """Prepare service proposals only for direct-client briefs, never employment/job-board listings."""
     if not cfg["autonomy"].get("prepare_proposals"):
         return []
     today = date.today().isoformat()
     done = conn.execute("SELECT COUNT(*) FROM biz_proposals WHERE substr(created_at,1,10)=?", (today,)).fetchone()[0]
     out = []
-    for lead in bl.ranked(conn, "qualified", limit=max(0, MAX_PROPOSALS_PER_DAY - done)):
+    direct_sources = {"hn_seeking_freelancer", "website_enquiry", "email_enquiry", "manual"}
+    remaining = max(0, MAX_PROPOSALS_PER_DAY - done)
+    if not remaining:
+        return out
+    # Read a wider ranked set, then retain only genuine client briefs with a usable contact.
+    for lead in bl.ranked(conn, "qualified", limit=max(remaining * 20, 100)):
+        if lead.get("source_id") not in direct_sources or not lead.get("contact"):
+            continue
         r = bp.propose(conn, lead["id"], cfg)
-        out.append({"lead": lead["id"], "created": r["created"], "mode": r.get("mode"), "reason": r.get("reason")})
+        if r.get("created"):
+            out.append({"lead": lead["id"], "created": r["created"], "mode": r.get("mode"), "reason": r.get("reason")})
+        if len(out) >= remaining:
+            break
     return out
 
 

@@ -265,6 +265,8 @@ def render_html(report):
 
     checked = html.escape(report.get("checked_at_utc", "Unknown"))
     note = html.escape(report.get("important_note", "Verify every listing manually."))
+    platform_count = len(report.get("platforms", []))
+    platform_label = "Twenty-seven-platform" if platform_count == 27 else f"{platform_count}-platform"
     return """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Microtask Autopilot Opportunity Report</title>
@@ -278,6 +280,7 @@ table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;
 th{background:#f7f9fb}a{color:#0759a5} .notice{background:#fff8e6;border-left:4px solid #d59b22;padding:12px}
 </style></head><body><main>
 <h1>Microtask Autopilot</h1><div class="muted">Report generated (UTC): """ + checked + """</div>
+<p class="muted">""" + platform_label + """ directory ? registered platform records are navigation targets, not proof of live tasks or eligibility.</p>
 <div class="stats">
 <div class="stat"><strong>""" + str(len(report.get("platforms", []))) + """</strong>Target platforms</div>
 <div class="stat"><strong>""" + str(report.get("feed_count", 0)) + """</strong>Public feeds scanned</div>
@@ -286,7 +289,7 @@ th{background:#f7f9fb}a{color:#0759a5} .notice{background:#fff8e6;border-left:4p
 <div class="stat"><strong>""" + str(report.get("medium_review_count", 0)) + """</strong>Medium-priority reviews</div>
 </div>
 <p class="notice">""" + note + """ This report does not log in to platform accounts, accept tasks, or submit work.</p>
-<section><h2>Twenty-seven-platform discovery directory</h2><p class="muted">These are navigation links, not proof of live tasks or Kenya eligibility.</p>
+<section><h2>Platform discovery directory</h2><p class="muted">These are navigation links, not proof of live tasks or Kenya eligibility.</p>
 <table><thead><tr><th>Platform</th><th>Source and notes</th><th>Link</th></tr></thead><tbody>""" + "".join(source_rows) + """</tbody></table></section>
 <section><h2>Integration health</h2><p class="muted">Eligibility and integration health are separate: a healthy integration does not mean you are eligible.</p>
 <table><thead><tr><th>Platform</th><th>Type</th><th>Status</th><th>Last successful scan</th><th>Error</th></tr></thead><tbody>""" + ("".join(health_rows) or "<tr><td colspan='5'>No integration data in this report.</td></tr>") + """</tbody></table></section>

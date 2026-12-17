@@ -410,9 +410,35 @@ _M12_SQL = ("""
     """)
 
 
+def _m13_employer_crm(conn: sqlite3.Connection) -> None:
+    """Durable, read-only Gmail CRM for employer contacts, application threads and message history."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS employer_contacts (
+        email TEXT PRIMARY KEY, display_name TEXT, domain TEXT NOT NULL, first_seen_at TEXT NOT NULL,
+        last_seen_at TEXT NOT NULL, last_message_at TEXT, message_count INTEGER NOT NULL DEFAULT 0,
+        do_not_contact INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_employer_contacts_activity ON employer_contacts(last_message_at DESC)")
+    conn.execute("""CREATE TABLE IF NOT EXISTS employer_threads (
+        id TEXT PRIMARY KEY, contact_email TEXT NOT NULL REFERENCES employer_contacts(email),
+        application_id INTEGER REFERENCES applications(id) ON DELETE SET NULL, subject TEXT NOT NULL,
+        normalized_subject TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'awaiting_reply',
+        last_direction TEXT, last_category TEXT, first_message_at TEXT, last_message_at TEXT,
+        last_message_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_employer_threads_activity ON employer_threads(last_message_at DESC)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_employer_threads_application ON employer_threads(application_id)")
+    conn.execute("""CREATE TABLE IF NOT EXISTS employer_messages (
+        message_key TEXT PRIMARY KEY, message_id TEXT UNIQUE,
+        thread_id TEXT NOT NULL REFERENCES employer_threads(id) ON DELETE CASCADE,
+        application_id INTEGER REFERENCES applications(id) ON DELETE SET NULL,
+        direction TEXT NOT NULL, sender_email TEXT, recipient_email TEXT, subject TEXT,
+        snippet TEXT, sent_at TEXT, in_reply_to TEXT, references_json TEXT NOT NULL DEFAULT '[]',
+        source_folder TEXT NOT NULL, classification TEXT, imported_at TEXT NOT NULL)""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_employer_messages_thread ON employer_messages(thread_id, sent_at DESC)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_employer_messages_application ON employer_messages(application_id, sent_at DESC)")
+
+
 MIGRATIONS = [(1, _m1_baseline), (2, _m2_intelligence_and_work), (3, _m3_daily_pipeline), (4, _m4_first_earning_workflow), (5, _m5_execution_engine), (6, _m6_platform_connections),
               (7, _m7_assignments_and_whop), (8, _m8_converge_risk_and_assignments), (9, _m9_autonomy_engine),
-              (10, _m10_owner_shorts), (11, _m11_owner_outreach), (12, _m12_freelance_business)]
+              (10, _m10_owner_shorts), (11, _m11_owner_outreach), (12, _m12_freelance_business), (13, _m13_employer_crm)]
 LATEST_VERSION = MIGRATIONS[-1][0]
 
 

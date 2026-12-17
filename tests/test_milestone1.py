@@ -55,7 +55,7 @@ def grant(pid="opentrain_ai", capability="ai_execution", **kw):
 
 # --------------------------------------------------------------------------------------------- capabilities and evidence
 class CapabilityTests(Base):
-    def test_every_platform_has_all_eleven_capabilities_in_three_states(self):
+    def test_all_27_platforms_have_eleven_capabilities_in_three_states(self):
         profiles = capmod.all_profiles()
         self.assertEqual(len(profiles), 27)
         for p in profiles:
@@ -122,7 +122,7 @@ class AdapterTests(Base):
     METHODS = ("get_platform_info", "check_connection", "discover_opportunities", "retrieve_opportunity", "classify_opportunity", "prepare_task",
                "execute_task", "verify_result", "prepare_submission", "submit_result", "retrieve_earnings")
 
-    def test_every_platform_has_the_standard_interface(self):
+    def test_all_27_platforms_have_the_standard_interface(self):
         ads = pa.all_adapters(self.conn)
         self.assertEqual(len(ads), 27)
         for ad in ads:
@@ -191,6 +191,26 @@ class EmailParseTests(Base):
 
     def test_lookalike_domain_is_not_a_platform(self):
         self.assertIsNone(ed.parse(eml("x@opentrain.ai.evil.example", "New job", "https://opentrain.ai.evil.example/jobs/1")))
+
+    def test_security_code_email_is_discarded_before_opportunity_import(self):
+        raw = eml("OpenTrain <no-reply@opentrain.ai>", "Your OpenTrain security code",
+                  "Your security code is 123456. Enter it to sign in.")
+        self.assertIsNone(ed.parse(raw))
+        result = ed.import_messages(self.conn, [raw], "gmail_readonly")
+        self.assertEqual((result["imported"], result["not_platform"]), (0, 1))
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM assignments").fetchone()[0], 0)
+
+    def test_hiring_and_interview_notices_never_become_task_assignments(self):
+        raw = eml(
+            "Micro1 Team <support@micro1.ai>",
+            "Your AI Agent Tester Application is Moving Forward - Complete Your Interview",
+            "Thanks for applying. The next step is to complete your AI Interview. "
+            "The interview link will expire in 48 hours. Start the interview.",
+        )
+        self.assertIsNone(ed.parse(raw))
+        result = ed.import_messages(self.conn, [raw], "gmail_readonly")
+        self.assertEqual((result["imported"], result["not_platform"]), (0, 1))
+        self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM assignments").fetchone()[0], 0)
 
     def test_oversized_message_ignored(self):
         self.assertIsNone(ed.parse(b"x" * (ed.MAX_BYTES + 1)))

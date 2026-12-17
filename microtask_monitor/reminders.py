@@ -55,21 +55,22 @@ def generate(conn, now: datetime | None = None) -> dict[str, int]:
     for a in apps:
         opp = conn.execute("SELECT * FROM opportunities WHERE url=?", (a["opportunity_url"],)).fetchone() if a["opportunity_url"] else None
         opp = dict(opp) if opp else {}
+        opportunity_open = bool(opp and opp.get("status") == "open")
         link = a.get("apply_url") or opp.get("apply_url") or a.get("opportunity_url")
         req = _loads(opp.get("requirements_json"), {})
         assessments = sorted(set(req.get("application_requirements") or []) & ASSESSMENT_LABELS)
         deadline = oc.parse_time(opp.get("deadline"))
         pre_apply = a["status"] in ("draft", "approved")
-        if pre_apply and deadline and deadline > now:
+        if pre_apply and opportunity_open and deadline and deadline > now:
             for n in DEADLINE_MILESTONES:
                 due = deadline - timedelta(days=n)
                 if due + timedelta(days=1) >= now:        # skip milestones that are already stale
                     made["deadline"] += _add(conn, now, "deadline", f"{n}d", f"Deadline within {n} day{'s' if n > 1 else ''}: {a['title']}",
                                              f"Apply before {deadline.date().isoformat()}. Review the packet, apply yourself, then record it.", due, "application", a["id"], link)
-        if assessments and pre_apply:
+        if assessments and pre_apply and opportunity_open:
             made["assessment"] += _add(conn, now, "assessment", "prep", f"Plan time for {', '.join(assessments)}: {a['title']}",
                                        "The listing mentions it. Read the platform guidance in the packet and set aside uninterrupted time.", now, "application", a["id"], link)
-        if pre_apply and not conn.execute("SELECT 1 FROM application_drafts WHERE application_id=? AND approved=1", (a["id"],)).fetchone():
+        if pre_apply and opportunity_open and not conn.execute("SELECT 1 FROM application_drafts WHERE application_id=? AND approved=1", (a["id"],)).fetchone():
             created = _dt(a["created_at"]) or now
             if now - created >= timedelta(days=DRAFT_REVIEW_AFTER_DAYS):
                 made["draft_review"] += _add(conn, now, "draft_review", "stale", f"Review the draft: {a['title']}",
@@ -136,9 +137,16 @@ def resolve_stale(conn, now: datetime) -> int:
     """Dismiss pending reminders whose application has moved on (so you never see an outdated nag)."""
     n = 0
     for r in conn.execute("SELECT id,kind,ref_type,ref_id FROM reminders WHERE status='pending' AND ref_type='application'").fetchall():
-        status = (conn.execute("SELECT status FROM applications WHERE id=?", (r["ref_id"],)).fetchone() or [None])[0]
+        app = conn.execute("SELECT status,opportunity_url FROM applications WHERE id=?", (r["ref_id"],)).fetchone()
+        status = app["status"] if app else None
+        opp = conn.execute("SELECT status,deadline FROM opportunities WHERE url=?", (app["opportunity_url"],)).fetchone() if app and app["opportunity_url"] else None
+        opp_deadline = _dt(opp["deadline"]) if opp and opp["deadline"] else None
+        opportunity_closed = bool(opp and (opp["status"] != "open" or (opp_deadline and opp_deadline <= now)))
+        deadline_stale = bool(not opp or opp["status"] != "open" or not opp_deadline or opp_deadline <= now)
         stale = (status is None or status in ("rejected", "withdrawn")
                  or (r["kind"] in ("deadline", "draft_review") and status not in ("draft", "approved"))
+                 or (r["kind"] == "deadline" and deadline_stale)
+                 or (r["kind"] == "draft_review" and opportunity_closed)
                  or (r["kind"] == "followup" and status not in ("submitted", "interview"))
                  or (r["kind"] == "interview" and status != "interview"))
         if stale:

@@ -61,10 +61,50 @@ class OllamaProvider:
             return None                   # model unavailable: fall back to the rules output
 
 
+class LlamaCppProvider:
+    """Optional loopback-only llama.cpp OpenAI-compatible provider."""
+
+    name = "llama_cpp"
+
+    def __init__(self, url: str | None = None, model: str | None = None, timeout: int = 120):
+        self.url = (url or os.environ.get("AUTOPILOT_LLAMACPP_URL") or "http://127.0.0.1:9931/v1").rstrip("/")
+        self.model = model or os.environ.get("AUTOPILOT_LLAMACPP_MODEL") or "qwen3-0.6b"
+        self.api_key = os.environ.get("AUTOPILOT_LLAMACPP_API_KEY") or os.environ.get("QWEN_LOCAL_API_KEY") or ""
+        self.timeout = timeout
+        host = urlparse(self.url).hostname
+        if host not in ("127.0.0.1", "localhost", "::1"):
+            raise ValueError("The local model URL must be a loopback address")
+
+    def generate(self, prompt: str) -> str | None:
+        body = json.dumps({
+            "model": self.model,
+            "messages": [{"role": "user", "content": prompt[:MAX_PROMPT_CHARS]}],
+            "chat_template_kwargs": {"enable_thinking": False},
+            "temperature": 0.2,
+            "max_tokens": 384,
+            "stream": False,
+        }).encode()
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = "Bearer " + self.api_key
+        request = urllib.request.Request(self.url + "/chat/completions", data=body, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+                data = json.loads(response.read(2_000_000))
+                choices = data.get("choices") or []
+                message = choices[0].get("message") or {} if choices else {}
+                content = message.get("content")
+                return str(content).strip() or None if content else None
+        except (urllib.error.URLError, OSError, ValueError, TimeoutError):
+            return None  # model unavailable: callers keep the deterministic draft
+
+
 def get_provider(name: str | None = None) -> Provider:
     name = (name or os.environ.get("AUTOPILOT_AI_PROVIDER") or "rules").lower()
     if name == "ollama":
         return OllamaProvider()
+    if name in ("llama_cpp", "llamacpp", "llama.cpp"):
+        return LlamaCppProvider()
     return RulesProvider()
 
 
@@ -105,7 +145,7 @@ def relevant_skills(opportunity: dict[str, Any], profile: dict[str, Any]) -> lis
 
 def draft_application(opportunity: dict[str, Any], profile: dict[str, Any], provider: Provider | None = None) -> dict[str, Any]:
     """Create a truthful, reviewable draft. Gaps are listed, never papered over."""
-    provider = provider or RulesProvider()
+    provider = provider or get_provider()
     cls = opportunity.get("eligibility_class") or "MANUAL_REVIEW_REQUIRED"
     title = opportunity.get("title") or "this opportunity"
     reasons = {

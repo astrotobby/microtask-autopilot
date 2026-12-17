@@ -39,6 +39,15 @@ DEADLINE_RX = re.compile(r"(?:deadline|due(?: date)?|expires?(?: on)?|closes?(?:
 AVAIL_RX = re.compile(r"(\d+\s+(?:spots?|slots?|places?|tasks?|seats?)\s+(?:left|remaining|available))|(limited (?:spots|slots|availability))|(first come,? first served)", re.I)
 COUNTRY_RX = re.compile(r"(?i:available|open|eligible)\s+(?i:only\s+)?(?i:in|to|for)\s*:?\s*([A-Z][A-Za-z ,&]+?)(?:\.|\n|$)", re.M)
 WORLDWIDE_RX = re.compile(r"\b(worldwide|all countries|any country|globally|from anywhere)\b", re.I)
+APPLICATION_NOTICE_RX = re.compile(
+    r"\b(?:application\s+(?:received|status|update|for your|for the|under review|is\s+(?:moving forward|under review|being reviewed))|"
+    r"(?:your|the)\s+[A-Za-z0-9 _-]{0,70}\bapplication\b.{0,70}\b(?:moving forward|under review|being reviewed)\b|"
+    r"thanks for applying|"
+    r"(?:next step|please)\s+(?:is\s+)?(?:to\s+)?(?:complete|start|schedule|book|attend)\s+(?:your\s+)?(?:AI\s+)?interview|"
+    r"interview link\b.{0,80}\b(?:expire|expires|valid|deadline)|"
+    r"interview\s+(?:invitation|schedule|availability)|recruiter|recruitment|shortlisted|screening call|offer letter)\b",
+    re.I,
+)
 SECURITY_MESSAGE_RX = re.compile(r"\b(?:security|verification|one[- ]time|sign[- ]in|login|authentication)\s+(?:code|passcode|password|token)\b|\b(?:one[- ]time password|passcode|OTP|2FA|two[- ]factor code)\b", re.I)
 COUNTRY_CODES = {"kenya": "KE", "united states": "US", "usa": "US", "us": "US", "canada": "CA", "united kingdom": "GB", "uk": "GB", "australia": "AU",
                  "new zealand": "NZ", "india": "IN", "nigeria": "NG", "south africa": "ZA", "germany": "DE", "france": "FR", "philippines": "PH", "ireland": "IE"}
@@ -82,6 +91,9 @@ def parse(raw: bytes) -> dict[str, Any] | None:
     body = _text(msg)
     # Never persist authentication notices or security codes as task instructions.
     if SECURITY_MESSAGE_RX.search(subject + "\n" + body):
+        return None
+    # Hiring status/interview notices belong in the employer CRM, not the paid-task queue.
+    if APPLICATION_NOTICE_RX.search(subject + "\\n" + body):
         return None
     domains = platform_domains()
     host = (re.search(r"@([A-Za-z0-9.-]+)", sender) or [None, ""])[1].lower()
@@ -177,15 +189,17 @@ class ImapInbox:
     """Read-only access to your own Gmail: search by each platform's sender domain, fetch with BODY.PEEK (never marks as read)."""
     name = "gmail_readonly"
 
-    def __init__(self, address: str, password: str, days: int = 14, connect=None):
+    def __init__(self, address: str, password: str, days: int = 14, connect=None,
+                 host: str = "imap.gmail.com", port: int = 993, mailbox: str = "INBOX"):
         self.address, self._pw, self.days, self._connect = address, password, days, connect
+        self.host, self.port, self.mailbox = host, int(port), mailbox
 
     def fetch(self) -> list[bytes]:
-        m = (self._connect or (lambda: imaplib.IMAP4_SSL("imap.gmail.com", 993, ssl_context=ssl.create_default_context(), timeout=60)))()
+        m = (self._connect or (lambda: imaplib.IMAP4_SSL(self.host, self.port, ssl_context=ssl.create_default_context(), timeout=60)))()
         out: list[bytes] = []
         try:
             m.login(self.address, self._pw)
-            m.select("INBOX", readonly=True)
+            m.select(self.mailbox, readonly=True)
             since = (datetime.now(timezone.utc) - timedelta(days=self.days)).strftime("%d-%b-%Y")
             for domain in sorted(set(platform_domains())):
                 typ, data = m.search(None, "FROM", f'"@{domain}"', "SINCE", since)

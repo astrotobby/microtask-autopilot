@@ -121,36 +121,75 @@ def render(tpl: dict[str, str], lead: dict[str, Any], cfg: dict[str, Any]) -> tu
 
 # ------------------------------------------------------------------------------------------- mail transport
 class Mailer:
-    """Gmail over SMTP (send) and IMAP (read replies, check Sent). Tests replace this class."""
+    """Configurable owner mailbox over SMTP/IMAP. Gmail defaults remain backward-compatible."""
 
-    def __init__(self, address: str, store: Any = None, password: str | None = None):
+    def __init__(self, address: str, store: Any = None, password: str | None = None,
+                 config: dict[str, Any] | None = None):
+        # Sending and receiving may use different providers: e.g. Zoho SMTP + Gmail IMAP.
         self.address, self._store, self._password = address, store, password
+        self.config = dict(config or {})
+        self.smtp_address = str(self.config.get("smtp_address", address))
+        self.imap_address = str(self.config.get("imap_address", address))
+        self.smtp_host = str(self.config.get("smtp_host", "smtp.gmail.com"))
+        self.smtp_port = int(self.config.get("smtp_port", 587))
+        self.smtp_security = str(self.config.get("smtp_security", "tls")).lower()
+        self.imap_host = str(self.config.get("imap_host", "imap.gmail.com"))
+        self.imap_port = int(self.config.get("imap_port", 993))
+        self.imap_all_mailbox = str(self.config.get("imap_all_mailbox", '"[Gmail]/All Mail"'))
+        self.imap_sent_mailbox = str(self.config.get("imap_sent_mailbox", '"[Gmail]/Sent Mail"'))
+        legacy_id = str(self.config.get("credential_platform_id", "owner_gmail"))
+        legacy_name = str(self.config.get("credential_name", "app_password"))
+        self.smtp_credential_platform_id = str(self.config.get("smtp_credential_platform_id", legacy_id))
+        self.smtp_credential_name = str(self.config.get("smtp_credential_name", legacy_name))
+        self.imap_credential_platform_id = str(self.config.get("imap_credential_platform_id", legacy_id))
+        self.imap_credential_name = str(self.config.get("imap_credential_name", legacy_name))
 
-    def _pw(self) -> str:
+    def _get_password(self, platform_id: str, credential_name: str) -> str:
         if self._password:
             return self._password
-        pw = (self._store or ss.default_store()).get(*GMAIL_KEY)
+        pw = (self._store or ss.default_store()).get(platform_id, credential_name)
         if not pw:
-            raise OutreachError("No Gmail app password stored. Create one (Google Account → Security → 2-Step Verification → App passwords), "
+            if platform_id == "owner_zoho":
+                raise OutreachError("No Zoho app password stored. Use the protected helper: py -3 microtask_monitor/connect.py set-key-from-clipboard owner_zoho app_password")
+            raise OutreachError("No Gmail app password stored. Create one in Google Account Security → 2-Step Verification → App passwords, "
                                 "then run: py -3 microtask_monitor/connect.py set-key owner_gmail app_password")
         return pw
 
+    def _pw(self) -> str:
+        """Password for the outgoing SMTP account (legacy callers keep this name)."""
+        return self._get_password(self.smtp_credential_platform_id, self.smtp_credential_name)
+
+    def _imap_pw(self) -> str:
+        """Password for the read-only inbound IMAP account."""
+        return self._get_password(self.imap_credential_platform_id, self.imap_credential_name)
+
     def send(self, msg: EmailMessage) -> None:
-        with smtplib.SMTP("smtp.gmail.com", 587, timeout=60) as s:
+        if self.smtp_security == "ssl":
+            with smtplib.SMTP_SSL(self.smtp_host, self.smtp_port, timeout=60,
+                                  context=ssl.create_default_context()) as s:
+                s.login(self.smtp_address, self._pw())
+                s.send_message(msg)
+            return
+        if self.smtp_security != "tls":
+            raise OutreachError("SMTP security must be tls or ssl; refusing an unencrypted connection")
+        with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=60) as s:
+            s.ehlo()
             s.starttls(context=ssl.create_default_context())
-            s.login(self.address, self._pw())
+            s.ehlo()
+            s.login(self.smtp_address, self._pw())
             s.send_message(msg)
 
     def _imap(self) -> imaplib.IMAP4_SSL:
-        m = imaplib.IMAP4_SSL("imap.gmail.com", 993, ssl_context=ssl.create_default_context(), timeout=60)
-        m.login(self.address, self._pw())
+        m = imaplib.IMAP4_SSL(self.imap_host, self.imap_port,
+                              ssl_context=ssl.create_default_context(), timeout=60)
+        m.login(self.imap_address, self._imap_pw())
         return m
 
     def messages_from(self, email: str, since: datetime) -> list[str]:
-        """Plain-text bodies of messages from ``email`` in All Mail since a date."""
+        """Plain-text bodies of messages from a sender in the configured mailbox since a date."""
         m = self._imap()
         try:
-            m.select('"[Gmail]/All Mail"', readonly=True)
+            m.select(self.imap_all_mailbox, readonly=True)
             typ, data = m.search(None, "FROM", f'"{email}"', "SINCE", since.strftime("%d-%b-%Y"))
             out = []
             for num in (data[0].split() if typ == "OK" and data and data[0] else [])[-10:]:
@@ -164,8 +203,9 @@ class Mailer:
     def bounced(self, email: str, since: datetime) -> bool:
         m = self._imap()
         try:
-            m.select('"[Gmail]/All Mail"', readonly=True)
-            typ, data = m.search(None, "FROM", '"mailer-daemon"', "TEXT", f'"{email}"', "SINCE", since.strftime("%d-%b-%Y"))
+            m.select(self.imap_all_mailbox, readonly=True)
+            typ, data = m.search(None, "FROM", '"mailer-daemon"', "TEXT", f'"{email}"',
+                                 "SINCE", since.strftime("%d-%b-%Y"))
             return bool(typ == "OK" and data and data[0])
         finally:
             m.logout()
@@ -173,7 +213,7 @@ class Mailer:
     def already_emailed(self, email: str) -> bool:
         m = self._imap()
         try:
-            m.select('"[Gmail]/Sent Mail"', readonly=True)
+            m.select(self.imap_sent_mailbox, readonly=True)
             typ, data = m.search(None, "TO", f'"{email}"')
             return bool(typ == "OK" and data and data[0])
         finally:
@@ -331,6 +371,11 @@ def sent_today(conn, now: datetime) -> int:
     return conn.execute("SELECT COUNT(*) FROM outreach_messages WHERE kind='first' AND status='sent' AND sent_at>=?", (now.date().isoformat(),)).fetchone()[0]
 
 
+def previously_contacted(conn, email: str) -> bool:
+    """Use the local campaign ledger as a cross-provider duplicate guard (Zoho sends do not appear in Gmail Sent)."""
+    return bool(conn.execute("SELECT 1 FROM outreach_messages WHERE lower(to_email)=? LIMIT 1", (email.strip().lower(),)).fetchone())
+
+
 def _send(conn, mailer: Any, lead: dict[str, Any], kind: str, subject: str, body: str, cfg: dict[str, Any], sha: str, reply_to_id: str | None = None) -> bool:
     key = f"{kind}-{lead['id']}"
     if conn.execute("SELECT 1 FROM outreach_messages WHERE idem_key=?", (key,)).fetchone():
@@ -371,9 +416,9 @@ def send_firsts(conn, mailer: Any, cfg: dict[str, Any], tpls: dict, sha: str, no
             with db.tx(conn):
                 _set(conn, lead["id"], status="opted_out", status_reason="On your do-not-contact list")
             continue
-        if mailer.already_emailed(lead["email"]):
+        if previously_contacted(conn, lead["email"]) or mailer.already_emailed(lead["email"]):
             with db.tx(conn):
-                _set(conn, lead["id"], status="manual_hold", status_reason="Your Gmail Sent folder already has an email to this address")
+                _set(conn, lead["id"], status="manual_hold", status_reason="An earlier contact exists in the local campaign ledger or Gmail Sent folder")
             continue
         subject, body = render(tpls["first_noclip" if noclip else "first"], lead, cfg)
         if _send(conn, mailer, lead, "first", subject, body, cfg, sha):

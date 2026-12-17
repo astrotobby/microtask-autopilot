@@ -266,12 +266,53 @@ def fetch_best_published_report(run: dict[str, Any], artifact: dict[str, Any]) -
         raise
 
 
+def fetch_latest_manifest_report(opener=urllib.request.urlopen) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Read the workflow-published report directly when GitHub's Actions API is rate-limited.
+
+    The workflow publishes this manifest only after its scan and artifact upload succeed.
+    The gzip and decompressed JSON are still checked against the published SHA-256 values.
+    """
+    payload = _rel.with_retries(
+        lambda: _fetch_published_once(MANIFEST_URL, opener),
+        attempts=3,
+        retry_if=is_retryable,
+    )
+    try:
+        manifest = json.loads(payload.decode("utf-8"))
+        run_id = str(manifest["run_id"])
+        digest = str(manifest["gz_sha256"])
+        if manifest.get("generated_by") != "hourly-opportunity-monitor":
+            raise ValueError("Unexpected report publisher")
+        if not run_id.isdigit():
+            raise ValueError("Published workflow run id is invalid")
+        if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
+            raise ValueError("Published report checksum is invalid")
+    except (UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
+        raise SyncStageError("integrity", f"Published report manifest is invalid: {exc}") from exc
+
+    run = {
+        "id": run_id,
+        "html_url": f"https://github.com/{OWNER}/{REPO}/actions/runs/{run_id}",
+        "created_at": "",
+    }
+    # Explicitly identify this as the workflow-published copy, not a GitHub artifact id.
+    artifact = {"id": f"report-data:{digest[:16]}", "created_at": ""}
+    return fetch_manifest_report(run, artifact, opener=opener)
+
+
 def get_latest_report() -> tuple[dict[str, Any], dict[str, Any]]:
     runs_url = (
         f"{API}/repos/{OWNER}/{REPO}/actions/workflows/{WORKFLOW}/runs"
         f"?branch={BRANCH}&status=completed&per_page=10"
     )
-    runs = api_json(runs_url).get("workflow_runs", [])
+    try:
+        runs_data = api_json(runs_url)
+    except SyncStageError as exc:
+        if exc.status == 403 and "rate limit exceeded" in str(exc).lower():
+            LOG.warning("GitHub Actions API rate limit exceeded; using the integrity-checked published report manifest")
+            return fetch_latest_manifest_report()
+        raise
+    runs = runs_data.get("workflow_runs", [])
     successful = [
         run for run in runs
         if run.get("conclusion") == "success"

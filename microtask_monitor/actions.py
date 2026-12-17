@@ -86,6 +86,8 @@ def persist_today(conn, now: datetime | None = None) -> list[dict[str, Any]]:
     """Save today's list (Nairobi date). Existing ticks are preserved; items that no longer apply are removed."""
     now = now or datetime.now(timezone.utc)
     day = daily.analysis_date(now)
+    with db.tx(conn):
+        rem.resolve_stale(conn, now)
     built = build(conn, now)
     keys = {a["key"] for a in built}
     stamp = now.isoformat()

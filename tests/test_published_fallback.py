@@ -70,6 +70,22 @@ class PublishedFallbackTests(unittest.TestCase):
             self.assertEqual(sr.get_latest_report(), ("report", {"run_id": 1}))
             fetch.assert_called_once()
 
+    def test_workflow_api_rate_limit_falls_back_to_integrity_checked_manifest(self):
+        limited = sr.SyncStageError("github-api", "API rate limit exceeded for 1.2.3.4", 403)
+        with mock.patch.object(sr, "api_json", side_effect=limited), \
+             mock.patch.object(sr, "fetch_latest_manifest_report",
+                               return_value=("published report", {"run_id": "77"})) as fetch:
+            self.assertEqual(sr.get_latest_report(), ("published report", {"run_id": "77"}))
+            fetch.assert_called_once_with()
+
+    def test_non_rate_limit_workflow_api_forbidden_is_not_masked(self):
+        denied = sr.SyncStageError("github-api", "Resource not accessible", 403)
+        with mock.patch.object(sr, "api_json", side_effect=denied), \
+             mock.patch.object(sr, "fetch_latest_manifest_report") as fetch:
+            with self.assertRaises(sr.SyncStageError):
+                sr.get_latest_report()
+            fetch.assert_not_called()
+
     def test_non_auth_artifact_errors_are_not_masked(self):
         runs = {"workflow_runs": [{"id": 1, "status": "completed", "conclusion": "success",
                                    "head_branch": "main", "created_at": "2026-01-01"}]}

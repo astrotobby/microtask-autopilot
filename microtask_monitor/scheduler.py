@@ -106,6 +106,8 @@ class Scheduler:
                 Job("owner_shorts", 300, _owner_shorts),
                 Job("owner_outreach", 1800, _owner_outreach),
                 Job("email_discovery", 1800, _email_discovery),
+                Job("employer_crm_sync", 1800, _employer_crm_sync),
+                Job("goodluck_sales", 1800, _goodluck_sales),
                 Job("freelance_business", 1800, _freelance_business)]
 
     # ---------------------------------------------------------------- leases and state
@@ -293,7 +295,7 @@ def _owner_outreach(s: Scheduler, conn, now: datetime) -> Any:
         cfg = outreach.load_config()
         shop = shorts_service.load_config()
         media = clip_worker.Media(Path(shop["clipper_dir"]), shop.get("caption_font", "Arial Black"), shop.get("whisper_model", "small"), cfg.get("sample_height", 480))
-        return outreach.run(conn, cfg, outreach.Mailer(cfg["from_address"], s.store), youtube_leads.YouTube(store=s.store), media,
+        return outreach.run(conn, cfg, outreach.Mailer(cfg["from_address"], s.store, config=cfg), youtube_leads.YouTube(store=s.store), media,
                             seller.Seller(shop["account_id"], s.store), now)
     except (outreach.OutreachError, youtube_leads.YouTubeError, shorts_service.ServiceError, seller.NotConfigured, clip_worker.ClipError) as exc:
         notify.create(conn, "task_attention", "Outreach needs setup", str(exc)[:900], severity="important", key=f"outreach-setup:{str(exc)[:60]}:{now.date().isoformat()}")
@@ -312,9 +314,12 @@ def _email_discovery(s: Scheduler, conn, now: datetime) -> Any:
     if st.get("email_monitor_enabled"):
         try:
             cfg = outreach.load_config()
-            mailer = outreach.Mailer(cfg["from_address"], s.store)
-            pw = mailer._pw()
-            out["gmail_readonly"] = ed.import_messages(conn, ed.ImapInbox(cfg["from_address"], pw).fetch(), "gmail_readonly")
+            mailer = outreach.Mailer(cfg["from_address"], s.store, config=cfg)
+            pw = mailer._imap_pw()
+            inbox_address = cfg.get("imap_address", cfg["from_address"])
+            inbox = ed.ImapInbox(inbox_address, pw, host=cfg.get("imap_host", "imap.gmail.com"),
+                                 port=cfg.get("imap_port", 993), mailbox=cfg.get("imap_inbox", "INBOX"))
+            out["gmail_readonly"] = ed.import_messages(conn, inbox.fetch(), "gmail_readonly")
             if st.get("employer_auto_reply_enabled"):
                 try:
                     from microtask_monitor import employer_replies
@@ -327,6 +332,28 @@ def _email_discovery(s: Scheduler, conn, now: datetime) -> Any:
         except Exception as exc:  # noqa: BLE001 - inbox failure must not stop other scheduled jobs
             out["gmail_readonly"] = f"unavailable: {type(exc).__name__}: {str(exc)[:200]}"
     return out or "switched off"
+
+
+def _employer_crm_sync(s: Scheduler, conn, now: datetime) -> Any:
+    """Read-only employer CRM sync; it never sends, moves, labels or marks mail read."""
+    if not control.settings(conn).get("email_monitor_enabled"):
+        return "switched off (enable read-only inbox monitoring in Automation Settings)"
+    try:
+        from microtask_monitor import employer_crm, outreach
+    except ImportError:  # pragma: no cover
+        import employer_crm, outreach
+    cfg = outreach.load_config()
+    mailer = outreach.Mailer(cfg["from_address"], s.store, config=cfg)
+    return employer_crm.sync_mailbox(conn, mailer, now)
+
+
+def _goodluck_sales(s: Scheduler, conn, now: datetime) -> Any:
+    """Goodluck B2B introductions: capped, deduplicated and sender-configured by the owner."""
+    try:
+        from microtask_monitor import goodluck_sales
+    except ImportError:  # pragma: no cover
+        import goodluck_sales
+    return goodluck_sales.run_cycle(conn, store=s.store, now=now)
 
 
 def _freelance_business(s: Scheduler, conn, now: datetime) -> Any:
@@ -343,7 +370,10 @@ def _freelance_business(s: Scheduler, conn, now: datetime) -> Any:
             import outreach
         try:
             cfg = outreach.load_config()
-            imap = biz_engine.enquiry_reader(cfg["from_address"], outreach.Mailer(cfg["from_address"], s.store)._pw())
+            mailer = outreach.Mailer(cfg["from_address"], s.store, config=cfg)
+            imap = biz_engine.enquiry_reader(cfg.get("imap_address", cfg["from_address"]), mailer._imap_pw(),
+                                             host=cfg.get("imap_host", "imap.gmail.com"), port=cfg.get("imap_port", 993),
+                                             mailbox=cfg.get("imap_inbox", "INBOX"))
         except (outreach.OutreachError, KeyError) as exc:
             imap = None
             notify.create(conn, "task_attention", "Enquiry inbox not readable", str(exc)[:500], key=f"biz-imap:{now.date().isoformat()}")
