@@ -214,8 +214,8 @@ class CloudServicePolicyTests(unittest.TestCase):
         from microtask_monitor import cloud_service
         now = datetime(2026, 12, 17, 12, 0, tzinfo=timezone.utc)
         fresh = (now - timedelta(seconds=30)).isoformat()
-        with mock.patch.object(cloud_service, "_engine_thread", SimpleNamespace(is_alive=lambda: True)), \\
-             mock.patch.object(cloud_service, "_backup_thread", SimpleNamespace(is_alive=lambda: True)):
+        with (mock.patch.object(cloud_service, "_engine_thread", SimpleNamespace(is_alive=lambda: True)),
+              mock.patch.object(cloud_service, "_backup_thread", SimpleNamespace(is_alive=lambda: True))):
             result = cloud_service.scheduler_health({"heartbeat": {"at": fresh}}, now=now)
         self.assertTrue(result["ok"])
         self.assertFalse(result["scheduler_stale"])
