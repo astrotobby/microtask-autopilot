@@ -1,0 +1,25 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "qwen-local": {
+      "name": "Qwen Local (llama.cpp)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:9931/v1"
+      },
+      "headers": {
+        "Authorization": "Bearer {env:QWEN_LOCAL_API_KEY}"
+      },
+      "models": {
+        "qwen3-0.6b": {
+          "name": "Qwen3 0.6B Q4_0 (local CPU)",
+          "modelID": "qwen3-0.6b",
+          "limit": {
+            "context": 2048,
+            "output": 512
+          }
+        }
+      }
+    }
+  }
+}

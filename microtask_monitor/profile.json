@@ -2,24 +2,63 @@
   "country": "Kenya",
   "purpose": "Used only to match opportunities and draft truthful applications. Never exaggerate: anything listed under not_established must be confirmed by the user before it is claimed.",
   "established_skills": {
-    "programming": ["Python", "JavaScript", "TypeScript", "HTML", "Node.js"],
-    "development": ["Backend development", "Full-stack website development"],
-    "ai_coding_tools": ["Claude Code", "OpenAI Codex", "Cursor", "VS Code"],
-    "ai_workflows": ["AI-assisted development and coding workflows", "Prompt engineering and LLM workflows"],
-    "ai_assistants": ["ChatGPT", "Claude", "Gemini", "Manus AI"],
-    "ai_video_and_design": ["AI video creation and automation", "Runway", "Pika", "HeyGen", "CapCut", "Canva"],
-    "writing": ["Blog writing", "Content writing", "Academic writing"],
-    "operations": ["Data entry"],
-    "automation": ["n8n", "Make.com"]
+    "programming": [
+      "Python",
+      "JavaScript",
+      "TypeScript",
+      "HTML",
+      "Node.js"
+    ],
+    "development": [
+      "Backend development",
+      "Full-stack website development"
+    ],
+    "ai_coding_tools": [
+      "Claude Code",
+      "OpenAI Codex",
+      "Cursor",
+      "VS Code"
+    ],
+    "ai_workflows": [
+      "AI-assisted development and coding workflows",
+      "Prompt engineering and LLM workflows"
+    ],
+    "ai_assistants": [
+      "ChatGPT",
+      "Claude",
+      "Gemini",
+      "Manus AI"
+    ],
+    "ai_video_and_design": [
+      "AI video creation and automation",
+      "Runway",
+      "Pika",
+      "HeyGen",
+      "CapCut",
+      "Canva",
+      "Adobe Premiere Pro (Advanced)",
+      "Adobe After Effects (Advanced)"
+    ],
+    "writing": [
+      "Blog writing",
+      "Content writing",
+      "Academic writing"
+    ],
+    "operations": [
+      "Data entry"
+    ],
+    "automation": [
+      "n8n",
+      "Make.com"
+    ]
   },
   "not_established": [
-    "University degree or any formal qualification",
     "PhD or postgraduate study",
     "Professional certifications",
-    "A specific number of years of professional experience",
     "Languages other than English",
-    "Published portfolio, GitHub link or writing samples (add links before applying)",
-    "Contact details, availability and hourly rate expectations"
+    "Target hourly rate expectations",
+    "Specific number of years of video-editing or After Effects/Premiere Pro professional experience",
+    "Specific years of experience in each individual discipline or software tool"
   ],
   "devices": {
     "phone": "Samsung A05 (Android)",
@@ -27,7 +66,57 @@
     "ios_available": false
   },
   "preferences": {
-    "currency_display": ["USD", "KES"],
+    "currency_display": [
+      "USD",
+      "KES"
+    ],
     "min_hourly_usd": null
+  },
+  "contact": {
+    "full_name": "Tobias Chanzera",
+    "email": "chanzera.tobias@gmail.com",
+    "phone": "+254717804079",
+    "linkedin": "https://www.linkedin.com/in/tobias-chanzera-9b4888211"
+  },
+  "availability": {
+    "hours_per_day": 6,
+    "time_zone": "Africa/Nairobi",
+    "work_mode": "remote"
+  },
+  "overall_work_experience": "3+ years overall; duration in specific disciplines and software tools is not independently confirmed.",
+  "education": [
+    {
+      "qualification": "Bachelor of Business Information Technology (BBIT)",
+      "institution": "Dedan Kimathi University of Technology",
+      "award": "Second Class Honours, Upper Division",
+      "awarded_date": "April 2023"
+    }
+  ],
+  "portfolio": {
+    "youtube_channel": "https://www.youtube.com/@astrotobyc",
+    "youtube_channel_title": "Astro Tobby",
+    "samples": [
+      {
+        "title": "Not now",
+        "url": "https://www.youtube.com/watch?v=zDXnT7NddIg",
+        "views_at_review": 7734
+      },
+      {
+        "title": "Kitten Hair Carving | Barber Art",
+        "url": "https://www.youtube.com/watch?v=Vl8oSY_jyKU",
+        "views_at_review": 3388
+      },
+      {
+        "title": "which is a better househelp Cat or Dog",
+        "url": "https://www.youtube.com/watch?v=9wAPGZZi_Fc",
+        "views_at_review": 2859
+      },
+      {
+        "title": "There's something strange here",
+        "url": "https://www.youtube.com/watch?v=Td7by5avrKo",
+        "views_at_review": 1888
+      }
+    ],
+    "note": "Public YouTube examples reviewed on 2026-11-20. View counts are snapshots, not guaranteed current metrics."
   }
 }
