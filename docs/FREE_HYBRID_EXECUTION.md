@@ -12,7 +12,7 @@ This configuration keeps the existing platform registry and permission evidence 
 
 ## Local PC configuration
 
-Set these environment variables for the local engine process:
+Hybrid routing is the default for local execution. Set these environment variables explicitly if you want the configuration visible in your launcher:
 
 ```powershell
 $env:AUTOPILOT_RUNTIME = "local"
