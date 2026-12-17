@@ -257,6 +257,39 @@ def _parse_multipart(content_type: str, raw: bytes) -> tuple[bytes, str]:
     return archive, passphrase
 
 
+
+HEARTBEAT_STALE_SECONDS = 15 * 60
+
+
+def scheduler_health(snapshot: dict, *, now: datetime | None = None, stale_after: int = HEARTBEAT_STALE_SECONDS) -> dict:
+    """Return liveness plus scheduler freshness; a live but wedged thread is unhealthy."""
+    now = now or datetime.now(timezone.utc)
+    heartbeat = snapshot.get("heartbeat") or {}
+    raw = heartbeat.get("at") if isinstance(heartbeat, dict) else None
+    age = None
+    if raw:
+        try:
+            stamp = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+            if stamp.tzinfo is None:
+                stamp = stamp.replace(tzinfo=timezone.utc)
+            age = max(0, int((now - stamp.astimezone(timezone.utc)).total_seconds()))
+        except (TypeError, ValueError):
+            age = None
+    alive = bool(_engine_thread and _engine_thread.is_alive())
+    starting = age is None and (time.time() - _started_at) < stale_after
+    fresh = age is not None and age <= stale_after
+    healthy = alive and (fresh or starting)
+    return {
+        "ok": healthy,
+        "worker_alive": alive,
+        "scheduler_heartbeat_age_seconds": age,
+        "scheduler_stale": alive and not (fresh or starting),
+        "starting": starting,
+        "heartbeat_stale_after_seconds": stale_after,
+        "backup_worker_alive": bool(_backup_thread and _backup_thread.is_alive()),
+    }
+
+
 def _response_json(handler, status: int, value: dict):
     raw = json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     handler.send_response(status)
@@ -447,8 +480,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/health":
-            alive = bool(_engine_thread and _engine_thread.is_alive())
-            _response_json(self, 200 if alive else 503, {"ok": alive, "worker_alive": alive, "uptime_seconds": int(time.time() - _started_at)})
+            try:
+                health = scheduler_health(_db_status())
+                health["uptime_seconds"] = int(time.time() - _started_at)
+                _response_json(self, 200 if health["ok"] else 503, health)
+            except Exception:
+                LOG.exception("Cloud health check could not read scheduler heartbeat")
+                _response_json(self, 503, {"ok": False, "worker_alive": bool(_engine_thread and _engine_thread.is_alive()),
+                                           "scheduler_stale": True, "reason": "scheduler heartbeat unavailable"})
             return
         if path == "/":
             self.send_response(302); self.send_header("Location", "/admin"); self.send_header("Content-Length", "0"); self.end_headers()
@@ -464,7 +503,8 @@ class Handler(BaseHTTPRequestHandler):
             if not self._admin_required():
                 return
             try:
-                _response_json(self, 200, {"ok": True, "worker_alive": bool(_engine_thread and _engine_thread.is_alive()), **_db_status()})
+                snapshot = _db_status()
+                _response_json(self, 200, {**scheduler_health(snapshot), **snapshot})
             except Exception as exc:
                 LOG.exception("Could not read cloud status")
                 _response_json(self, 503, {"ok": False, "error": str(exc)[:160]})
