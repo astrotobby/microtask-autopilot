@@ -187,15 +187,71 @@ class CliRunner:
         return RunResult(proc.returncode, "".join(chunks))
 
 
-def available_runner(preferred: str | None = None) -> CliRunner | None:
-    if os.environ.get("AUTOPILOT_RUNTIME", "").lower() == "cloud":
-        # A cloud CLI must be separately opted in and have a dedicated API credential.
-        # Never assume the local Windows/ChatGPT sign-in exists in the container.
+class HybridRunner:
+    """Try the free local OpenCode worker first, then explicitly opted-in fallbacks.
+
+    A fallback is attempted only after a runner error/non-zero exit. Every attempt uses the same
+    isolated workspace and remaining time budget; platform contact is still forbidden by RULES.
+    """
+    name = "hybrid"
+
+    def __init__(self, runners: list[CliRunner]):
+        if not runners:
+            raise ValueError("HybridRunner needs at least one runner")
+        self.runners = runners
+        self.kind = runners[0].kind
+
+    def run(self, prompt: str, cwd: Path, timeout: int, should_stop, log) -> RunResult:
+        started = time.monotonic()
+        failures = []
+        for index, runner in enumerate(self.runners):
+            remaining = max(1, timeout - int(time.monotonic() - started))
+            if index:
+                log(f"Primary AI runner failed; trying configured fallback {runner.kind} ({remaining}s remain)")
+            try:
+                result = runner.run(prompt, cwd, remaining, should_stop, log)
+                if result.returncode == 0:
+                    if index:
+                        log(f"Fallback {runner.kind} completed the task")
+                    return result
+                failures.append(f"{runner.kind} exited with code {result.returncode}: {result.output[-300:]}")
+            except Stopped:
+                raise
+            except Exception as exc:
+                failures.append(f"{runner.kind}: {type(exc).__name__}: {str(exc)[:300]}")
+            if time.monotonic() - started >= timeout:
+                break
+        raise WorkerError("All configured AI runners failed: " + " | ".join(failures))
+
+
+def available_runner(preferred: str | None = None) -> CliRunner | HybridRunner | None:
+    runtime = os.environ.get("AUTOPILOT_RUNTIME", "").lower()
+    strategy = os.environ.get("AUTOPILOT_AI_STRATEGY", "legacy").strip().lower()
+
+    if runtime == "cloud":
+        # Cloud execution is optional and requires a dedicated API credential. The cloud
+        # container does not inherit the PC's local OpenCode sign-in or local model.
         if os.environ.get("AUTOPILOT_ENABLE_CLOUD_AI", "").lower() not in {"1", "true", "yes", "on"}:
             return None
         if not os.environ.get("CODEX_API_KEY"):
             return None
-        preferred = "codex"
+        exe = shutil.which("codex")
+        return CliRunner("codex", exe) if exe else None
+
+    if strategy == "hybrid":
+        # Free-first: OpenCode's configured free model on the owner's PC. Paid/cloud fallback
+        # is opt-in, so a $0 configuration never silently starts billable model calls.
+        runners: list[CliRunner] = []
+        opencode = opencode_executable()
+        if opencode:
+            runners.append(CliRunner("opencode", opencode, os.environ.get("AUTOPILOT_OPENCODE_MODEL") or OPENCODE_MODEL_DEFAULT))
+        paid_opt_in = os.environ.get("AUTOPILOT_ALLOW_PAID_RUNNER") == "1"
+        if paid_opt_in and os.environ.get("CODEX_API_KEY"):
+            codex = shutil.which("codex")
+            if codex:
+                runners.append(CliRunner("codex", codex))
+        return HybridRunner(runners) if runners else None
+
     order = [preferred] if preferred in RUNNER_KINDS else []
     wanted = os.environ.get("AUTOPILOT_AI_RUNNER", "").strip().lower()
     if wanted in RUNNER_KINDS and wanted not in order:
