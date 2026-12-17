@@ -226,7 +226,7 @@ class HybridRunner:
 
 def available_runner(preferred: str | None = None) -> CliRunner | HybridRunner | None:
     runtime = os.environ.get("AUTOPILOT_RUNTIME", "").lower()
-    strategy = os.environ.get("AUTOPILOT_AI_STRATEGY", "legacy").strip().lower()
+    strategy = os.environ.get("AUTOPILOT_AI_STRATEGY", "hybrid").strip().lower()
 
     if runtime == "cloud":
         # Cloud execution is optional and requires a dedicated API credential. The cloud
