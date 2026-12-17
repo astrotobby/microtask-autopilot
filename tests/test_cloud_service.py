@@ -202,8 +202,8 @@ class CloudServicePolicyTests(unittest.TestCase):
         from microtask_monitor import cloud_service
         now = datetime(2026, 12, 17, 12, 0, tzinfo=timezone.utc)
         stale = (now - timedelta(minutes=20)).isoformat()
-        with mock.patch.object(cloud_service, "_engine_thread", SimpleNamespace(is_alive=lambda: True)), \\
-             mock.patch.object(cloud_service, "_backup_thread", SimpleNamespace(is_alive=lambda: True)):
+        with (mock.patch.object(cloud_service, "_engine_thread", SimpleNamespace(is_alive=lambda: True)),
+              mock.patch.object(cloud_service, "_backup_thread", SimpleNamespace(is_alive=lambda: True))):
             result = cloud_service.scheduler_health({"heartbeat": {"at": stale}}, now=now)
         self.assertFalse(result["ok"])
         self.assertTrue(result["scheduler_stale"])
@@ -232,8 +232,8 @@ class CloudServicePolicyTests(unittest.TestCase):
 
     def test_health_allows_startup_grace_before_first_heartbeat(self):
         from microtask_monitor import cloud_service
-        with mock.patch.object(cloud_service, "_engine_thread", SimpleNamespace(is_alive=lambda: True)), \\
-             mock.patch.object(cloud_service, "_started_at", __import__("time").time()):
+        with (mock.patch.object(cloud_service, "_engine_thread", SimpleNamespace(is_alive=lambda: True)),
+              mock.patch.object(cloud_service, "_started_at", __import__("time").time())):
             result = cloud_service.scheduler_health({"heartbeat": {}}, stale_after=900)
         self.assertTrue(result["ok"])
         self.assertTrue(result["starting"])
