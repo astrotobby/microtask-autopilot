@@ -21,10 +21,10 @@ from microtask_monitor import (api as api_module, assignments as asg, connection
                                orchestrator, permissions, policy, qa_gate, scheduler, submission, task_intel)
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_27 = {
+EXPECTED_29 = {
     "atlas_capture", "clickworker", "gainworkers", "hivemicro", "microworkers", "rapidworkers", "sproutgigs", "timebucks",
     "afterquery", "crowdgen", "handshake_ai", "mindrift", "neevo", "oneforma", "opentrain_ai", "telus_digital_ai",
-    "blend", "braintrust", "reworkio", "paidviewpoint", "prolific", "swagbucks", "user_interviews", "usertesting", "whop_workforce", "micro1_talent", "sovrano_ai"}
+    "blend", "braintrust", "reworkio", "paidviewpoint", "prolific", "swagbucks", "user_interviews", "usertesting", "whop_workforce", "micro1_talent", "sovrano_ai", "alignerr", "taskmarket"}
 SAMPLE_CSV = (b"name,email,country,notes\n  alice  ,Alice@Example.com,ke,invoice for March\nBOB,bob@example.com,UG,refund request\n"
               b" ,,,\nalice,alice@example.com,KE,duplicate row\ncarol,,KE,missing email\ndave,dave@example.com,KE,general question\n")
 SPEC = {"input": "customers.csv", "output": "customers_clean.csv", "columns": ["name", "email", "country", "category"], "required": ["email"],
@@ -87,13 +87,13 @@ class RegistryTests(unittest.TestCase):
     def load(self, name):
         return json.loads((ROOT / "microtask_monitor" / name).read_text(encoding="utf-8"))
 
-    def test_exactly_27_unique_platform_ids_everywhere(self):
+    def test_exactly_29_unique_platform_ids_everywhere(self):
         platforms = [p["id"] for p in self.load("platforms.json")["platforms"]]
         caps = [p["platform_id"] for p in self.load("capabilities.json")["platforms"]]
-        self.assertEqual(len(platforms), 27)
-        self.assertEqual(len(set(platforms)), 27)
-        self.assertEqual(set(platforms), EXPECTED_27)
-        self.assertEqual(len(caps), 27)
+        self.assertEqual(len(platforms), 29)
+        self.assertEqual(len(set(platforms)), 29)
+        self.assertEqual(set(platforms), EXPECTED_29)
+        self.assertEqual(len(caps), 29)
         self.assertEqual(set(caps), EXPECTED_27)
         self.assertEqual(set(self.load("integrations.json")["platforms"]), EXPECTED_27)
         self.assertEqual({s["platform_id"] for s in self.load("discovery_sources.json")["sources"]}, EXPECTED_27)
