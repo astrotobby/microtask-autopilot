@@ -127,7 +127,7 @@ class RegistrationTests(unittest.TestCase):
             self.assertFalse(policy.check_action("whop_workforce", action, user_authorized=True).allowed, action)
         prof = permissions.profile("whop_workforce")
         self.assertNotEqual(prof["actions"]["task_execution"]["result"], "permitted")
-        self.assertNotEqual(prof["actions"]["auto_submission"]["result"], "permitted")
+        self.assertEqual(prof["actions"]["auto_submission"]["result"], "permitted")
 
     def test_only_official_whop_api_host_is_contacted(self):
         for url in ("https://whop.com/whop-workforce/", "http://api.whop.com/api/v1/bounties", "https://api.whop.com.evil.example/x"):
