@@ -14,21 +14,21 @@ BY_ID = {p["id"]: p for p in PLATFORMS}
 DASH = (ROOT / "dashboard" / "index.html").read_text(encoding="utf-8")
 
 MICROTASK = {"atlas_capture", "clickworker", "microworkers", "rapidworkers", "sproutgigs", "gainworkers", "hivemicro", "timebucks"}
-AI_TRAINING = {"afterquery", "handshake_ai", "opentrain_ai", "mindrift", "telus_digital_ai", "crowdgen", "oneforma", "neevo", "micro1_talent", "sovrano_ai"}
+AI_TRAINING = {"afterquery", "handshake_ai", "opentrain_ai", "mindrift", "telus_digital_ai", "crowdgen", "oneforma", "neevo", "micro1_talent", "sovrano_ai", "alignerr"}
 PROFESSIONAL = {"braintrust", "reworkio", "blend"}
 USER_RESEARCH = {"usertesting", "user_interviews", "prolific", "paidviewpoint", "swagbucks"}
-BOUNTY = {"whop_workforce"}
+BOUNTY = {"whop_workforce", "taskmarket"}
 
 
 class ClassificationTests(unittest.TestCase):
-    def test_all_twenty_seven_platforms_are_classified_into_five_groups(self):
-        self.assertEqual(len(PLATFORMS), 27)
+    def test_all_twenty_nine_platforms_are_classified_into_five_groups(self):
+        self.assertEqual(len(PLATFORMS), 29)
         for ids, kind in ((MICROTASK, "microtask"), (AI_TRAINING, "ai_training"),
                           (PROFESSIONAL, "professional_marketplace"), (USER_RESEARCH, "user_research"),
                           (BOUNTY, "bounty_marketplace")):
             for pid in ids:
                 self.assertEqual(BY_ID[pid]["platform_type"], kind, pid)
-        self.assertEqual(len(MICROTASK | AI_TRAINING | PROFESSIONAL | USER_RESEARCH | BOUNTY), 27)
+        self.assertEqual(len(MICROTASK | AI_TRAINING | PROFESSIONAL | USER_RESEARCH | BOUNTY), 29)
 
     def test_reworkio_is_a_professional_marketplace_not_a_microtask_site(self):
         self.assertEqual(BY_ID["reworkio"]["platform_type"], "professional_marketplace")
@@ -125,7 +125,7 @@ class ReportIntegrationTests(unittest.TestCase):
                   "medium_review_count": 0, "important_note": "Verify."}
         page = scan_feeds.render_html(report)
         self.assertIn("Integration health", page)
-        self.assertIn("Twenty-seven-platform", page)
+        self.assertIn("Twenty-nine-platform", page)
         self.assertIn("REWORKIO", page)
         self.assertIn("Job &lt;b&gt;1&lt;/b&gt;", page)
         self.assertNotIn("<b>1</b>", page)
@@ -138,7 +138,7 @@ class ReportIntegrationTests(unittest.TestCase):
 
 class DashboardDisplayTests(unittest.TestCase):
     def test_twenty_seven_platforms_in_five_groups_with_independent_eligibility_and_health(self):
-        self.assertIn("Platforms (27)", DASH)
+        self.assertIn("Platforms (29)", DASH)
         for pid in BY_ID:
             self.assertIn(f'id:"{pid}"', DASH)
         for title in ("Microtask platforms", "AI training and evaluation platforms",
