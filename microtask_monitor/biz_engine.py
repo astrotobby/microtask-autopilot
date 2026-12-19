@@ -104,38 +104,73 @@ def auto_propose(conn, cfg: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
-def deliver_cycle(conn, cfg: dict[str, Any], runner: Any = None, db_path: Any = None, exec_dir: Any = None) -> list[dict[str, Any]]:
+def deliver_cycle(conn, cfg: dict[str, Any], runner: Any = None, db_path: Any = None,
+                 exec_dir: Any = None, mailer: Any = None) -> list[dict[str, Any]]:
+    """Execute awarded direct-client work, then hand off only clean, ready packages through the chosen channel."""
     out = []
-    for p in conn.execute("SELECT id,status FROM biz_projects WHERE status IN ('awarded','in_progress','qa')").fetchall():
+    projects = conn.execute(
+        "SELECT id,status FROM biz_projects WHERE status IN ('awarded','in_progress','qa','ready_to_deliver') ORDER BY updated_at,id"
+    ).fetchall()
+
+    def handoff_if_ready(project_id: int) -> dict[str, Any] | None:
+        prj = bpj._row(conn, project_id)
+        autonomy = cfg.get("autonomy") or {}
+        if prj["status"] != "ready_to_deliver" or prj["delivery_channel"] != "email" or not autonomy.get("deliver_by_email"):
+            return None
+        if mailer is None:
+            return {"delivered": False, "reason": "Email delivery is enabled but the owner mailbox is not configured in this scheduler cycle."}
+        return bpj.deliver(conn, project_id, mailer)
+
+    for p in projects:
         try:
             if p["status"] == "awarded" and cfg["autonomy"].get("execute_awarded_projects"):
                 bpj.start(conn, p["id"], exec_dir=exec_dir)
+            current = bpj._row(conn, p["id"])
             aid = bpj._assignment(conn, p["id"])
             has_job = bool(aid and conn.execute("SELECT execution_job_id FROM assignments WHERE id=?", (aid,)).fetchone()["execution_job_id"])
-            if cfg["autonomy"].get("execute_awarded_projects") and p["status"] in ("awarded", "in_progress") and not has_job:
-                r = bpj.execute(conn, p["id"], runner, db_path, exec_dir)
-                out.append({"project": p["id"], "started": r.get("started"), "status": r.get("status"), "reasons": r.get("reasons")})
+            if cfg["autonomy"].get("execute_awarded_projects") and current["status"] in ("awarded", "in_progress") and not has_job:
+                result = bpj.execute(conn, p["id"], runner, db_path, exec_dir)
+                handoff = handoff_if_ready(p["id"]) if result.get("status") == "ready_to_deliver" else None
+                out.append({"project": p["id"], "started": result.get("started"), "status": result.get("status"),
+                            "reasons": result.get("reasons"), "handoff": handoff})
+            elif current["status"] == "ready_to_deliver":
+                handoff = handoff_if_ready(p["id"])
+                out.append({"project": p["id"], "status": current["status"],
+                            "handoff": handoff or {"delivered": False, "reason": "Ready for manual delivery or waiting for email delivery to be enabled."}})
             else:
                 out.append({"project": p["id"], **bpj.refresh(conn, p["id"])})
         except bc.BizError as exc:
             out.append({"project": p["id"], "error": str(exc)})
+        except Exception as exc:  # noqa: BLE001 - an email/transport failure is reported without retrying a possibly-sent handover
+            out.append({"project": p["id"], "error": f"{type(exc).__name__}: {str(exc)[:220]}",
+                        "note": "Check the communication log and the owner's Sent folder before retrying; delivery uses an idempotency key."})
     return out
 
 
 def recurring(conn) -> dict[str, Any]:
     with db.tx(conn):
         overdue = conn.execute("UPDATE biz_invoices SET status='overdue' WHERE status='sent' AND due_at < date('now')").rowcount
-    return {"retainers_suggested": bf.suggest_retainers(conn), "retainer_invoices": [i["number"] for i in bf.bill_retainers(conn)], "invoices_overdue": overdue}
+    balance_invoices = []
+    for row in conn.execute("SELECT id FROM biz_projects WHERE status='accepted' ORDER BY id").fetchall():
+        try:
+            invoice = bpj.ensure_balance_invoice(conn, row["id"])
+            if invoice:
+                balance_invoices.append(invoice["number"])
+        except bc.BizError:
+            # Keep the acceptance; retry invoice preparation on the next scheduled cycle.
+            continue
+    return {"balance_invoices": balance_invoices, "retainers_suggested": bf.suggest_retainers(conn),
+            "retainer_invoices": [i["number"] for i in bf.bill_retainers(conn)], "invoices_overdue": overdue}
 
 
 def tick(conn, http: Callable[[str], bytes] = bl.http_get, online: bool = True, runner: Any = None, db_path: Any = None, exec_dir: Any = None,
-         imap: Any = None) -> dict[str, Any]:
+         imap: Any = None, mailer: Any = None) -> dict[str, Any]:
     cfg = bc.load()
     out: dict[str, Any] = {}
     out["discover"] = bl.discover(conn, http) if online else "offline: discovery skipped"
     out["inbound"] = inbound(conn, imap=imap)
     out["proposals"] = auto_propose(conn, cfg)
-    out["projects"] = deliver_cycle(conn, cfg, runner, db_path, exec_dir)
+    out["projects"] = deliver_cycle(conn, cfg, runner, db_path, exec_dir, mailer)
     out["recurring"] = recurring(conn)
     with db.tx(conn):
         db.set_state(conn, "biz_last_tick", {"at": db.now_iso(), "summary": {k: (len(v) if isinstance(v, (list, dict)) else v) for k, v in out.items()}})

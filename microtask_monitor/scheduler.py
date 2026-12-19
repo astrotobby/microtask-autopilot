@@ -359,25 +359,28 @@ def _goodluck_sales(s: Scheduler, conn, now: datetime) -> Any:
 def _freelance_business(s: Scheduler, conn, now: datetime) -> Any:
     """The freelance business channel: permitted discovery, inbound enquiries, proposals, awarded-project delivery, recurring revenue."""
     try:
-        from microtask_monitor import biz_engine, reliability
+        from microtask_monitor import biz_config, biz_engine, reliability, outreach
     except ImportError:  # pragma: no cover
-        import biz_engine, reliability
+        import biz_config, biz_engine, reliability, outreach
     imap = None
-    if control.settings(conn).get("email_monitor_enabled"):
-        try:
-            from microtask_monitor import outreach
-        except ImportError:  # pragma: no cover
-            import outreach
+    mailer = None
+    wants_imap = control.settings(conn).get("email_monitor_enabled")
+    wants_delivery = biz_config.load().get("autonomy", {}).get("deliver_by_email", False)
+    if wants_imap or wants_delivery:
         try:
             cfg = outreach.load_config()
             mailer = outreach.Mailer(cfg["from_address"], s.store, config=cfg)
-            imap = biz_engine.enquiry_reader(cfg.get("imap_address", cfg["from_address"]), mailer._imap_pw(),
-                                             host=cfg.get("imap_host", "imap.gmail.com"), port=cfg.get("imap_port", 993),
-                                             mailbox=cfg.get("imap_inbox", "INBOX"))
-        except (outreach.OutreachError, KeyError) as exc:
+            if wants_imap:
+                imap = biz_engine.enquiry_reader(cfg.get("imap_address", cfg["from_address"]), mailer._imap_pw(),
+                                                 host=cfg.get("imap_host", "imap.gmail.com"), port=cfg.get("imap_port", 993),
+                                                 mailbox=cfg.get("imap_inbox", "INBOX"))
+        except Exception as exc:  # noqa: BLE001 - failed mail setup must not block public discovery or local execution
             imap = None
-            notify.create(conn, "task_attention", "Enquiry inbox not readable", str(exc)[:500], key=f"biz-imap:{now.date().isoformat()}")
-    summary = biz_engine.tick(conn, online=reliability.online(), runner=s.runner, db_path=s.db_path, exec_dir=s.exec_dir, imap=imap)
+            mailer = None
+            notify.create(conn, "task_attention", "Freelance email integration needs setup", str(exc)[:500],
+                          key=f"biz-mail-setup:{now.date().isoformat()}")
+    summary = biz_engine.tick(conn, online=reliability.online(), runner=s.runner, db_path=s.db_path,
+                              exec_dir=s.exec_dir, imap=imap, mailer=mailer)
     return {k: (len(v) if isinstance(v, (list, dict)) else v) for k, v in summary.items()}
 
 

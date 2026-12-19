@@ -22,6 +22,9 @@
     "send_routine_client_messages": false,
     "deliver_by_email": false,
     "execute_awarded_projects": true,
+    "auto_create_deposit_invoice_on_award": true,
+    "require_deposit_before_execution": true,
+    "auto_create_balance_invoice_on_acceptance": true,
     "max_messages_per_client_per_week": 2
   },
   "service_lines": {

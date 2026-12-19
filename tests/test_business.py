@@ -80,6 +80,16 @@ class Base(unittest.TestCase):
         bp.mark_sent(self.conn, p["proposal_id"], "Replied by email")
         bp.record_reply(self.conn, p["proposal_id"], "Go ahead, AI-assisted coding is fine.", "accepted")
         a = bpj.award(self.conn, p["proposal_id"], "Client email accepting the proposal", **{"ai_permitted": True, "ai_source": "Client email", **award})
+        # Test fixture records the real-world deposit event so execution tests start
+        # from the same state as a production project after its deposit is received.
+        deposit = self.conn.execute(
+            "SELECT * FROM biz_invoices WHERE project_id=? AND kind='deposit' ORDER BY id DESC LIMIT 1",
+            (a["project_id"],),
+        ).fetchone()
+        if deposit:
+            bf.mark_invoice_sent(self.conn, deposit["id"], "Test fixture: deposit invoice sent")
+            bf.record_payment(self.conn, deposit["id"], deposit["amount"], date.today().isoformat(),
+                              "test", f"TEST-DEPOSIT-{a['project_id']}")
         return lead, p, a["project_id"]
 
     def built(self, runner=None, **award):
@@ -389,6 +399,14 @@ class ProjectTests(Base):
         a = bpj.award(self.conn, p["proposal_id"], "Client accepted by email")
         self.assertFalse(bpj.award(self.conn, p["proposal_id"], "again")["created"])
         self.assertGreaterEqual(self.conn.execute("SELECT COUNT(*) FROM biz_milestones WHERE project_id=?", (a["project_id"],)).fetchone()[0], 4)
+        deposit = self.conn.execute("SELECT * FROM biz_invoices WHERE project_id=? AND kind='deposit'", (a["project_id"],)).fetchone()
+        self.assertIsNotNone(deposit)
+        self.assertEqual(deposit["amount"], round(self.conn.execute("SELECT price FROM biz_projects WHERE id=?", (a["project_id"],)).fetchone()[0] * 0.5, 2))
+        with self.assertRaisesRegex(bc.BizError, "deposit"):
+            bpj.start(self.conn, a["project_id"], exec_dir=self.execs)
+        bf.mark_invoice_sent(self.conn, deposit["id"], "Sent the deposit invoice to the client")
+        bf.record_payment(self.conn, deposit["id"], deposit["amount"], date.today().isoformat(), "PayPal", "DEP-TEST-1")
+        self.assertEqual(bpj.start(self.conn, a["project_id"], exec_dir=self.execs)["project_id"], a["project_id"])
 
     def test_full_delivery_through_isolated_execution_and_independent_qa(self):
         pid, out = self.built(delivery_channel="email")
@@ -438,6 +456,28 @@ class ProjectTests(Base):
         self.assertFalse(r["delivered"])
         self.assertTrue(bpj.deliver(self.conn, pid, evidence="Uploaded to the client's GitHub repository")["delivered"])
 
+    def test_business_cycle_hands_off_ready_email_projects_once(self):
+        pid, out = self.built(delivery_channel="email")
+        self.assertEqual(out["status"], "ready_to_deliver")
+        bc.save_overrides({"autonomy": {"deliver_by_email": True}})
+        mailer = Mailer()
+        first = be.deliver_cycle(self.conn, bc.load(), mailer=mailer)
+        self.assertTrue(first[0]["handoff"]["delivered"])
+        self.assertEqual(len(mailer.sent), 1)
+        self.assertEqual(bpj.view(self.conn, pid)["status"], "delivered")
+        second = be.deliver_cycle(self.conn, bc.load(), mailer=mailer)
+        self.assertEqual(second, [])
+        self.assertEqual(len(mailer.sent), 1)
+
+    def test_business_cycle_does_not_email_platform_or_manual_delivery(self):
+        pid, out = self.built(delivery_channel="platform")
+        bc.save_overrides({"autonomy": {"deliver_by_email": True}})
+        mailer = Mailer()
+        result = be.deliver_cycle(self.conn, bc.load(), mailer=mailer)
+        self.assertEqual(len(mailer.sent), 0)
+        self.assertEqual(bpj.view(self.conn, pid)["status"], "ready_to_deliver")
+        self.assertEqual(result[0]["handoff"]["delivered"], False)
+
     def test_scope_control(self):
         lead, p, pid = self.won()
         before = bpj.view(self.conn, pid)["price"]
@@ -463,20 +503,24 @@ class FinanceTests(Base):
     def test_money_states_and_unified_ledger(self):
         pid = self.deliver()
         price = bpj.view(self.conn, pid)["price"]
+        deposit = self.conn.execute("SELECT * FROM biz_invoices WHERE project_id=? AND kind='deposit'", (pid,)).fetchone()
+        balance = self.conn.execute("SELECT * FROM biz_invoices WHERE project_id=? AND kind='one_time'", (pid,)).fetchone()
+        self.assertIsNotNone(deposit)
+        self.assertIsNotNone(balance)
+        self.assertEqual(round(deposit["amount"] + balance["amount"], 2), price)
         o = bf.overview(self.conn)
-        self.assertEqual((o["collected_usd"], o["contracted_not_invoiced_usd"]), (0, price))      # accepted work is not money
-        inv = bf.create_invoice(self.conn, pid)
+        self.assertEqual((o["collected_usd"], o["contracted_not_invoiced_usd"]), (deposit["amount"], 0))
         with self.assertRaises(bc.BizError):
             bf.create_invoice(self.conn, pid, 1)                                       # cannot invoice beyond the agreed price
-        bf.mark_invoice_sent(self.conn, inv["id"], "PayPal invoice")
-        self.assertEqual(bf.overview(self.conn)["invoiced_unpaid_usd"], price)
+        bf.mark_invoice_sent(self.conn, balance["id"], "PayPal balance invoice")
+        self.assertEqual(bf.overview(self.conn)["invoiced_unpaid_usd"], balance["amount"])
+        half = round(balance["amount"] / 2, 2)
         with self.assertRaises(bc.BizError):
-            bf.record_payment(self.conn, inv["id"], price, date.today().isoformat(), "paypal", "")
-        half = round(price / 2, 2)
-        self.assertEqual(bf.record_payment(self.conn, inv["id"], half, date.today().isoformat(), "paypal", "TX-1")["invoice_status"], "part_paid")
+            bf.record_payment(self.conn, balance["id"], balance["amount"], date.today().isoformat(), "paypal", "")
+        self.assertEqual(bf.record_payment(self.conn, balance["id"], half, date.today().isoformat(), "paypal", "TX-1")["invoice_status"], "part_paid")
         with self.assertRaises(bc.BizError):
-            bf.record_payment(self.conn, inv["id"], half, date.today().isoformat(), "paypal", "TX-1")         # same reference twice
-        self.assertEqual(bf.record_payment(self.conn, inv["id"], price - half, date.today().isoformat(), "paypal", "TX-2")["invoice_status"], "paid")
+            bf.record_payment(self.conn, balance["id"], half, date.today().isoformat(), "paypal", "TX-1")         # same reference twice
+        self.assertEqual(bf.record_payment(self.conn, balance["id"], balance["amount"] - half, date.today().isoformat(), "paypal", "TX-2")["invoice_status"], "paid")
         bf.add_cost(self.conn, "payment_fee", 10, project_id=pid)
         o = bf.overview(self.conn)
         self.assertEqual((o["collected_usd"], o["collected_freelance_usd"], o["net_operating_income_usd"]), (price, price, price - 10))

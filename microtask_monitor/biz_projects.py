@@ -43,6 +43,86 @@ def _set(conn, pid: int, status: str, **fields: Any) -> None:
     cols = ", ".join(f"{k}=?" for k in fields)
     conn.execute(f"UPDATE biz_projects SET status=?, {cols + ', ' if cols else ''}updated_at=? WHERE id=?", (status, *fields.values(), db.now_iso(), pid))
 
+DIRECT_BILLING_SOURCES = frozenset({"hn_seeking_freelancer", "email_enquiry", "website_enquiry", "manual"})
+
+
+def _direct_fixed_project(prj: dict[str, Any]) -> bool:
+    return prj.get("pricing") == "fixed" and prj.get("channel") in DIRECT_BILLING_SOURCES
+
+
+def ensure_deposit_invoice(conn, pid: int, cfg: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Prepare one draft deposit invoice for a fixed-price direct-client project.
+
+    A draft is never sent and is never treated as collected money. The client must
+    receive it through an agreed channel and the owner must record the real payment.
+    """
+    cfg = cfg or bc.load()
+    prj = _row(conn, pid)
+    autonomy = cfg.get("autonomy") or {}
+    if not autonomy.get("auto_create_deposit_invoice_on_award") or not _direct_fixed_project(prj):
+        return None
+    existing = conn.execute(
+        "SELECT * FROM biz_invoices WHERE project_id=? AND kind='deposit' AND status!='void' ORDER BY id DESC LIMIT 1",
+        (pid,),
+    ).fetchone()
+    if existing:
+        return dict(existing)
+    percent = max(1.0, min(100.0, float(cfg["pricing"].get("deposit_percent", 50))))
+    amount = round(float(prj["price"]) * percent / 100.0, 2)
+    if amount <= 0:
+        return None
+    try:
+        from microtask_monitor import biz_finance
+    except ImportError:  # pragma: no cover
+        import biz_finance
+    return biz_finance.create_invoice(conn, pid, amount, kind="deposit", note=f"deposit:{pid}")
+
+
+def require_deposit_paid(conn, prj: dict[str, Any], cfg: dict[str, Any] | None = None) -> None:
+    """Hold direct-client execution until the agreed deposit is actually recorded as paid."""
+    cfg = cfg or bc.load()
+    autonomy = cfg.get("autonomy") or {}
+    if not autonomy.get("require_deposit_before_execution") or not _direct_fixed_project(prj):
+        return
+    percent = max(1.0, min(100.0, float(cfg["pricing"].get("deposit_percent", 50))))
+    required = round(float(prj["price"]) * percent / 100.0, 2)
+    paid = conn.execute(
+        "SELECT COALESCE(SUM(amount),0) FROM biz_invoices WHERE project_id=? AND kind='deposit' AND status='paid'",
+        (prj["id"],),
+    ).fetchone()[0]
+    if float(paid or 0) + 0.005 >= required:
+        return
+    invoice = conn.execute(
+        "SELECT number,status,amount FROM biz_invoices WHERE project_id=? AND kind='deposit' AND status!='void' ORDER BY id DESC LIMIT 1",
+        (prj["id"],),
+    ).fetchone()
+    state = f"Invoice {invoice['number']} is {invoice['status']} (USD {invoice['amount']:.2f})" if invoice else "No deposit invoice exists yet"
+    raise bc.BizError(
+        f"Execution is on hold until the {percent:g}% deposit (USD {required:.2f}) is recorded as paid. "
+        f"{state}. Send the invoice and record the actual payment with its transaction reference."
+    )
+
+
+def ensure_balance_invoice(conn, pid: int, cfg: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Create the unpaid balance draft once after acceptance; safe to call on every scheduler pass."""
+    cfg = cfg or bc.load()
+    prj = _row(conn, pid)
+    if (not cfg.get("autonomy", {}).get("auto_create_balance_invoice_on_acceptance")
+            or prj.get("status") != "accepted" or not _direct_fixed_project(prj)):
+        return None
+    billed = conn.execute(
+        "SELECT COALESCE(SUM(amount),0) FROM biz_invoices WHERE project_id=? AND status!='void' AND kind!='recurring'",
+        (pid,),
+    ).fetchone()[0]
+    remaining = round(float(prj["price"]) - float(billed or 0), 2)
+    if remaining <= 0.005:
+        return None
+    try:
+        from microtask_monitor import biz_finance
+    except ImportError:  # pragma: no cover
+        import biz_finance
+    return biz_finance.create_invoice(conn, pid, remaining, kind="one_time", note=f"balance:{pid}")
+
 
 def award(conn, proposal_id: int, evidence: str, ai_permitted: bool = False, ai_source: str = "", delivery_channel: str = "platform",
           deadline: str | None = None, price: float | None = None) -> dict[str, Any]:
@@ -92,7 +172,16 @@ def award(conn, proposal_id: int, evidence: str, ai_permitted: bool = False, ai_
                                                                      f"p{pid}-t{t['id']}", now, now))
         conn.execute("UPDATE biz_leads SET status='won', client_id=?, updated_at=? WHERE id=?", (cid, now, lead["id"]))
         bc.audit(conn, "project.award", "project", pid, {"proposal": proposal_id, "price": price, "evidence": evidence}, actor="user")
-    return {"created": True, "project_id": pid, "milestones": len(est["tasks"])}
+    deposit_invoice = None
+    deposit_error = None
+    try:
+        deposit_invoice = ensure_deposit_invoice(conn, pid, cfg)
+    except Exception as exc:  # noqa: BLE001 - the award remains recorded; execution stays gated until billing is repaired
+        deposit_error = f"{type(exc).__name__}: {str(exc)[:180]}"
+        with db.tx(conn):
+            bc.audit(conn, "deposit.invoice_prepare_failed", "project", pid, {"error": deposit_error}, actor="engine")
+    return {"created": True, "project_id": pid, "milestones": len(est["tasks"]),
+            "deposit_invoice": deposit_invoice, "deposit_invoice_error": deposit_error}
 
 
 MONEY = re.compile(r"\b(pay\w*|deposit|budget|invoice|price|cost|fee|subscription|usd|\$\d)", re.I)
@@ -129,6 +218,10 @@ def start(conn, pid: int, inputs: dict[str, bytes] | None = None, exec_dir: Path
     prj = _row(conn, pid)
     if prj["status"] not in ("awarded", "in_progress"):
         raise bc.BizError(f"Project is {prj['status']}")
+    cfg = bc.load()
+    ensure_deposit_invoice(conn, pid, cfg)  # also backfills projects awarded before this billing workflow existed
+    prj = _row(conn, pid)
+    require_deposit_paid(conn, prj, cfg)
     lead = bl.get(conn, prj["lead_id"]) if prj["lead_id"] else {"description": ""}
     row = {"id": f"biz-project-{pid}", "title": f"[Client project #{pid}] {prj['title']}", "instructions": brief(prj, lead), "reward": prj["price"], "currency": prj["currency"],
            "ai_use": "allowed" if prj["scope"].get("ai_permitted") else "unknown", "ai_source": prj["scope"].get("ai_source") or ""}
@@ -152,6 +245,9 @@ def _assignment(conn, pid: int) -> int | None:
 def execute(conn, pid: int, runner: Any = None, db_path: Any = None, exec_dir: Path | None = None, probe: dict | None = None) -> dict[str, Any]:
     """Run the project through the orchestrator (your Automation Settings decide whether it may start) and record the QA result."""
     prj = _row(conn, pid)
+    cfg = bc.load()
+    ensure_deposit_invoice(conn, pid, cfg)
+    require_deposit_paid(conn, _row(conn, pid), cfg)
     aid = _assignment(conn, pid)
     if not aid:
         raise bc.BizError("Start the project first")
@@ -239,6 +335,14 @@ def deliver(conn, pid: int, mailer: Any = None, evidence: str | None = None) -> 
         handover_md = (Path(prj["handover_path"]).with_suffix("").parent / "handover" / "HANDOVER.md")
         msg.set_content(f"Hello {client['name']},\n\nThe work for \"{prj['title']}\" is complete and attached, with the handover notes below.\n\n" +
                         (handover_md.read_text(encoding="utf-8")[:6000] if handover_md.exists() else "") + "\n\nPlease review it against the acceptance criteria and let me know.\n")
+        # Check the configured SMTP credential before recording a send attempt.
+        # A later network failure remains 'sending' and is reconciled manually; it is never blindly retried.
+        if hasattr(mailer, "_pw"):
+            try:
+                mailer._pw()
+            except Exception as exc:  # noqa: BLE001 - avoid a stuck send record when setup is missing
+                return {"delivered": False, "reason": f"SMTP setup is incomplete: {type(exc).__name__}: {str(exc)[:160]}",
+                        "handover": prj["handover_path"]}
         zp = Path(prj["handover_path"])
         if zp.exists() and zp.stat().st_size < 15 * 1024 * 1024:
             msg.add_attachment(zp.read_bytes(), maintype="application", subtype="zip", filename=zp.name)
@@ -268,7 +372,15 @@ def client_accepted(conn, pid: int, evidence: str, hours_logged: float | None = 
     with db.tx(conn):
         _set(conn, pid, "accepted", accepted_at=db.now_iso(), **({"hours_logged": float(hours_logged)} if hours_logged is not None else {}))
         bc.audit(conn, "project.accepted", "project", pid, {"evidence": evidence}, actor="user")
-    return {"status": "accepted"}
+    balance_invoice = None
+    balance_invoice_error = None
+    try:
+        balance_invoice = ensure_balance_invoice(conn, pid)
+    except Exception as exc:  # noqa: BLE001 - acceptance is retained; the scheduler retries draft-invoice preparation
+        balance_invoice_error = f"{type(exc).__name__}: {str(exc)[:180]}"
+        with db.tx(conn):
+            bc.audit(conn, "balance.invoice_prepare_failed", "project", pid, {"error": balance_invoice_error}, actor="engine")
+    return {"status": "accepted", "balance_invoice": balance_invoice, "balance_invoice_error": balance_invoice_error}
 
 
 # ------------------------------------------------------------------------------------------- scope control
