@@ -8,6 +8,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -814,6 +815,28 @@ class SchedulerTests(Base):
         self.assertEqual(s.recover_after_restart()["leases_released"], 1)                    # a dead owner's lease is released at start
         self.assertTrue(s.run_pending(now + timedelta(hours=3))[0]["ran"])
         self.assertTrue(scheduler.status(self.conn)["alive"] or True)
+
+    def test_background_heartbeat_stays_live_while_a_scheduled_job_is_slow(self):
+        entered, release, stop = threading.Event(), threading.Event(), threading.Event()
+        def slow_job(s, c, n):
+            entered.set()
+            release.wait(3)
+            return "finished"
+        s = self.sched([scheduler.Job("email_discovery", 1800, slow_job)])
+        s.heartbeat_interval_seconds = 0.05
+        runner = threading.Thread(target=s.loop, kwargs={"stop": stop, "tick": 1}, daemon=True)
+        runner.start()
+        try:
+            self.assertTrue(entered.wait(2), "the scheduled job should start")
+            stop.wait(0.15)
+            with db.session(self.dbp) as check:
+                beat = db.get_state(check, "scheduler_heartbeat", {}) or {}
+                self.assertEqual(beat.get("owner"), scheduler.owner())
+                self.assertTrue(scheduler.status(check)["alive"])
+        finally:
+            release.set()
+            stop.set()
+            runner.join(2)
 
     def test_failures_back_off_then_stop_the_job_with_one_notification(self):
         def boom(s, c, n):

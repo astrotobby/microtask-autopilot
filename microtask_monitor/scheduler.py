@@ -89,6 +89,7 @@ class Scheduler:
         self.db_path, self.sync_fn, self.store, self.runner, self.exec_dir = Path(db_path or db.DB_PATH), sync_fn, store, runner, exec_dir
         self.jobs = jobs if jobs is not None else self.default_jobs()
         self.heartbeat_at: str | None = None
+        self.heartbeat_interval_seconds = 10
 
     # ---------------------------------------------------------------- job bodies
     def default_jobs(self) -> list[Job]:
@@ -197,6 +198,27 @@ class Scheduler:
                 db.set_state(conn, "scheduler_heartbeat", {"at": self.heartbeat_at, "owner": owner()})
         return out
 
+    def _write_heartbeat(self) -> None:
+        """Publish scheduler liveness independently of a slow network-bound scheduled job."""
+        self.heartbeat_at = datetime.now(timezone.utc).isoformat()
+        with closing(db.connect(self.db_path)) as conn:
+            with db.tx(conn):
+                db.set_state(conn, "scheduler_heartbeat", {"at": self.heartbeat_at, "owner": owner()})
+
+    def _heartbeat_loop(self, stop: threading.Event | None = None) -> None:
+        """Keep liveness fresh while a scheduled job (for example read-only IMAP) is still in progress."""
+        while not (stop and stop.is_set()):
+            try:
+                self._write_heartbeat()
+            except Exception:                                       # noqa: BLE001 - telemetry must not stop earning jobs
+                LOG.exception("Scheduler heartbeat update failed")
+            delay = max(1.0, float(self.heartbeat_interval_seconds))
+            if stop:
+                if stop.wait(delay):
+                    return
+            else:
+                time.sleep(delay)
+
     def recover_after_restart(self) -> dict[str, Any]:
         """Called once at start: leases held by a dead process are released, interrupted jobs and unknown submissions are marked."""
         with closing(db.connect(self.db_path)) as conn:
@@ -205,6 +227,10 @@ class Scheduler:
             return {"leases_released": released, **orchestrator.recover(conn), "submissions_marked_unknown": submission.recover(conn)}
 
     def loop(self, stop: threading.Event | None = None, tick: int = TICK_SECONDS) -> None:
+        # Liveness must not depend on every due job finishing. A slow read-only inbox request can
+        # hold its own lease without making the whole scheduler appear dead or hiding other work.
+        threading.Thread(target=self._heartbeat_loop, args=(stop,), daemon=True,
+                         name="autopilot-scheduler-heartbeat").start()
         try:
             LOG.info("Scheduler recovery: %s", self.recover_after_restart())
         except Exception:                                           # noqa: BLE001
