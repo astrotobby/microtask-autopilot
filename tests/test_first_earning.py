@@ -15,7 +15,7 @@ from microtask_monitor import profile_answers as pa, reminders, workflow as wf
 CAPS = policy.load_capabilities()
 PROFILE = ig.load_profile()
 NOW = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=3)
-DAY = NOW.date()
+DAY = datetime.fromisoformat(daily.analysis_date(NOW)).date()  # action lists use the Africa/Nairobi calendar date
 URL = "https://www.opentrain.ai/jobs/j1"
 
 
