@@ -109,7 +109,7 @@ class EnforcementTests(unittest.TestCase):
 
     def test_standing_authorization_does_not_override_platform_scope(self):
         permitted = {"x": {"platform_id": "x", "levels": [],
-                           "access_class": "human_assisted_only",
+                           "access_class": "browser_automation_permitted",
                            "permitted_automation": ["auto_accept_task", "auto_complete_task", "auto_submit_evidence"]}}
         self.assertTrue(policy.check_action("x", "auto_accept_task", caps=permitted).allowed)
         self.assertTrue(policy.check_action("x", "auto_complete_task", caps=permitted).allowed)
