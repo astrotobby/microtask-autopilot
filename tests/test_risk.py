@@ -9,7 +9,7 @@ class RiskAssessmentTests(unittest.TestCase):
     def test_clean_registered_official_listing_is_verified_source(self):
         result = risk.assess({
             "platform_id": "opentrain_ai",
-            "url": "https://www.opentrain.ai/jobs/example",
+            "url": "https://app.opentrain.ai/jobs/example",
             "source": "OpenTrain AI",
             "title": "Python evaluator",
             "summary": "Review code samples. Pay is USD 20/hour.",
@@ -21,7 +21,7 @@ class RiskAssessmentTests(unittest.TestCase):
     def test_upfront_payment_language_is_high_risk(self):
         result = risk.assess({
             "platform_id": "opentrain_ai",
-            "url": "https://www.opentrain.ai/jobs/example",
+            "url": "https://app.opentrain.ai/jobs/example",
             "source": "OpenTrain AI",
             "title": "Remote task",
             "summary": "Pay a registration fee and deposit before starting.",
@@ -70,7 +70,7 @@ class RiskPersistenceTests(unittest.TestCase):
             with db.tx(conn):
                 out = ig.ingest(conn, [{
                     "platform_id": "opentrain_ai", "external_id": "risk-1",
-                    "source": "OpenTrain AI", "url": "https://www.opentrain.ai/jobs/risk-1",
+                    "source": "OpenTrain AI", "url": "https://app.opentrain.ai/jobs/risk-1",
                     "title": "Python evaluator", "summary": "Review code samples.",
                     "kenya_eligibility": "kenya_explicitly_eligible",
                     "payment_display": "USD 20/hour", "published": datetime.now(timezone.utc).isoformat(),
