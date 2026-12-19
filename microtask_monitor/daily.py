@@ -252,8 +252,7 @@ def build_sections(candidates: list[dict[str, Any]], caps, now: datetime, new_af
     return {
         "top5": shortlist[:TOP_N], "shortlist": shortlist,
         "country_confirmed": country_confirmed,
-        # Keep the legacy key for the existing dashboard/API clients; it now means the active country.
-        "kenya_confirmed": country_confirmed,
+        "kenya_confirmed": [e for e in entries if e["eligibility"]["class"] == ig.KENYA_CONFIRMED][:SHORTLIST_SIZE],
         "worldwide_confirmed": [e for e in entries if e["eligibility"]["class"] == ig.WORLDWIDE_CONFIRMED][:SHORTLIST_SIZE],
         "new": [e for e in entries if e["is_new"]][:SHORTLIST_SIZE],
         "suitable_count": len(entries), "candidate_count": len(candidates), "excluded": excluded,
@@ -337,25 +336,26 @@ def run_analysis(conn, now: datetime | None = None, trigger: str = "sync", sourc
         coverage = platform_coverage(candidates, sections, caps)
         stats = {"candidates": sections["candidate_count"], "suitable": sections["suitable_count"], "excluded": sections["excluded"],
                  "top5": len(sections["top5"]), "shortlist": len(sections["shortlist"]), "new": len(sections["new"]),
-                 "kenya_confirmed": len(sections["kenya_confirmed"]), "worldwide_confirmed": len(sections["worldwide_confirmed"]),
+                 "kenya_confirmed": len(sections["kenya_confirmed"]), "country_confirmed": len(sections["country_confirmed"]), "active_country_code": regions.active_region(profile)["country_code"], "worldwide_confirmed": len(sections["worldwide_confirmed"]),
                  "message": sections["message"], "generated_at": now.isoformat()}
         with db.tx(conn):                                                  # all-or-nothing: entries + completion together
             conn.execute("DELETE FROM shortlist_entries WHERE analysis_id=?", (run_id,))
             by_url: dict[str, dict] = {}
-            for key, flag in (("shortlist", "in_shortlist"), ("kenya_confirmed", "in_kenya"), ("worldwide_confirmed", "in_worldwide"),
+            for key, flag in (("shortlist", "in_shortlist"), ("country_confirmed", "in_country"),
+                              ("kenya_confirmed", "in_kenya"), ("worldwide_confirmed", "in_worldwide"),
                               ("new", "is_new"), ("top5", "in_top5")):
                 for rank, e in enumerate(sections[key], 1):
-                    d = by_url.setdefault(e["url"], {"e": e, "rank": None, "in_top5": 0, "in_shortlist": 0, "in_kenya": 0,
-                                                     "in_worldwide": 0, "is_new": 0})
+                    d = by_url.setdefault(e["url"], {"e": e, "rank": None, "in_top5": 0, "in_shortlist": 0,
+                                                     "in_country": 0, "in_kenya": 0, "in_worldwide": 0, "is_new": 0})
                     d[flag] = 1
                     if key == "shortlist":
                         d["rank"] = rank
             for url, d in by_url.items():
                 e = d["e"]
                 conn.execute("INSERT INTO shortlist_entries(analysis_id,url,rank,daily_score,platform_id,eligibility_class,in_top5,in_shortlist,"
-                             "in_kenya,in_worldwide,is_new,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                             "in_country,in_kenya,in_worldwide,is_new,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                              (run_id, url, d["rank"], e["daily_score"], e["platform_id"], e["eligibility"]["class"], d["in_top5"],
-                              d["in_shortlist"], d["in_kenya"], d["in_worldwide"], d["is_new"], json.dumps(e, ensure_ascii=False)))
+                              d["in_shortlist"], d["in_country"], d["in_kenya"], d["in_worldwide"], d["is_new"], json.dumps(e, ensure_ascii=False)))
             conn.execute("UPDATE analysis_runs SET status='completed', completed_at=?, stats_json=?, coverage_json=? WHERE id=?",
                          (now.isoformat(), json.dumps(stats), json.dumps(coverage), run_id))
             db.audit(conn, "daily.analysis", "analysis", run_id, {"trigger": trigger, **{k: stats[k] for k in ("suitable", "top5", "new")}}, actor="system")
@@ -512,15 +512,15 @@ def load_shortlist(conn, analysis_id: int | None = None) -> dict[str, Any]:
     for a in conn.execute("SELECT a.id,a.opportunity_url,a.status,(SELECT COUNT(*) FROM application_drafts d WHERE d.application_id=a.id) drafts "
                           "FROM applications a WHERE a.opportunity_url IS NOT NULL ORDER BY a.id"):
         apps[a["opportunity_url"]] = dict(a)
-    sections: dict[str, list] = {k: [] for k in ("top5", "shortlist", "kenya_confirmed", "worldwide_confirmed", "new")}
+    sections: dict[str, list] = {k: [] for k in ("top5", "shortlist", "country_confirmed", "kenya_confirmed", "worldwide_confirmed", "new")}
     for r in conn.execute("SELECT * FROM shortlist_entries WHERE analysis_id=? ORDER BY COALESCE(rank,999), daily_score DESC", (run["id"],)):
         e = json.loads(r["snapshot_json"])
         e["rank"], e["review_status"] = r["rank"], (reviews.get(r["url"]) or {}).get("status", "new")
         e["review_notes"] = (reviews.get(r["url"]) or {}).get("notes") or ""
         app = apps.get(r["url"])
         e["application"] = ({"id": app["id"], "status": app["status"], "has_draft": app["drafts"] > 0} if app else None)
-        for key, col in (("top5", "in_top5"), ("shortlist", "in_shortlist"), ("kenya_confirmed", "in_kenya"),
-                         ("worldwide_confirmed", "in_worldwide"), ("new", "is_new")):
+        for key, col in (("top5", "in_top5"), ("shortlist", "in_shortlist"), ("country_confirmed", "in_country"),
+                         ("kenya_confirmed", "in_kenya"), ("worldwide_confirmed", "in_worldwide"), ("new", "is_new")):
             if r[col]:
                 sections[key].append(e)
     sections["top5"].sort(key=lambda e: e["rank"] or 99)
@@ -557,4 +557,4 @@ def cloud_analysis(items: list[dict[str, Any]], now: datetime | None = None, sta
     return {"generated_at": now.isoformat(), "analysis_date": analysis_date(now), "trigger": trigger,
             "suitable_count": sections["suitable_count"], "candidate_count": sections["candidate_count"], "excluded": sections["excluded"],
             "message": sections["message"], "first_run_no_history": not seen,
-            **{k: sections[k] for k in ("top5", "shortlist", "kenya_confirmed", "worldwide_confirmed", "new")}, "coverage": coverage}
+            **{k: sections[k] for k in ("top5", "shortlist", "country_confirmed", "kenya_confirmed", "worldwide_confirmed", "new")}, "coverage": coverage}
