@@ -236,6 +236,33 @@ def _package(conn, a: dict[str, Any]) -> dict[str, Any]:
     return info
 
 
+def set_whop_deliverable(conn, aid: int, confirmed_by_user: bool, deliverable: dict[str, Any]) -> dict[str, Any]:
+    """Attach a worker-owned HTTPS deliverable or an already-ready private Whop file ID."""
+    if confirmed_by_user is not True:
+        raise SubmissionError("Confirm that this URL/file is the genuine output for the Whop bounty")
+    assignment = asg.get(conn, aid)
+    if assignment["platform_id"] != "whop_workforce":
+        raise SubmissionError("This deliverable route is only for Whop assignments")
+    bounty_id = str(assignment.get("external_id") or "").split("#", 1)[0]
+    try:
+        from microtask_monitor import whop
+    except ImportError:  # pragma: no cover
+        import whop
+    try:
+        prepared = whop.validate_submission_deliverable(conn, bounty_id, deliverable)
+    except whop.WhopError as exc:
+        raise SubmissionError(str(exc)) from exc
+    requirements = assignment.get("requirements") or {}
+    requirements["whop_submission_deliverable"] = prepared
+    with db.tx(conn):
+        conn.execute("UPDATE assignments SET requirements_json=?, updated_at=? WHERE id=?",
+                     (json.dumps(requirements, ensure_ascii=False), db.now_iso(), aid))
+        db.audit(conn, "whop.deliverable_attached", "assignment", aid,
+                 {"type": prepared["type"], "url_count": len(prepared["urls"]),
+                  "file_count": len(prepared["file_ids"])}, actor="user")
+    return asg.get(conn, aid)
+
+
 def confirm_whop_completion(conn, aid: int, confirmed_by_user: bool, reference: str) -> dict[str, Any]:
     """Record a real-world Whop task completion before the agent uploads/submits its proof.
 
@@ -321,7 +348,7 @@ def preflight(conn, aid: int, adapter: SubmissionAdapter | None = None, settings
         "You recorded completion of the real-world task; the agent is only handling the permitted submission steps" if owner_completed else
         f"Automated completion is {exe['result'].replace('_', ' ')} for {prof['name']}" + (f": {exe.get('why')}" if exe.get("why") else ""))
     ai_used = bool(job and job["ai_run_approved_at"])
-    add("ai_use_permission", (a["ai_use"] == "allowed") if ai_used else a["ai_use"] in ("allowed", "prohibited"),
+    add("ai_use_permission", (a["ai_use"] == "allowed") if ai_used else a["ai_use"] in ("allowed", "prohibited", "human_only"),
         "AI was used and the task's rule permits it" if ai_used and a["ai_use"] == "allowed" else ("No AI was used" if not ai_used and a["ai_use"] in ("allowed", "prohibited") else f"AI-use rule is '{a['ai_use']}'"))
     decision = permissions.decide(conn, pid, "auto_submission", task={"title": a["title"], "instructions": a["instructions"], "ai_use": a["ai_use"], "needs_ai": ai_used}, settings=s)
     category = (a.get("intel") or {}).get("category")
