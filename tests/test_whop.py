@@ -155,6 +155,54 @@ class OAuthTests(Base):
         self.assertGreaterEqual(len(q["state"]), 20)
         self.assertGreaterEqual(len(q["code_challenge"]), 40)
 
+    def test_bounty_submission_uses_user_scope_and_is_idempotent(self):
+        http = FakeWhop([bounty(1)])
+        self.authorize(http)
+        whop.sync(self.conn, self.store, http)
+        deliverable = {"type": "content_url", "urls": ["https://example.org/approved-output"], "file_ids": [], "caption": "QA-approved result"}
+        first = whop.create_bounty_submission(self.conn, self.store, "bnty_T0001", deliverable, "submission-idempotency-1", http)
+        second = whop.create_bounty_submission(self.conn, self.store, "bnty_T0001", deliverable, "submission-idempotency-1", http)
+        writes = [call for call in http.calls if call[0] == "POST" and call[1].endswith("/bounty_submissions")]
+        self.assertEqual((first["reference"], second["reference"]), ("btys_TEST123", "btys_TEST123"))
+        self.assertEqual(len(writes), 2)  # replay uses the same key and cannot create a second platform record
+        self.assertEqual(writes[0][2]["Idempotency-Key"], "submission-idempotency-1")
+        self.assertEqual(writes[0][2]["Authorization"], "Bearer " + ACCESS)
+        self.assertTrue(whop.oauth_status(self.conn, self.store)["can_submit"])
+
+    def test_submission_write_is_blocked_without_the_write_scope(self):
+        http = FakeWhop([bounty(1)])
+        self.authorize(http)
+        whop.sync(self.conn, self.store, http)
+        db.set_state(self.conn, "whop_oauth", {**whop.oauth_meta(self.conn), "scopes": list(whop.READ_SCOPES)})
+        self.assertFalse(whop.oauth_status(self.conn, self.store)["can_submit"])
+        with self.assertRaises(whop.NotAuthorized):
+            whop.create_bounty_submission(self.conn, self.store, "bnty_T0001",
+                {"type": "content_url", "urls": ["https://example.org/output"]}, "missing-write-scope", http)
+
+    def test_data_capture_bounties_remain_manual(self):
+        http = FakeWhop([bounty(2, accepted_deliverable_types=["data_capture"])])
+        self.authorize(http)
+        whop.sync(self.conn, self.store, http)
+        with self.assertRaises(whop.WhopError):
+            whop.create_bounty_submission(self.conn, self.store, "bnty_T0002",
+                {"type": "media", "urls": ["https://example.org/capture"]}, "data-capture-manual", http)
+
+    def test_private_output_upload_uses_separate_account_key_and_waits_for_ready(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "deliverable.txt"
+            output.write_text("QA passed", encoding="utf-8")
+            ss.put_long(self.store, "whop_workforce", "files_api_key", "whop_test_account_key")
+            http = FakeWhop()
+            uploaded = []
+            ids = whop.upload_output_files(self.conn, self.store, [output], http,
+                put=lambda url, headers, data: uploaded.append((url, headers, data)))
+            self.assertEqual(ids, ["file_TEST123"])
+            self.assertEqual(uploaded[0][0], "https://storage.example/upload")
+            self.assertEqual(uploaded[0][2], b"QA passed")
+            create = next(call for call in http.calls if call[0] == "POST" and call[1].endswith("/files"))
+            self.assertEqual(create[2]["Authorization"], "Bearer whop_test_account_key")
+            self.assertNotEqual(create[2]["Authorization"], "Bearer " + ACCESS)
+
     def test_every_api_read_pins_the_documented_api_version(self):
         # Without Api-Version-Date the live API answered 400 to the documented status filter (2026-11-16).
         http = FakeWhop([bounty(1)])
