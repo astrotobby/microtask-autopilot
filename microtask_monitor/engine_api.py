@@ -229,6 +229,9 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
     if method == "GET":
         if n == 0:
             return {"ok": True, **executive(conn)}
+        if head == "agent":
+            from microtask_monitor import agent_runtime
+            return {"ok": True, **agent_runtime.view(conn, api.store)}
         if head == "platforms":
             return {"ok": True, "platforms": platform_manager(conn), "levels": permissions.LEVELS}
         if head == "permissions":
@@ -245,7 +248,7 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
         if head == "jobs" and n == 3 and rest[2] == "qa":
             return {"ok": True, "report": qa_gate.verdict(conn, _int(rest[1]))}
         if head == "submissions":
-            return {"ok": True, **submission.manager(conn)}
+            return {"ok": True, **submission.manager(conn, api.store)}
         if head == "ledger":
             return {"ok": True, **ledger.view(conn), "overview": ledger.earnings_overview(conn)}
         if head == "capabilities":
@@ -316,6 +319,10 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
             return {"ok": True, "kill_switch": control.engage_stop(conn, str(body.get("reason") or "Stopped by you from the dashboard"))}
         if rest == ["resume"]:
             return {"ok": True, "kill_switch": control.release_stop(conn, yes)}
+        if rest == ["agent", "run"]:
+            from microtask_monitor import agent_runtime
+            return {"ok": True, **agent_runtime.run_once(api.db_path, sync_fn=api.trigger_sync, store=api.store,
+                                                           runner=getattr(api, "runner", None), exec_dir=api.exec_dir)}
         if rest == ["tick"]:
             return {"ok": True, **orchestrator.tick(conn, None, api.db_path, api.exec_dir, background=True)}
         if rest == ["discovery", "run"]:
@@ -360,7 +367,7 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
                 raise EngineApiError(404, "No such permissions endpoint")
             return {"ok": True, "matrix": permissions.matrix(conn)}
         if head == "submissions" and n == 3 and rest[2] == "submit":
-            return {"ok": True, **submission.submit(conn, _int(rest[1]))}
+            return {"ok": True, **submission.submit(conn, _int(rest[1]), store=api.store)}
         if head == "attempts" and n == 3 and rest[2] == "reconcile":
             return {"ok": True, "attempt": submission.reconcile(conn, _int(rest[1]), None, yes, str(body.get("reference", "")), body.get("not_submitted") is True)}
         if rest == ["owner", "run"]:
