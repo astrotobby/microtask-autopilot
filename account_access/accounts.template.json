@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "accounts": [
+    {
+      "platform_id": "example_platform",
+      "username": "you@example.com",
+      "login_url": "https://example.com/login",
+      "credential_backend": "os_keyring",
+      "credential_ref": "microtask-autopilot:example_platform:you@example.com",
+      "status": "not_configured",
+      "last_verified_at": null,
+      "notes": ""
+    }
+  ]
+}
