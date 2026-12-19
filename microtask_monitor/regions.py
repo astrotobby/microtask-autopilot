@@ -101,7 +101,14 @@ def active_region(profile: dict[str, Any] | None = None, *, country_code: str | 
     """Resolve explicit env override -> profile country -> configured default, in that order."""
     env = os.environ if environ is None else environ
     cfg = load_config() if config is None else config
-    owner_profile = profile or {}
+    owner_profile = profile
+    if owner_profile is None:
+        profile_path = Path(os.environ.get("AUTOPILOT_PROFILE_PATH") or (ROOT / "microtask_monitor" / "profile.json"))
+        try:
+            owner_profile = json.loads(profile_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            owner_profile = {}
+    owner_profile = owner_profile or {}
     selected = country_code or env.get("AUTOPILOT_COUNTRY_CODE") or owner_profile.get("country_code") or owner_profile.get("country")
     selected = selected or cfg.get("default_country_code") or "KE"
     code = normalize_country_code(selected)
