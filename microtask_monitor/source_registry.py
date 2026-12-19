@@ -1,0 +1,203 @@
+"""Public source registry and bounded fetch boundary.
+
+Only explicitly configured public HTTPS endpoints are fetched. Redirects are revalidated,
+robots.txt is respected by default, response bodies are bounded, and each source has a
+cooldown. This module does not access logged-in pages, cookies, or private platform APIs.
+"""
+from __future__ import annotations
+
+import ipaddress
+import json
+import re
+import socket
+import threading
+import time
+from pathlib import Path
+from typing import Any, Callable
+from urllib.error import HTTPError, URLError
+from urllib.parse import urljoin, urlparse, urlunparse
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.robotparser import RobotFileParser
+
+USER_AGENT = "MicrotaskOpportunityMonitor/3.0 (+public-feed-reader)"
+DEFAULT_TIMEOUT_SECONDS = 15
+MAX_RESPONSE_BYTES = 2_000_000
+MAX_ROBOTS_BYTES = 512_000
+MAX_JSON_ITEMS = 500
+ROBOTS_TTL_SECONDS = 3600
+
+_LOCK = threading.Lock()
+_LAST_FETCH_BY_SOURCE: dict[str, float] = {}
+_ROBOTS_CACHE: dict[str, tuple[float, RobotFileParser]] = {}
+
+
+class SourceRegistryError(ValueError):
+    """The source is invalid, blocked, too large, or temporarily rate-limited."""
+
+
+class SourceRateLimited(SourceRegistryError):
+    """A source cooldown has not elapsed."""
+
+
+class _SafeRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        validate_public_https_url(newurl, resolve_dns=True)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def validate_public_https_url(url: str, *, resolve_dns: bool = False) -> str:
+    """Reject URL credentials, non-HTTPS schemes, local names and private IP destinations."""
+    parsed = urlparse(str(url or ""))
+    if parsed.scheme.lower() != "https" or not parsed.hostname:
+        raise SourceRegistryError("Only absolute HTTPS URLs are allowed for public sources")
+    if parsed.username or parsed.password or parsed.port not in (None, 443):
+        raise SourceRegistryError("URL credentials and non-standard ports are not allowed")
+    host = parsed.hostname.casefold().rstrip(".")
+    if host in {"localhost", "localhost.localdomain"} or host.endswith((".localhost", ".local", ".internal", ".lan")):
+        raise SourceRegistryError("Local and private hostnames are blocked")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None and not address.is_global:
+        raise SourceRegistryError("Private, loopback, link-local and reserved IP addresses are blocked")
+    if resolve_dns and address is None:
+        try:
+            records = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        except OSError as exc:
+            raise SourceRegistryError(f"Source hostname could not be resolved: {host}") from exc
+        resolved = {entry[4][0] for entry in records}
+        if not resolved or any(not ipaddress.ip_address(value.split("%", 1)[0]).is_global for value in resolved):
+            raise SourceRegistryError("Source hostname resolves to a private or reserved network address")
+    return host
+
+
+def _read_limited(response, limit: int) -> bytes:
+    header_size = response.headers.get("Content-Length")
+    if header_size:
+        try:
+            if int(header_size) > limit:
+                raise SourceRegistryError(f"Source response exceeds the {limit}-byte limit")
+        except ValueError:
+            pass
+    data = response.read(limit + 1)
+    if len(data) > limit:
+        raise SourceRegistryError(f"Source response exceeds the {limit}-byte limit")
+    return data
+
+
+def _open_bytes(url: str, *, timeout: int, limit: int, allow_missing: bool = False) -> bytes:
+    validate_public_https_url(url, resolve_dns=True)
+    request = Request(url, headers={
+        "User-Agent": USER_AGENT,
+        "Accept": "application/rss+xml, application/atom+xml, application/json, application/xml, text/plain;q=0.8, */*;q=0.5",
+    })
+    opener = build_opener(_SafeRedirectHandler())
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            final_url = response.geturl()
+            validate_public_https_url(final_url, resolve_dns=True)
+            return _read_limited(response, limit)
+    except HTTPError as exc:
+        if allow_missing and exc.code in (404, 410):
+            return b""
+        if exc.code in (401, 403):
+            raise SourceRegistryError("Source denied public access (HTTP authentication or access restriction)") from exc
+        raise SourceRegistryError(f"Source returned HTTP {exc.code}") from exc
+    except URLError as exc:
+        raise SourceRegistryError(f"Source request failed: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise SourceRegistryError("Source request timed out") from exc
+
+
+def _robots_parser(url: str, *, timeout: int) -> RobotFileParser:
+    parsed = urlparse(url)
+    host = parsed.netloc.lower()
+    now = time.monotonic()
+    with _LOCK:
+        cached = _ROBOTS_CACHE.get(host)
+        if cached and now - cached[0] < ROBOTS_TTL_SECONDS:
+            return cached[1]
+    robots_url = urlunparse((parsed.scheme, parsed.netloc, "/robots.txt", "", "", ""))
+    raw = _open_bytes(robots_url, timeout=timeout, limit=MAX_ROBOTS_BYTES, allow_missing=True)
+    parser = RobotFileParser()
+    parser.set_url(robots_url)
+    parser.parse(raw.decode("utf-8", errors="replace").splitlines())
+    with _LOCK:
+        _ROBOTS_CACHE[host] = (now, parser)
+    return parser
+
+
+def _check_cooldown(feed: dict[str, Any], now: float | None = None) -> None:
+    source_id = str(feed.get("id") or feed.get("url") or feed.get("name") or "unnamed")
+    interval = max(0, min(86400, int(feed.get("rate_limit_seconds", 300))))
+    stamp = time.monotonic() if now is None else now
+    with _LOCK:
+        last = _LAST_FETCH_BY_SOURCE.get(source_id)
+        if last is not None and stamp - last < interval:
+            wait = max(1, int(interval - (stamp - last)))
+            raise SourceRateLimited(f"Source cooldown active; retry in about {wait} seconds")
+        _LAST_FETCH_BY_SOURCE[source_id] = stamp
+
+
+def fetch_source(feed: dict[str, Any]) -> bytes:
+    """Fetch one manifest entry after URL, robots, rate and response-size checks."""
+    url = str(feed.get("url") or "")
+    validate_public_https_url(url, resolve_dns=True)
+    timeout = max(1, min(30, int(feed.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS))))
+    limit = max(1024, min(MAX_RESPONSE_BYTES, int(feed.get("max_bytes", MAX_RESPONSE_BYTES))))
+    if feed.get("respect_robots", True):
+        parser = _robots_parser(url, timeout=timeout)
+        if not parser.can_fetch(USER_AGENT, url):
+            raise SourceRegistryError("robots.txt disallows this public feed for the configured user agent")
+    _check_cooldown(feed)
+    return _open_bytes(url, timeout=timeout, limit=limit)
+
+
+def _path_value(record: dict[str, Any], dotted_path: str) -> Any:
+    current: Any = record
+    for part in str(dotted_path or "").split("."):
+        if not part:
+            continue
+        if isinstance(current, dict):
+            current = current.get(part)
+        elif isinstance(current, list) and part.isdigit() and int(part) < len(current):
+            current = current[int(part)]
+        else:
+            return None
+    return current
+
+
+def parse_json_entries(raw: bytes, feed: dict[str, Any]) -> list[dict[str, Any]]:
+    """Normalize a public JSON feed using an explicit dotted-path field map."""
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise SourceRegistryError("JSON source returned invalid UTF-8 JSON") from exc
+    items_path = feed.get("items_path", "items")
+    rows = _path_value(data, items_path)
+    if not isinstance(rows, list):
+        raise SourceRegistryError(f"JSON source items_path '{items_path}' did not resolve to a list")
+    fields = feed.get("field_map") or {
+        "title": "title", "url": "url", "summary": "description", "published": "published"
+    }
+    output = []
+    for row in rows[:MAX_JSON_ITEMS]:
+        if not isinstance(row, dict):
+            continue
+        title = _path_value(row, fields.get("title", "title"))
+        url = _path_value(row, fields.get("url", "url"))
+        if not isinstance(title, str) or not title.strip() or not isinstance(url, str):
+            continue
+        if urlparse(url).scheme.lower() != "https" or not urlparse(url).hostname:
+            continue
+        output.append({
+            "source": feed.get("name") or feed.get("id") or "Public JSON source",
+            "source_category": feed.get("category", "unspecified"),
+            "title": title.strip()[:300],
+            "url": url.strip()[:1000],
+            "summary": str(_path_value(row, fields.get("summary", "description")) or "")[:1200],
+            "published": str(_path_value(row, fields.get("published", "published")) or "")[:100],
+            "external_id": str(_path_value(row, fields.get("id", "id")) or "")[:200] or None,
+        })
+    return output
