@@ -28,10 +28,15 @@ class CapabilityRecordTests(unittest.TestCase):
             self.assertTrue(rec["levels"])
             self.assertTrue(set(rec["levels"]) <= set(policy.LEVELS), pid)
 
-    def test_no_platform_permits_automated_submission_or_evidence(self):
+    def test_only_whop_permits_official_api_submission_of_completed_work(self):
         for pid, rec in CAPS.items():
             self.assertEqual(rec["application_submission"], "human_only", pid)
-            self.assertEqual(rec["evidence_submission"], "human_only", pid)
+            if pid == "whop_workforce":
+                self.assertEqual(rec["evidence_submission"], "automation_permitted", pid)
+                self.assertEqual(rec["permitted_automation"], ["api_read"], pid)
+                self.assertIn("automated_submission", rec["execution"])
+            else:
+                self.assertEqual(rec["evidence_submission"], "human_only", pid)
             self.assertIn("automated_application_submission", rec["prohibited_automation"], pid)
 
     def test_unverified_policies_are_not_claimed_as_verified(self):
