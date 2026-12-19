@@ -81,6 +81,7 @@ class Adapter:
 
 class OpenTrainAdapter(Adapter):
     platform_id, mode, action = "opentrain_ai", "public_api", "public_discovery"
+    min_interval_seconds = 300  # five-minute watch; comfortably below the documented per-IP request ceiling
 
     def __init__(self, fetch: Callable | None = None, cache_path: Path | None = None):
         super().__init__()
