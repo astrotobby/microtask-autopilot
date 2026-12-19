@@ -53,7 +53,7 @@ footer{padding:22px 0;color:#778398;font-size:12px}
 </head>
 <body>
 <header class="top">
- <div><div class="brand">⚙ Microtask Autopilot</div><div class="sub">Kenya-focused work, application, task and earnings manager · Free local dashboard</div><div class="sub" id="agentStatus">Connecting to local agent…</div></div>
+ <div><div class="brand">⚙ Microtask Autopilot</div><div class="sub">Global earning operations · autonomous task, QA, submission and payment tracking · Free local dashboard</div><div class="sub" id="agentStatus">Connecting to local agent…</div></div>
  <div class="row" style="flex:0 0 auto">
   <button class="btn danger" id="stopAll" onclick="stopAll()" title="Emergency stop: nothing automated starts, running jobs pause">&#9632; STOP ALL AUTOMATION</button>
   <button class="btn primary hidden" id="resumeAll" onclick="resumeAll()">&#9654; Release stop</button>
@@ -64,9 +64,10 @@ footer{padding:22px 0;color:#778398;font-size:12px}
 </header>
 <main>
  <div class="banner bad hidden" id="stopBanner"></div>
- <div class="notice">Your records are stored by the local agent on this PC (SQLite). This program reads listings only through official APIs you authorized, prepares and checks the work, and tracks it with evidence. Signing in, taking a task, submitting and withdrawing are done by you on the platform and recorded here. Never enter passwords, cookies, OTPs, identity documents or payment credentials anywhere in this dashboard.</div>
+ <div class="notice">Your records are stored locally in SQLite. The agent discovers, qualifies, executes, independently checks, packages and submits work only where the platform's current permissions, task rules and your account scopes explicitly allow it. Human-only tasks, identity checks, physical capture, account sign-in and withdrawals remain with you. Only recorded payments count as income. Never enter passwords, cookies, OTPs, identity documents or payment credentials in this dashboard.</div>
  <nav class="nav" aria-label="Dashboard sections">
   <button data-tab="business">Freelance Business</button>
+  <button data-tab="agent">Autonomous Agent</button>
   <button data-tab="access">Platform Access Engine</button>
   <button data-tab="control">Control Centre</button>
   <button data-tab="pmanager">Platform Manager</button>
@@ -90,6 +91,16 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   <button data-tab="connections">Connections</button>
   <button data-tab="notifications">Notifications <span class="badge hidden" id="notifBadge">0</span></button>
  </nav>
+
+ <section id="agent" class="panel">
+  <div class="section-head"><div><h1>Autonomous earning agent</h1><p class="muted">One operational view across discovery, qualification, execution, QA, submission, platform decisions and confirmed payments.</p></div><div class="row" style="flex:0 0 auto"><button class="btn primary" id="agentRunNow" onclick="runAgentNow()">Run agent now</button><button class="btn" onclick="loadAgent()">Refresh status</button></div></div>
+  <div id="agentBanner"></div><div class="grid" id="agentCards"></div>
+  <div class="section-head"><h2>Live earning lifecycle</h2><span class="muted" id="agentGeneratedAt">Not loaded</span></div>
+  <div class="split"><div class="card"><h3>Assignment stages</h3><div id="agentStages"></div></div><div class="card"><h3>Execution and settlement</h3><div id="agentExecution"></div></div></div>
+  <div class="section-head"><h2>Next actions</h2><span class="muted">Ordered by operational priority</span></div><div id="agentActions" class="grid"></div>
+  <div class="section-head"><h2>End-to-end platform readiness</h2><span class="muted">A registered or connected platform is not automatically an authorized earning workflow.</span></div><div id="agentReadiness" class="table-wrap"></div>
+  <div class="section-head"><h2>Platform permission matrix</h2><span class="muted">Current reviewed capability levels</span></div><div id="agentPermissions" class="table-wrap"></div>
+ </section>
 
  <section id="overview" class="panel active">
   <h1>Operations overview</h1><p class="muted">Everything below comes from the persistent local database.</p>
@@ -496,7 +507,7 @@ function platformOptions(first){return '<option value="">'+(first||"Select platf
 function classTag(o){const c=o.eligibility_class||"";const cls=c==="KENYA_CONFIRMED"?"ok":c==="WORLDWIDE_CONFIRMED"?"info":c==="KENYA_UNSUPPORTED"||c==="EXPIRED"?"bad":"warn";return '<span class="tag '+cls+'" title="'+esc(o.eligibility_reason||"")+'">'+esc(c||"UNCLASSIFIED")+'</span><div class="muted">'+esc(o.eligibility_confidence||"")+' confidence</div>'}
 
 // ---------------------------------------------------------------- navigation
-const loaders={overview:loadOverview,daily:loadDaily,opportunities:loadOpportunities,applications:loadApplications,tasks:loadTasks,execution:loadExecutions,whop:loadWhop,connections:loadConnections,earnings:loadEarnings,"earning-proof":loadEarningProof,platforms:loadPlatforms,notifications:loadNotifications};
+const loaders={agent:loadAgent,overview:loadOverview,daily:loadDaily,opportunities:loadOpportunities,applications:loadApplications,tasks:loadTasks,execution:loadExecutions,whop:loadWhop,connections:loadConnections,earnings:loadEarnings,"earning-proof":loadEarningProof,platforms:loadPlatforms,notifications:loadNotifications};
 function setTab(id){document.querySelectorAll(".panel").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.tab===id));ui.tab=id;saveUi(ui);if(loaders[id])loaders[id]()}
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
 document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.goto)));
