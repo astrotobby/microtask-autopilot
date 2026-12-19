@@ -1,5 +1,7 @@
 import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from microtask_monitor import source_registry as sr
@@ -26,14 +28,19 @@ class SourceRegistryTests(unittest.TestCase):
             with self.assertRaises(sr.SourceRegistryError):
                 sr.validate_public_https_url("https://example.com/feed", resolve_dns=True)
 
-    def test_per_source_cooldown_is_enforced(self):
+    def test_per_source_cooldown_is_enforced_and_persisted(self):
         feed = {"id": "source-test", "rate_limit_seconds": 60}
-        with sr._LOCK:
-            sr._LAST_FETCH_BY_SOURCE.pop("source-test", None)
-        sr._check_cooldown(feed, now=1000.0)
-        with self.assertRaises(sr.SourceRateLimited):
-            sr._check_cooldown(feed, now=1010.0)
-        sr._check_cooldown(feed, now=1061.0)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sr, "STATE_PATH", Path(tmp) / "state.json"):
+            with sr._LOCK:
+                sr._LAST_FETCH_BY_SOURCE.pop("source-test", None)
+            sr._check_cooldown(feed, now=1000.0)
+            with self.assertRaises(sr.SourceRateLimited):
+                sr._check_cooldown(feed, now=1010.0)
+            with sr._LOCK:
+                sr._LAST_FETCH_BY_SOURCE.pop("source-test", None)
+            with self.assertRaises(sr.SourceRateLimited):
+                sr._check_cooldown(feed, now=1020.0)
+            sr._check_cooldown(feed, now=1061.0)
 
     def test_json_feed_normalizes_nested_entries_and_ignores_http_links(self):
         feed = {
