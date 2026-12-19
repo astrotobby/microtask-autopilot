@@ -88,6 +88,8 @@ def check_action(platform_id: str, action: str, *, caps: dict[str, dict[str, Any
     if record is None:
         return Decision(False, f"no capability record for '{platform_id}' (fail closed)")
     if action in AUTHENTICATED:
+        if not user_authorized:
+            return Decision(False, f"'{action}' requires the owner's standing authorization")
         access = record.get("access_class")
         if access not in ACCESS_CLASSES:
             return Decision(False, f"{platform_id} has no valid access classification (fail closed)")
