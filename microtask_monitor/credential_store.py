@@ -1,11 +1,14 @@
-"""Secure platform credential helper.
+"""Secure local platform account credential helper.
 
-Secrets are stored in the OS keyring, never in the repository or account metadata.
+Passwords are stored in this Windows user's Credential Manager. The account inventory
+contains only username/login metadata and an opaque reference, never the password.
+The agent must still pass the platform's policy gate before using any account session.
 """
 from __future__ import annotations
 
 import argparse
 import getpass
+import hashlib
 import json
 import os
 import re
@@ -46,51 +49,153 @@ def _save(data: dict[str, Any]) -> None:
         pass
 
 
+class _WindowsCredentialAdapter:
+    """Keyring-compatible facade over the project's existing Windows Credential Manager store."""
+
+    def __init__(self, backend):
+        self.backend = backend
+
+    @staticmethod
+    def _parts(service: str, ref: str) -> tuple[str, str]:
+        prefix = SERVICE + ":"
+        if service != SERVICE or not ref.startswith(prefix):
+            raise ValueError("Invalid credential reference.")
+        remainder = ref[len(prefix):]
+        platform, sep, username = remainder.partition(":")
+        if not sep or not username:
+            raise ValueError("Invalid credential reference.")
+        platform = _safe_id(platform)
+        # Username stays in account metadata; the vault target is opaque and does not expose it.
+        digest = hashlib.sha256(username.casefold().encode("utf-8")).hexdigest()[:20]
+        vault_platform = re.sub(r"[^a-z0-9_]", "_", platform)
+        return vault_platform, f"account_{digest}_password"
+
+    def set_password(self, service: str, ref: str, password: str) -> None:
+        platform, name = self._parts(service, ref)
+        self.backend.set(platform, name, password)
+
+    def get_password(self, service: str, ref: str) -> str | None:
+        platform, name = self._parts(service, ref)
+        return self.backend.get(platform, name)
+
+    def delete_password(self, service: str, ref: str) -> None:
+        platform, name = self._parts(service, ref)
+        self.backend.delete(platform, name)
+
+
 def _keyring():
+    """Return the native Windows vault adapter; never fall back to plaintext files or packages."""
+    if os.name != "nt":
+        raise RuntimeError("Platform passwords are stored only in this Windows user's Credential Manager.")
     try:
-        import keyring
-    except ImportError as exc:
-        raise RuntimeError("Install dependencies with: python -m pip install -r requirements.txt") from exc
-    backend = keyring.get_keyring()
-    # Fail closed if keyring resolves to an insecure plaintext backend.
-    backend_name = f"{type(backend).__module__}.{type(backend).__name__}".lower()
-    if "fail" in backend_name or "plaintext" in backend_name or "null" in backend_name:
-        raise RuntimeError("No secure OS credential vault is available; refusing to store a password.")
-    return keyring
+        from microtask_monitor import secret_store
+    except ImportError:  # pragma: no cover
+        import secret_store
+    try:
+        backend = secret_store.WindowsCredentialStore()
+    except Exception as exc:
+        raise RuntimeError(f"Windows Credential Manager is unavailable; refusing to store a password: {exc}") from exc
+    return _WindowsCredentialAdapter(backend)
 
 
 def _ref(platform: str, username: str) -> str:
     return f"{SERVICE}:{platform}:{username}"
 
 
-def set_account(args: argparse.Namespace) -> None:
-    platform = _safe_id(args.platform)
-    username = args.username.strip()
+def list_account_records() -> list[dict[str, Any]]:
+    """Return account metadata only; secret values are never included."""
+    return list(_load()["accounts"])
+
+
+def set_account_values(platform: str, username: str, password: str, *,
+                       login_url: str = "", notes: str = "") -> dict[str, Any]:
+    """Store one account password in Credential Manager and safe metadata on disk."""
+    platform = _safe_id(platform)
+    username = str(username or "").strip()
+    password = str(password or "")
     if not username:
         raise ValueError("Username/email is required.")
-    password = getpass.getpass("Platform password (hidden): ")
-    confirm = getpass.getpass("Confirm password: ")
-    if not password or password != confirm:
-        raise ValueError("Passwords were empty or did not match.")
+    if not password:
+        raise ValueError("Password cannot be empty.")
+    if login_url and not str(login_url).startswith("https://"):
+        raise ValueError("Login URL must use HTTPS.")
     kr = _keyring()
     ref = _ref(platform, username)
-    kr.set_password(SERVICE, ref, password)
     data = _load()
     records = data["accounts"]
     record = next((x for x in records if x.get("platform_id") == platform and x.get("username") == username), None)
     if record is None:
         record = {"platform_id": platform, "username": username}
         records.append(record)
+    old_record = dict(record)
     record.update({
-        "login_url": args.login_url or "",
-        "credential_backend": "os_keyring",
+        "login_url": str(login_url or ""),
+        "credential_backend": "windows_credential_manager",
         "credential_ref": ref,
         "status": "configured",
         "last_updated_at": datetime.now(timezone.utc).isoformat(),
-        "notes": args.notes or "",
+        "notes": str(notes or ""),
     })
+    previous_secret = kr.get_password(SERVICE, ref)
+    kr.set_password(SERVICE, ref, password)
+    try:
+        _save(data)
+    except Exception:
+        if previous_secret is not None:
+            kr.set_password(SERVICE, ref, previous_secret)
+        else:
+            kr.delete_password(SERVICE, ref)
+        if old_record:
+            record.clear()
+            record.update(old_record)
+        raise
+    return {k: record.get(k) for k in ("platform_id", "username", "login_url", "status", "last_updated_at")}
+
+
+def get_account_secret(platform: str, username: str, *, action: str, user_authorized: bool) -> str | None:
+    """Retrieve a password only after the platform's action policy and user authorization both pass.
+
+    There is deliberately no un-gated password getter. Website passwords are not API tokens,
+    and being present in Windows Credential Manager does not authorize an adapter to log in.
+    """
+    platform = _safe_id(platform)
+    username = str(username or "").strip()
+    if not username:
+        return None
+    try:
+        from microtask_monitor import policy
+    except ImportError:  # pragma: no cover
+        import policy
+    decision = policy.check_action(platform, action, user_authorized=user_authorized)
+    if not decision.allowed:
+        raise PermissionError(f"Credential retrieval blocked for {platform}: {decision.reason}")
+    return _keyring().get_password(SERVICE, _ref(platform, username))
+
+
+def delete_account_values(platform: str, username: str) -> bool:
+    platform = _safe_id(platform)
+    username = str(username or "").strip()
+    if not username:
+        raise ValueError("Username/email is required.")
+    kr = _keyring()
+    ref = _ref(platform, username)
+    kr.delete_password(SERVICE, ref)
+    data = _load()
+    before = len(data["accounts"])
+    data["accounts"] = [x for x in data["accounts"] if not (x.get("platform_id") == platform and x.get("username") == username)]
     _save(data)
-    print(f"Saved {platform} account metadata; secret stored in OS credential vault.")
+    return len(data["accounts"]) != before
+
+
+def set_account(args: argparse.Namespace) -> None:
+    platform = _safe_id(args.platform)
+    username = args.username.strip()
+    password = getpass.getpass("Platform password (hidden): ")
+    confirm = getpass.getpass("Confirm password: ")
+    if not password or password != confirm:
+        raise ValueError("Passwords were empty or did not match.")
+    set_account_values(platform, username, password, login_url=args.login_url or "", notes=args.notes or "")
+    print(f"Saved {platform} account metadata; password stored in Windows Credential Manager.")
 
 
 def list_accounts(_: argparse.Namespace) -> None:
@@ -103,30 +208,9 @@ def list_accounts(_: argparse.Namespace) -> None:
         print(f'{item.get("platform_id", "?")} | {item.get("username", "?")} | {item.get("status", "unknown")} | {item.get("login_url", "")}')
 
 
-def get_account(args: argparse.Namespace) -> None:
-    platform = _safe_id(args.platform)
-    username = args.username.strip()
-    value = _keyring().get_password(SERVICE, _ref(platform, username))
-    if value is None:
-        raise RuntimeError("No saved credential found for that platform account.")
-    # Secret is emitted only on explicit get; callers should capture it in memory,
-    # never log it or include it in reports.
-    sys.stdout.write(value)
-
-
 def delete_account(args: argparse.Namespace) -> None:
-    platform = _safe_id(args.platform)
-    username = args.username.strip()
-    kr = _keyring()
-    ref = _ref(platform, username)
-    try:
-        kr.delete_password(SERVICE, ref)
-    except Exception:
-        pass
-    data = _load()
-    data["accounts"] = [x for x in data["accounts"] if not (x.get("platform_id") == platform and x.get("username") == username)]
-    _save(data)
-    print(f"Removed saved credential and inventory entry for {platform}.")
+    removed = delete_account_values(args.platform, args.username)
+    print("Removed saved credential and inventory entry." if removed else "No account metadata was recorded; any matching vault entry was cleared.")
 
 
 def main() -> int:
@@ -140,10 +224,6 @@ def main() -> int:
     add.set_defaults(func=set_account)
     show = sub.add_parser("list", help="List account metadata without secrets")
     show.set_defaults(func=list_accounts)
-    read = sub.add_parser("get", help="Retrieve a secret for an authorized adapter")
-    read.add_argument("--platform", required=True)
-    read.add_argument("--username", required=True)
-    read.set_defaults(func=get_account)
     remove = sub.add_parser("delete", help="Delete a saved login")
     remove.add_argument("--platform", required=True)
     remove.add_argument("--username", required=True)

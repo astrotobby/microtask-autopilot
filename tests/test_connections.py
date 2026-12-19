@@ -238,8 +238,23 @@ class ConnectionApiTests(ApiBase):
         self.assertEqual(r["connection"]["status"], "needs_user_action")
         self.assertEqual(self.post("/api/connections/mindrift/open")[0], 400)
 
+    def test_credential_vault_can_be_opened_without_sending_credentials_through_http(self):
+        status, result = self.post("/api/credential-vault/open", {})
+        self.assertEqual(status, 200)
+        self.assertTrue(result["launched"])
+        self.assertIn("credential_vault_gui", self.launched[0][-1])
+        status, connections = self.get("/api/connections")
+        self.assertEqual(status, 200)
+        self.assertIn("credential_vault", connections)
+        self.assertIn("runtime", connections)
+        self.assertIsInstance(connections["runtime"]["scheduler_alive"], bool)
+        serialized = json.dumps(connections).lower()
+        self.assertNotIn("credential_ref", serialized)
+        self.assertNotIn("username", serialized)
+        self.assertNotIn("password_value", serialized)
+
     def test_credentials_are_refused_by_every_endpoint(self):
-        for path in ("/api/connections/opentrain_ai/confirm", "/api/executions", "/api/applications"):
+        for path in ("/api/connections/opentrain_ai/confirm", "/api/credential-vault/open", "/api/executions", "/api/applications"):
             for field in ("password", "otp", "cookie", "access_token", "api_key"):
                 s, r = self.post(path, {field: "x", "confirmed_by_user": True})
                 self.assertEqual(s, 400, (path, field))

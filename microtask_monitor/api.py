@@ -8,16 +8,19 @@ import shutil
 import binascii
 import json
 import re
+import os
+import subprocess
+import sys
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
 try:
-    from microtask_monitor import (control, engine_api, ledger, lifecycle, permissions, submission, assignments as asg, secret_store as ss, whop, actions, assistant, autonomy, connections as cx, execution as ex, workers as exec_workers, daily, db, guidance, intelligence as ig, notify, packets, policy, profile_answers as pa,
+    from microtask_monitor import (control, engine_api, ledger, lifecycle, permissions, submission, assignments as asg, secret_store as ss, whop, actions, assistant, autonomy, connections as cx, execution as ex, workers as exec_workers, daily, db, guidance, intelligence as ig, notify, packets, policy, profile_answers as pa, credential_store as credential_store,
                                    reminders, workflow as wf)
 except ImportError:  # pragma: no cover
-    import control, engine_api, ledger, lifecycle, permissions, submission, assignments as asg, secret_store as ss, whop, actions, assistant, autonomy, connections as cx, execution as ex, workers as exec_workers, daily, db, guidance, intelligence as ig, notify, packets, policy, profile_answers as pa, reminders, workflow as wf
+    import control, engine_api, ledger, lifecycle, permissions, submission, assignments as asg, secret_store as ss, whop, actions, assistant, autonomy, connections as cx, execution as ex, workers as exec_workers, daily, db, guidance, intelligence as ig, notify, packets, policy, profile_answers as pa, credential_store as credential_store, reminders, workflow as wf
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORMS_PATH = ROOT / "microtask_monitor" / "platforms.json"
@@ -144,6 +147,8 @@ class Api:
             return self.reminder_endpoints(conn, method, parts[1:], body)
         if parts[:1] == ["connections"]:
             return self.connection_endpoints(conn, method, parts[1:], body)
+        if parts[:1] == ["credential-vault"]:
+            return self.credential_vault_endpoints(method, parts[1:])
         if parts[:1] == ["executions"]:
             return self.execution_endpoints(conn, method, parts[1:], body)
         if key == ("GET", "centre"):
@@ -415,10 +420,39 @@ class Api:
         raise ApiError(404, "No such daily endpoint")
 
     def connection_endpoints(self, conn, method: str, rest: list[str], body: dict) -> dict[str, Any]:
-        """Connection status (no secrets ever). Signing in happens in a browser window you control."""
+        """Connection status plus secret-free credential inventory and scheduler liveness."""
         if method == "GET" and not rest:
-            return {"ok": True, "connections": cx.list_status(conn), "session_check_days": cx.SESSION_CHECK_DAYS,
-                    "browser_found": bool(cx.find_browser()), "access_classes": list(policy.ACCESS_CLASSES)}
+            connections = cx.list_status(conn)
+            inventory_error = None
+            try:
+                accounts = credential_store.list_account_records()
+            except Exception as exc:  # inventory issues must not hide session status
+                accounts = []
+                inventory_error = type(exc).__name__
+            counts: dict[str, int] = {}
+            for account in accounts:
+                pid = str(account.get("platform_id") or "")
+                if pid:
+                    counts[pid] = counts.get(pid, 0) + 1
+            for item in connections:
+                # Never return usernames, passwords, credential references or vault values to the dashboard API.
+                item["saved_login_count"] = counts.get(item["platform_id"], 0)
+                item["saved_login"] = item["saved_login_count"] > 0
+            beat = db.get_state(conn, "scheduler_heartbeat", {}) or {}
+            scheduler_alive = False
+            heartbeat_age_seconds = None
+            try:
+                stamp = datetime.fromisoformat(str(beat.get("at")))
+                heartbeat_age_seconds = max(0, int((datetime.now(timezone.utc) - stamp).total_seconds()))
+                scheduler_alive = heartbeat_age_seconds <= 120
+            except (TypeError, ValueError):
+                pass
+            return {"ok": True, "connections": connections, "session_check_days": cx.SESSION_CHECK_DAYS,
+                    "browser_found": bool(cx.find_browser()), "access_classes": list(policy.ACCESS_CLASSES),
+                    "credential_vault": {"available": os.name == "nt", "account_count": len(accounts),
+                                         "platform_count": len(counts), "inventory_error": inventory_error},
+                    "runtime": {"scheduler_alive": scheduler_alive, "heartbeat_age_seconds": heartbeat_age_seconds,
+                                "availability_note": "Runs while this PC is powered, connected and the Windows user session is active."}}
         if method == "POST" and len(rest) == 2:
             pid, action = rest
             if action == "open":
@@ -433,6 +467,29 @@ class Api:
             if action == "disconnect":
                 return {"ok": True, "connection": cx.disconnect(conn, pid)}
         raise ApiError(404, "No such connections endpoint")
+
+    def credential_vault_endpoints(self, method: str, rest: list[str]) -> dict[str, Any]:
+        """Launch the local Windows credential-vault GUI; secret values never pass through HTTP."""
+        if method == "POST" and rest == ["open"]:
+            if os.name != "nt" and self.launcher is None:
+                raise ApiError(501, "The local account vault is available on the Windows PC only.")
+            interpreter = Path(sys.executable)
+            gui_interpreter = interpreter.with_name("pythonw.exe")
+            if not gui_interpreter.exists():
+                gui_interpreter = interpreter
+            command = [str(gui_interpreter), "-m", "microtask_monitor.credential_vault_gui"]
+            try:
+                if self.launcher is not None:  # injectable launcher for tests
+                    self.launcher(command)
+                else:
+                    subprocess.Popen(command, cwd=str(ROOT), stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            except OSError as exc:
+                raise ApiError(500, f"Could not open the local credential vault: {type(exc).__name__}") from exc
+            return {"ok": True, "launched": True,
+                    "message": "Credential Vault opened locally. Passwords stay in Windows Credential Manager."}
+        raise ApiError(404, "No such credential-vault endpoint")
 
     def execution_endpoints(self, conn, method: str, rest: list[str], body: dict) -> dict[str, Any]:
         """Execution Centre: jobs built from instructions YOU supply. Nothing here contacts a platform."""
