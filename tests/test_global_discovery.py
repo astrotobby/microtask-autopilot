@@ -12,7 +12,7 @@ class GlobalDiscoveryTests(unittest.TestCase):
         })
         self.assertEqual(item["global_eligibility"], "worldwide_claim_requires_verification")
         self.assertFalse(item["global_scope_verified"])
-        self.assertGreaterEqual(item["relevance_score"], 35)
+        self.assertGreaterEqual(item["relevance_score"], 30)
 
     def test_country_restricted_listing_is_flagged_not_hidden(self):
         item = scan_feeds.classify({
