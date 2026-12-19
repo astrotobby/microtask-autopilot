@@ -71,6 +71,7 @@ class WhopSubmissionAdapter(SubmissionAdapter):
 
     platform_id = "whop_workforce"
     destination = "https://api.whop.com/api/v1/bounty_submissions"
+    safe_idempotency_replay = True
 
     def __init__(self, store=None, http=None):
         self.store, self.http, self.conn = store, http, None
@@ -457,7 +458,7 @@ def submit(conn, aid: int, adapter: SubmissionAdapter | None = None, settings: d
 
 
 def reconcile(conn, attempt_id: int, adapter: SubmissionAdapter | None = None, confirmed_by_user: bool = False, reference: str = "",
-              not_submitted: bool = False) -> dict[str, Any]:
+              not_submitted: bool = False, store=None) -> dict[str, Any]:
     """Resolve an attempt whose outcome is unknown: ask the platform's own lookup, or record what you saw in your account."""
     row = conn.execute("SELECT * FROM submission_attempts WHERE id=?", (attempt_id,)).fetchone()
     if not row:
@@ -466,6 +467,8 @@ def reconcile(conn, attempt_id: int, adapter: SubmissionAdapter | None = None, c
         return dict(row)
     a = asg.get(conn, row["assignment_id"])
     adapter = adapter if adapter is not None else REGISTRY.get(row["platform_id"])
+    if adapter is not None and hasattr(adapter, "bind"):
+        adapter.bind(conn, store)
     found = adapter.lookup(row["idempotency_key"], a) if adapter is not None and hasattr(adapter, "lookup") else None
     if isinstance(found, dict) and found.get("reference"):
         _confirm(conn, attempt_id, a["id"], str(found["reference"]), found, "platform")
@@ -478,6 +481,28 @@ def reconcile(conn, attempt_id: int, adapter: SubmissionAdapter | None = None, c
     else:
         raise SubmissionError("The outcome is still unknown. Check your account, then confirm with the platform's reference, or confirm that nothing was recorded.")
     return dict(conn.execute("SELECT * FROM submission_attempts WHERE id=?", (attempt_id,)).fetchone())
+
+
+def reconcile_queue(conn, store=None, limit: int = 25) -> dict[str, Any]:
+    """Automatically reconcile only adapters that document idempotent replay; never blindly resend other platforms."""
+    rows = conn.execute("""SELECT id, platform_id FROM submission_attempts
+                           WHERE status IN ('unknown','pending') ORDER BY updated_at ASC LIMIT ?""",
+                        (max(1, min(100, int(limit))),)).fetchall()
+    results = {"reconciled": [], "still_unknown": [], "skipped": []}
+    for row in rows:
+        adapter = REGISTRY.get(row["platform_id"])
+        if not adapter or not getattr(adapter, "safe_idempotency_replay", False):
+            results["skipped"].append(row["id"])
+            continue
+        try:
+            result = reconcile(conn, row["id"], adapter=adapter, store=store)
+            if result.get("status") == "submitted":
+                results["reconciled"].append(row["id"])
+            else:
+                results["still_unknown"].append(row["id"])
+        except SubmissionError:
+            results["still_unknown"].append(row["id"])
+    return results
 
 
 def recover(conn, now: datetime | None = None) -> int:
