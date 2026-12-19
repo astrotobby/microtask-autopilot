@@ -37,7 +37,7 @@ The direct-client revenue lane now follows a deposit-backed lifecycle:
 1. A confirmed fixed-price direct-client award prepares a 50% deposit invoice (draft only; not sent or counted as income).
 2. The execution engine checks that the deposit invoice is marked paid from a recorded payment with a non-sensitive transaction reference before creating or running the work assignment.
 3. The awarded scope runs in an isolated workspace and goes through independent QA before a handover is built.
-4. The business scheduler now also processes `ready_to_deliver` projects. Email handover is only attempted when the project selected email as its delivery channel, `deliver_by_email` is enabled, and the owner mailbox is configured. Platform/repository/other handovers remain manual.
+4. The business scheduler now also processes `ready_to_deliver` projects. Email handover is enabled by default only when the award record explicitly selected email as its delivery channel; it still requires a configured owner SMTP mailbox and an eligible client email. Platform/repository/other handovers remain manual.
 5. After the owner records client acceptance, the engine prepares a draft balance invoice for the unbilled remainder. A draft is not sent and neither pipeline value nor invoiced value is treated as money received.
 6. Actual payment events remain owner-recorded with date, method and reference in the shared payment ledger. Retainer suggestions/invoices remain separate from active contracted revenue.
 

@@ -20,7 +20,7 @@
     "prepare_proposals": true,
     "send_proposals_where_permitted": false,
     "send_routine_client_messages": false,
-    "deliver_by_email": false,
+    "deliver_by_email": true,
     "execute_awarded_projects": true,
     "auto_create_deposit_invoice_on_award": true,
     "require_deposit_before_execution": true,

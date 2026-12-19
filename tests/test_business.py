@@ -451,6 +451,7 @@ class ProjectTests(Base):
         self.assertFalse(bpj.execute(self.conn, pid, Runner(), self.dbp, self.execs, probe=self.probe)["started"])
 
     def test_email_delivery_off_means_you_deliver(self):
+        bc.save_overrides({"autonomy": {"deliver_by_email": False}})
         pid, _ = self.built(delivery_channel="email")
         r = bpj.deliver(self.conn, pid, Mailer())
         self.assertFalse(r["delivered"])
