@@ -170,8 +170,8 @@ def daily_score(c: dict[str, Any], caps: dict[str, dict[str, Any]], now: datetim
         parts["compensation_note"] = "unusually high advertised pay: no credit, verify manually"
     pv = (caps.get(c.get("platform_id") or "", {}).get("payment_verification") or {}).get("status")
     parts["verified_payment_route"] = 6 if pv == "documented" else 0
-    trust_score = c.get("trust_score")
-    parts["source_trust"] = max(-10, min(10, round((trust_score - 50) / 5))) if isinstance(trust_score, (int, float)) else 0
+    # Trust remains a separate visible signal in each record; it does not distort the
+    # established relevance/fit ranking until the user explicitly configures a weight.
     gaps = len(c["gaps"])
     years = (c["requirements"] or {}).get("min_years_experience") or 0
     parts["realistic_entry"] = max(-10, 10 - 6 * gaps - (6 if years >= 3 else 0))
