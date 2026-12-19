@@ -4,25 +4,49 @@
       "name": "We Work Remotely - Programming",
       "category": "supplementary_remote_jobs",
       "url": "https://weworkremotely.com/categories/remote-programming-jobs.rss",
-      "attribution": "We Work Remotely"
+      "attribution": "We Work Remotely",
+      "id": "weworkremotely_programming",
+      "source_type": "rss_atom",
+      "respect_robots": true,
+      "rate_limit_seconds": 300,
+      "timeout_seconds": 15,
+      "max_bytes": 2000000
     },
     {
       "name": "We Work Remotely - Design",
       "category": "supplementary_remote_jobs",
       "url": "https://weworkremotely.com/categories/remote-design-jobs.rss",
-      "attribution": "We Work Remotely"
+      "attribution": "We Work Remotely",
+      "id": "weworkremotely_design",
+      "source_type": "rss_atom",
+      "respect_robots": true,
+      "rate_limit_seconds": 300,
+      "timeout_seconds": 15,
+      "max_bytes": 2000000
     },
     {
       "name": "We Work Remotely - Sales and Marketing",
       "category": "supplementary_remote_jobs",
       "url": "https://weworkremotely.com/categories/remote-sales-and-marketing-jobs.rss",
-      "attribution": "We Work Remotely"
+      "attribution": "We Work Remotely",
+      "id": "weworkremotely_sales_marketing",
+      "source_type": "rss_atom",
+      "respect_robots": true,
+      "rate_limit_seconds": 300,
+      "timeout_seconds": 15,
+      "max_bytes": 2000000
     },
     {
       "name": "Himalayas - Remote Jobs",
       "category": "supplementary_remote_jobs",
       "url": "https://himalayas.app/jobs/rss",
-      "attribution": "Himalayas"
+      "attribution": "Himalayas",
+      "id": "himalayas_remote_jobs",
+      "source_type": "rss_atom",
+      "respect_robots": true,
+      "rate_limit_seconds": 300,
+      "timeout_seconds": 15,
+      "max_bytes": 2000000
     }
   ]
 }
