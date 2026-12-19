@@ -134,6 +134,7 @@ def _m3_daily_pipeline(conn: sqlite3.Connection) -> None:
         in_top5 INTEGER NOT NULL DEFAULT 0, in_shortlist INTEGER NOT NULL DEFAULT 0, in_kenya INTEGER NOT NULL DEFAULT 0,
         in_worldwide INTEGER NOT NULL DEFAULT 0, is_new INTEGER NOT NULL DEFAULT 0, snapshot_json TEXT NOT NULL,
         UNIQUE(analysis_id, url))""")
+    _add_column(conn, "shortlist_entries", "in_country", "INTEGER NOT NULL DEFAULT 0")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_shortlist_analysis ON shortlist_entries(analysis_id, rank)")
     conn.execute(f"""CREATE TABLE IF NOT EXISTS opportunity_review (
         url TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ({_q(REVIEW_STATUSES)})),
