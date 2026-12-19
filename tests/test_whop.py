@@ -443,7 +443,7 @@ class WhopApiTests(ApiBase):
         q = urllib.parse.parse_qs(urllib.parse.urlparse(r["authorize_url"]).query)
         self.assertEqual(q["redirect_uri"][0], f"http://localhost:{self.port}/api/whop/oauth/callback")
         import http.client
-        c = http.client.HTTPConnection("129.0.0.1", self.port, timeout=20)
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
         c.request("GET", f"/api/whop/oauth/callback?code=CODE123&state={urllib.parse.quote(q['state'][0])}", headers={"Host": f"localhost:{self.port}"})
         resp = c.getresponse()
         body = resp.read()
@@ -463,8 +463,8 @@ class WhopApiTests(ApiBase):
         s, _ = self.call("GET", "/api/whop/oauth/callback?code=X&state=Y", host="evil.example")
         self.assertEqual(s, 403)
         import http.client
-        c = http.client.HTTPConnection("129.0.0.1", self.port, timeout=20)
-        c.request("GET", "/api/whop/oauth/callback?code=X&state=forged", headers={"Host": f"129.0.0.1:{self.port}"})
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+        c.request("GET", "/api/whop/oauth/callback?code=X&state=forged", headers={"Host": f"127.0.0.1:{self.port}"})
         resp = c.getresponse()
         resp.read()
         c.close()
