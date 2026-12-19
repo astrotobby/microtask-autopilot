@@ -100,6 +100,24 @@ def view(conn, store=None) -> dict[str, Any]:
     runtime["opportunity_count"] = conn.execute("SELECT COUNT(*) FROM opportunities WHERE duplicate_of IS NULL AND status='open'").fetchone()[0]
     runtime["whop_bounties"] = conn.execute("SELECT COUNT(*) FROM whop_bounties WHERE status='open'").fetchone()[0]
     runtime["qualified_queue"] = len(orchestrator.ranked_queue(conn, 100))
+    agent_settings = control.settings(conn)
+    adapters = discovery.default_adapters(store)
+    mode_counts: dict[str, int] = {}
+    for adapter in adapters:
+        mode_counts[adapter.mode] = mode_counts.get(adapter.mode, 0) + 1
+    runtime["surveillance"] = {
+        "registered_platforms": len(adapters),
+        "parallel_workers": min(8, len(adapters)),
+        "adapter_modes": mode_counts,
+        "scan_interval_seconds": 300,
+        "note": "Only official API and verified policy-monitor adapters contact platforms; manual-import adapters remain visible without logging in or scraping.",
+    }
+    runtime["execution_capacity"] = {
+        "max_concurrency": int(agent_settings["max_concurrency"]),
+        "active": orchestrator.active_dispatch_count(conn),
+        "waiting": runtime["qualified_queue"],
+        "dispatch_strategy": "score-ranked round-robin across platforms",
+    }
     runtime["running_jobs"] = ex.summary(conn).get("by_status", {}).get("running", 0)
     runtime["submission_ready"] = conn.execute("SELECT COUNT(*) FROM assignments WHERE stage='ready_for_delivery' AND hold IS NULL").fetchone()[0]
     runtime["confirmed_platform_acceptances"] = conn.execute("SELECT COUNT(*) FROM assignments WHERE stage IN ('work_accepted','payment_pending','paid')").fetchone()[0]
