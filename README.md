@@ -24,4 +24,4 @@ The GitHub Actions workflow **CI - test and build** runs these checks on pushes 
 
 ## Important boundaries
 
-Opportunity scores and risk flags are review aids, not guarantees of legitimacy, earnings, payment or country eligibility. The platform capability and policy checks are authoritative inside this application: unknown capabilities fail closed. Account access, accepting or completing work, submitting evidence and handling payments remain subject to the recorded platform permissions and explicit human approval. Secrets and private account data must stay out of source control.
+Opportunity scores and risk flags are review aids, not guarantees of legitimacy, earnings, payment or country eligibility. The platform capability and policy checks are authoritative inside this application: unknown capabilities fail closed. Account access and every automated action remain subject to recorded platform permissions. User account secrets are stored in the local OS credential vault (or CI encrypted secrets), never in source control; see [account access](account_access/README.md).
