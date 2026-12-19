@@ -257,7 +257,7 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   <div id="connTable" class="table-wrap"></div>
   <div class="section-head" style="margin-top:16px"><h2>Platform permission registry</h2><span class="muted">From each platform's own terms and documentation, with the date read. "Not verified" means exactly that.</span></div>
   <div id="registryTable" class="table-wrap"></div>
-  <p class="muted">Documented API keys and OAuth tokens are stored locally in Windows Credential Manager with <code>py -3 microtask_monitor/connect.py set-key &lt;platform&gt; &lt;name&gt;</code>. Optional account credentials for an explicitly authorized connector can be stored with <code>py -3 -m microtask_monitor.credential_store set --platform &lt;platform_id&gt; --username &lt;account_email&gt; --login-url &lt;official_login_url&gt;</code>; the password is entered at a hidden prompt and saved in the OS credential vault. Use <code>py -3 -m microtask_monitor.credential_store list</code> to view metadata without revealing passwords. Never paste credentials into this page or ChatGPT. Saved credentials do not override a platform's automation permission; browser sign-in, CAPTCHA, MFA and identity steps remain owner-controlled.</p>
+  <p class="muted">Documented API keys and OAuth tokens are stored locally in Windows Credential Manager with <code>py -3 microtask_monitor/connect.py set-key &lt;platform&gt; &lt;name&gt;</code>. Optional account credentials can be stored in the OS vault with <code>py -3 -m microtask_monitor.credential_store set --platform &lt;platform_id&gt; --username &lt;account_email&gt; --login-url &lt;official_login_url&gt;</code>; the password is entered at a hidden prompt. Use <code>py -3 -m microtask_monitor.credential_store list</code> to view metadata without revealing passwords. Never paste credentials into this page or ChatGPT. Saved credentials do not override a platform&apos;s automation permission; browser sign-in, CAPTCHA, MFA and identity steps remain owner-controlled.</p>
  </section>
 
  <section id="earnings" class="panel">
@@ -998,3 +998,502 @@ async function loadEarnings(){
  $("payDate").value=$("payDate").value||todayStr();
  const r=await act(()=>api("GET","/api/earnings"));if(!r)return;const by=r.summary.by_currency;
  $("earningCards").innerHTML=Object.keys(by).length?Object.keys(by).map(c=>'<div class="card"><div class="muted">'+esc(c)+'</div><div>Expected: <strong>'+money(by[c].expected,c)+'</strong></div><div>Pending: <strong>'+money(by[c].pending,c)+'</strong></div><div>Received: <strong>'+money(by[c].received,c)+'</strong></div></div>').join(""):'<div class="card"><div class="muted">No earnings recorded yet.</div></div>';
+ $("payEarning").innerHTML='<option value="">None / standalone</option>'+r.earnings.filter(e=>["expected","pending"].includes(e.status)).map(e=>'<option value="'+e.id+'">#'+e.id+' '+esc(e.description||platformName(e.platform_id))+' ('+e.amount+' '+esc(e.currency)+')</option>').join("");
+ $("earningTable").innerHTML=r.earnings.length?'<table><thead><tr><th>Type</th><th>Platform</th><th>Amount</th><th>Description</th></tr></thead><tbody>'+r.earnings.map(e=>'<tr><td><span class="tag '+(e.status==="received"?"ok":"warn")+'">'+esc(e.status)+'</span></td><td>'+esc(platformName(e.platform_id))+'</td><td>'+money(e.amount,e.currency)+'</td><td>'+esc(e.description||"")+'</td></tr>').join("")+'</tbody></table>':'<div class="empty">None.</div>';
+ $("paymentTable").innerHTML=r.payments.length?'<table><thead><tr><th>Date</th><th>Platform</th><th>Amount</th><th>Method</th><th>Reference</th></tr></thead><tbody>'+r.payments.map(p=>'<tr><td>'+esc(p.received_date)+'</td><td>'+esc(platformName(p.platform_id))+'</td><td>'+money(p.amount,p.currency)+'</td><td>'+esc(p.method||"")+'</td><td>'+esc(p.reference||"")+'</td></tr>').join("")+'</tbody></table>':'<div class="empty">No payments recorded.</div>';
+ }
+async function loadEarningProof(){
+ const r=await act(()=>api("GET","/api/earnings"));if(!r)return;const by=r.summary.by_currency||{};
+ const received=r.payments||[];
+ $("proofCards").innerHTML=Object.keys(by).length?Object.keys(by).map(c=>'<div class="card"><div class="muted">'+esc(c)+'</div><div>Received and recorded: <strong>'+money(by[c].received,c)+'</strong></div><div class="muted">Only payment records are included.</div></div>').join(""):'<div class="card"><div class="muted">No received payments recorded yet.</div></div>';
+ $("proofTable").innerHTML=received.length?'<table><thead><tr><th>Received date</th><th>Platform</th><th>Amount</th><th>Method</th><th>Reference</th><th>Linked earning</th></tr></thead><tbody>'+received.map(p=>'<tr><td>'+esc(p.received_date)+'</td><td>'+esc(platformName(p.platform_id))+'</td><td>'+money(p.amount,p.currency)+'</td><td>'+esc(p.method||"")+'</td><td>'+esc(p.reference||"")+'</td><td>'+esc(p.earning_id||"standalone")+'</td></tr>').join("")+'</tbody></table>':'<div class="empty">No payment evidence has been recorded.</div>';
+}
+ $("earningForm").addEventListener("submit",async e=>{e.preventDefault();if(await act(()=>api("POST","/api/earnings",{amount:Number($("earnAmount").value),currency:$("earnCurrency").value,status:$("earnStatus").value,platform_id:$("earnPlatform").value||undefined,description:$("earnDesc").value}),"Earning added")){e.target.reset();loadEarnings()}});
+$("paymentForm").addEventListener("submit",async e=>{e.preventDefault();if(await act(()=>api("POST","/api/payments",{amount:Number($("payAmount").value),currency:$("payCurrency").value,received_date:$("payDate").value,platform_id:$("payPlatform").value||undefined,earning_id:$("payEarning").value?Number($("payEarning").value):undefined,method:$("payMethod").value,reference:$("payRef").value}),"Payment recorded")){e.target.reset();loadEarnings()}});
+
+// ---------------------------------------------------------------- platforms
+let platformData=[];
+function healthOf(id){const p=platformData.find(x=>x.id===id);const reg=PLATFORMS.find(x=>x.id===id)||{};return (p&&p.integration&&p.integration.status)||reg.health||"manual_only"}
+function healthClass(h){return /^(ok|automated|DOCUMENTED)/.test(h)?"ok":/error|degraded|partial/.test(h)?"bad":"warn"}
+async function loadPlatforms(){
+ const r=await act(()=>api("GET","/api/platforms"));if(r)platformData=r.platforms;
+ const byId=Object.fromEntries(platformData.map(p=>[p.id,p]));
+ $("healthTable").innerHTML='<table><thead><tr><th>Platform</th><th>Kenya eligibility</th><th>Integration health</th><th>Open opportunities (Kenya-confirmed)</th><th>Last successful scan</th><th>Policy verified</th><th>Errors</th></tr></thead><tbody>'+PLATFORMS.map(p=>{const d=byId[p.id]||{};const h=healthOf(p.id);const k=d.kenya_status||"unverified";const cap=d.capabilities||{};
+  const elig=p.restricted||k==="unsupported"?'<span class="tag bad">Restricted for Kenya</span>':'<span class="tag '+(k==="job_specific"||k==="task_specific"?"info":"warn")+'">'+esc(k.replace(/_/g," "))+'</span>';
+  const c=d.opportunity_counts||{};return '<tr><td>'+esc(p.name)+'</td><td>'+elig+'</td><td><span class="tag '+healthClass(h)+'">'+esc(HEALTH_TEXT[h]||h)+'</span></td><td>'+(c.total||0)+' ('+(c.kenya_confirmed||0)+')</td><td>'+esc(when(d.integration&&d.integration.last_successful_scan))+'</td><td>'+esc(cap.last_policy_verified||"not verified")+'</td><td>'+esc((d.integration&&d.integration.error)||"")+'</td></tr>'}).join("")+'</tbody></table>';
+ const alerts=platformData.filter(p=>p.eligibility_monitor&&p.eligibility_monitor.alert).map(p=>p.eligibility_monitor.alert);
+ $("healthNote").textContent=alerts.length?"ALERT: "+alerts.join(" "):"Eligibility and integration health are independent.";
+ const statuses=["Not checked","Account created","Needs verification","Active","Paused","Not eligible"];
+ $("platformGrid").innerHTML=GROUPS.map(([type,title])=>{
+  const list=PLATFORMS.filter(p=>p.type===type);
+  return '<h2 class="group-title">'+esc(title)+' ('+list.length+')</h2><div class="platform-grid">'+list.map(p=>{
+   const x=(ui.platforms||{})[p.id]||{};const d=byId[p.id]||{};const h=healthOf(p.id);const cap=d.capabilities||{};
+   const levels=(d.levels||[]).map(l=>'<span class="tag '+(l==="AUTOMATION_PROHIBITED"?"bad":l==="UNVERIFIED"?"warn":"info")+'">'+esc(HEALTH_TEXT[l]||l)+'</span>').join("");
+   const tags='<div class="tags">'+(p.restricted?'<span class="tag bad">Eligibility: restricted for your location</span>':'<span class="tag">Eligibility: verify per listing</span>')+'<span class="tag '+healthClass(h)+'">Integration: '+esc(HEALTH_TEXT[h]||h)+'</span></div><div class="tags">'+levels+'</div>';
+   const restr=(d.restrictions||[]).length?'<details><summary>Prohibited / restricted</summary><ul>'+d.restrictions.map(r=>'<li>'+esc(r.replace(/_/g," "))+'</li>').join("")+'</ul></details>':"";
+   const equip=d.equipment&&d.equipment.note?'<p><strong>Equipment:</strong> '+esc(d.equipment.note)+'</p>':"";
+   return '<article class="platform-card'+(p.restricted?' restricted':'')+'"><div class="row"><h3>'+esc(p.name)+'</h3><span class="tag">'+esc(x.status||(p.restricted?"Not eligible":"Not checked"))+'</span></div>'+tags+'<p>'+esc(p.eligibility)+'</p><p><strong>Automation boundary:</strong> '+esc(p.automation)+'</p>'+equip+'<p class="muted">Manual action required: '+esc(d.required_manual_action||"all work is manual")+'</p>'+restr+'<label>Status (your own tracking, kept in this browser)</label><select data-pstatus="'+p.id+'">'+statuses.map(s=>'<option '+((x.status||(p.restricted?"Not eligible":"Not checked"))===s?"selected":"")+'>'+s+'</option>').join("")+'</select><label>Notes</label><textarea maxlength="500" data-pnotes="'+p.id+'" placeholder="Your progress notes">'+esc(x.notes||"")+'</textarea><div style="margin-top:8px">'+link(p.url,"Open official page")+'</div></article>'}).join("")+'</div>'}).join("");
+ $("platformGrid").querySelectorAll("[data-pstatus],[data-pnotes]").forEach(el=>el.addEventListener("change",()=>{const id=el.dataset.pstatus||el.dataset.pnotes;ui.platforms=ui.platforms||{};ui.platforms[id]=ui.platforms[id]||{};if(el.dataset.pstatus)ui.platforms[id].status=el.value;else ui.platforms[id].notes=el.value;saveUi(ui)}));
+ $("mPlatforms").textContent=PLATFORMS.length;$("mActive").textContent=PLATFORMS.filter(p=>p.kenyaConfirmed===true).length;
+}
+
+// ---------------------------------------------------------------- notifications
+async function loadNotifications(){
+ const r=await act(()=>api("GET","/api/notifications?limit=100"));if(!r)return;
+ setBadge(r.notifications.filter(n=>!n.read_at).length);
+ $("notificationList").innerHTML=r.notifications.length?'<table><thead><tr><th>When</th><th>Type</th><th>Notification</th></tr></thead><tbody>'+r.notifications.map(n=>'<tr style="'+(n.read_at?"":"background:#f4f9ff")+'"><td>'+esc(when(n.created_at))+'</td><td><span class="tag '+(n.severity==="urgent"?"bad":n.severity==="important"?"warn":"info")+'">'+esc(n.type.replace(/_/g," "))+'</span></td><td><strong>'+esc(n.title)+'</strong><div class="muted">'+esc(n.body||"")+'</div>'+(n.url?link(n.url,"Open"):"")+'</td></tr>').join("")+'</tbody></table>':'<div class="empty">No notifications yet.</div>';
+}
+$("markAllRead").addEventListener("click",async()=>{if(await act(()=>api("POST","/api/notifications/read",{})))loadNotifications()});
+
+// ---------------------------------------------------------------- header actions + legacy import
+$("syncNow").addEventListener("click",async()=>{const r=await act(()=>api("POST","/api/sync",{}));if(r)toast(r.message)});
+$("exportBackup").addEventListener("click",async()=>{const r=await act(()=>api("GET","/api/export"));if(!r)return;const blob=new Blob([JSON.stringify(r,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="microtask-autopilot-data.json";a.click();URL.revokeObjectURL(url)});
+$("importBackup").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;
+ try{const x=JSON.parse(await file.text());if(!Array.isArray(x.applications)&&!Array.isArray(x.earnings))throw new Error("Not an old Microtask Autopilot backup (no applications or earnings).");
+  const r=await act(()=>api("POST","/api/import-local-storage",{applications:x.applications||[],earnings:x.earnings||[]}));if(r)toast("Imported "+r.applications+" applications and "+r.payments+" payments (duplicates skipped)")}catch(err){toast("Backup import failed: "+err.message,true)}finally{e.target.value=""}});
+async function migrateLegacyBrowserRecords(){
+ // One-time: records the earlier dashboard kept only in this browser are copied into the database. Nothing is deleted.
+ let old;try{old=JSON.parse(localStorage.getItem(UI_KEY)||"{}")}catch(e){return}
+ const apps=Array.isArray(old.applications)?old.applications:[],earns=Array.isArray(old.earnings)?old.earnings:[];
+ if(ui.legacyImported)return;
+ if(!apps.length&&!earns.length){ui.legacyImported=true;saveUi(ui);return}
+ try{const r=await api("POST","/api/import-local-storage",{applications:apps,earnings:earns});
+  ui.legacyImported=true;delete ui.opportunities;delete ui.lastReport;saveUi(ui);   // cached listings only; your own records stay in the browser as a backup
+  if(r.applications||r.payments)toast("Moved "+r.applications+" applications and "+r.payments+" payments from this browser into the database.")}catch(e){}
+}
+
+async function refreshFromLocalAgent(){
+ try{
+  const s=await api("GET","/api/status");
+  $("agentStatus").textContent="Agent connected · "+(s.opportunity_count||0)+" stored opportunities · last sync "+when(s.last_sync_success_utc||s.synced_at_utc);
+  const t=currentTab();if(t==="overview")loadOverview();if(t==="daily")loadDaily();if(t==="execution")loadCentre();
+  const n=await api("GET","/api/notifications?unread=1&limit=100");setBadge(n.notifications.length);
+ }catch(err){$("agentStatus").textContent="Local agent not reachable · start open-dashboard.bat"}
+}
+setInterval(refreshFromLocalAgent,60000);
+$("platformFilter").innerHTML=platformOptions("All platforms")+'<option value="_feeds">Supplementary job feeds</option>';
+migrateLegacyBrowserRecords().finally(()=>{const back=new URLSearchParams(location.search).get("whop");if(back){history.replaceState(null,"","/");setTab("whop");toast(back==="connected"?"Whop authorized and verified":"Whop authorization did not complete: see the Whop tab",back!=="connected")}else setTab(ui.tab&&loaders[ui.tab]?ui.tab:"execution");refreshFromLocalAgent()});
+</script>
+<script>
+// Autonomous engine views. Uses the helpers defined in index.html (api, act, esc, link, when, toast, loaders, platformName).
+// Every number comes from /api/engine/*; nothing is computed or stored in the browser.
+"use strict";
+const E = id => document.getElementById(id);
+const tag = (text, cls) => '<span class="tag ' + (cls || "") + '">' + esc(String(text ?? "").replace(/_/g, " ")) + "</span>";
+const RESULT_CLS = {permitted: "ok", prohibited: "bad", human_required: "warn", unverified: "warn"};
+const STATE_CLS = {PAID: "ok", ACCEPTED: "ok", READY_FOR_EXECUTION: "info", EXECUTING: "info", HUMAN_REQUIRED: "warn", POLICY_BLOCKED: "bad", FAILED: "bad", EXPIRED: "bad", REJECTED: "bad"};
+const AUTO_CLS = {FULLY_AUTOMATABLE_WITH_PERMISSION: "ok", AI_ASSISTED_WITH_PERMISSION: "ok", DETERMINISTIC_LOCAL_PROCESSING: "ok", HUMAN_REQUIRED: "warn", MANUAL_REVIEW_REQUIRED: "warn", ELIGIBILITY_UNVERIFIED: "warn"};
+function sums(o) { const k = Object.keys(o || {}); return k.length ? k.map(c => esc(c) + " " + Number(o[c]).toFixed(2)).join(" · ") : "0"; }
+function card(label, value, note) { return '<div class="card"><div class="muted">' + esc(label) + '</div><div class="metric">' + value + "</div>" + (note ? '<div class="muted">' + esc(note) + "</div>" : "") + "</div>"; }
+function table(head, rows, empty) { return rows.length ? '<div class="table-wrap"><table><thead><tr>' + head.map(h => "<th>" + esc(h) + "</th>").join("") + "</tr></thead><tbody>" + rows.join("") + "</tbody></table></div>" : '<div class="empty">' + esc(empty) + "</div>"; }
+
+// ---------------------------------------------------------------- global stop (header)
+async function refreshStop() {
+  try {
+    const c = await api("GET", "/api/engine/control");
+    const on = c.kill_switch && c.kill_switch.engaged;
+    E("stopAll").classList.toggle("hidden", !!on); E("resumeAll").classList.toggle("hidden", !on);
+    E("stopBanner").classList.toggle("hidden", !on);
+    if (on) E("stopBanner").textContent = "EMERGENCY STOP IS ENGAGED — nothing automated will start. " + (c.kill_switch.reason || "");
+  } catch (e) { /* the agent status line already reports connection problems */ }
+}
+async function stopAll() {
+  if (!confirm("Stop all automation now? Running jobs are asked to pause; nothing is deleted.")) return;
+  await act(() => api("POST", "/api/engine/stop", {reason: "Stopped by you from the dashboard"}), "All automation stopped"); refreshStop();
+}
+async function resumeAll() {
+  if (!confirm("Release the emergency stop and let automation continue?")) return;
+  await act(() => api("POST", "/api/engine/resume", {confirmed_by_user: true}), "Automation may run again"); refreshStop();
+}
+
+// ---------------------------------------------------------------- 1. executive overview
+async function loadControl() {
+  const d = await act(() => api("GET", "/api/engine")); if (!d) return;
+  const lv = d.automation_levels;
+  E("controlCards").innerHTML = [
+    card("Registered platforms", d.registered_platforms, "registered ≠ automated"),
+    card("Connected accounts", d.connected_accounts, d.connected_api_verified + " verified by an official API"),
+    card("Active integrations", d.active_integrations, (d.active_integration_ids || []).map(platformName).join(", ") || "none"),
+    card("Opportunities found (24 h)", d.opportunities_found_today),
+    card("Kenya-eligible opportunities", d.kenya_eligible_opportunities, "explicit proof only"),
+    card("Qualified tasks", d.qualified_opportunities),
+    card("Tasks executing", d.tasks_executing),
+    card("Awaiting QA / review", d.tasks_awaiting_qa),
+    card("Submissions awaiting review", d.submissions_awaiting_review),
+    card("Accepted assignments", d.accepted_assignments),
+    card("Pending payments", d.pending_payments.count, sums(d.pending_payments.by_currency)),
+    card("Verified earnings (received)", sums(d.verified_earnings.by_currency), d.verified_earnings.count + " recorded payment(s)")].join("");
+  const r = d.control.resources;
+  E("controlStatus").innerHTML = '<div class="tags">' + tag(d.control.may_run ? "automation may run" : "automation blocked", d.control.may_run ? "ok" : "bad") +
+    tag(d.scheduler.alive ? "scheduler running" : "scheduler not running", d.scheduler.alive ? "ok" : "warn") +
+    tag("free disk " + (r.free_disk_mb ?? "?") + " MB", r.ok ? "" : "bad") + tag("free memory " + (r.free_memory_mb ?? "?") + " MB", r.ok ? "" : "bad") +
+    tag(d.human_required + " need you personally", "warn") + tag(d.policy_blocked + " blocked by policy", "bad") + "</div>" +
+    (d.control.blocked_reason ? '<div class="banner bad">' + esc(d.control.blocked_reason) + "</div>" : "") +
+    '<p class="muted">Platforms by automation level — 0 disabled/manual: <b>' + lv[0] + "</b> · 1 read-only: <b>" + lv[1] + "</b> · 2 account monitoring: <b>" + lv[2] +
+    "</b> · 3 preparation: <b>" + lv[3] + "</b> · 4 execution: <b>" + lv[4] + "</b> · 5 auto-submission: <b>" + lv[5] + "</b>. " + esc(d.note) + "</p>";
+  const s = await api("GET", "/api/engine/scheduler").catch(() => null);
+  if (s) E("schedulerTable").innerHTML = table(["Job", "Last run", "Result", "Next due", "Runs", ""], s.jobs.map(j =>
+    "<tr><td>" + esc(j.name) + "</td><td>" + when(j.last_finished) + "</td><td>" + tag(j.disabled_reason ? "stopped" : (j.last_status || "not yet run"), j.disabled_reason || j.last_status === "error" ? "bad" : "ok") +
+    '<div class="muted">' + esc(j.disabled_reason || j.last_error || "") + "</div></td><td>" + when(j.next_due) + "</td><td>" + j.runs + "</td><td>" +
+    (j.disabled_reason ? '<button class="btn small" onclick="enableJob(\'' + esc(j.name) + "')\">Re-enable</button>" : "") + "</td></tr>"), "The scheduler has not run yet. " + s.daily_target);
+}
+async function enableJob(name) { await act(() => api("POST", "/api/engine/scheduler/" + encodeURIComponent(name) + "/enable", {confirmed_by_user: true}), "Job re-enabled"); loadControl(); }
+
+// ---------------------------------------------------------------- 2. platform manager
+async function loadPManager() {
+  const d = await act(() => api("GET", "/api/engine/platforms")); if (!d) return;
+  E("pmanagerTable").innerHTML = table(["Platform", "Connection", "Kenya / payout", "Automation permission", "Discovery", "Found", "Needs you"], d.platforms.map(p => {
+    const a = p.automation, acts = Object.keys(a.actions).map(k => tag(k + ": " + a.actions[k].result, RESULT_CLS[a.actions[k].result])).join("");
+    return "<tr><td><b>" + esc(p.name) + "</b><div>" + (link(p.official_url, "official site") || tag("official URL not confirmed", "bad")) + '</div><div class="muted">' + esc(p.platform_type || "") + "</div></td>" +
+      "<td>" + tag(p.connection.state, p.connection.state === "CONNECTED" ? "ok" : "") + '<div class="muted">session: ' + esc(p.connection.session) + "<br>last confirmed: " + when(p.connection.last_success_at) + "</div></td>" +
+      "<td>" + tag("Kenya: " + p.eligibility.kenya, p.eligibility.kenya === "unsupported" ? "bad" : "warn") + tag("payout: " + p.payment.general, p.payment.general === "documented" ? "ok" : "warn") +
+      (p.payment.account_verified ? tag("verified in your account", "ok") : "") + '<div class="muted">' + esc((p.eligibility.note || "").slice(0, 140)) + "</div></td>" +
+      "<td>" + tag("Level " + a.level + " · " + a.label, a.level ? "ok" : "") + (a.official_api ? tag("official API", "info") : "") + "<div>" + acts + "</div>" +
+      (a.suspended_reason ? '<div class="banner bad">' + esc(a.suspended_reason) + ' <button class="btn small" onclick="reviewPlatform(\'' + esc(p.platform_id) + "')\">I re-read the terms</button></div>" : "") +
+      '<div class="muted">terms reviewed: ' + esc(a.reviewed_on || "not on record") + "</div></td>" +
+      "<td>" + tag(p.discovery.mode) + '<div class="muted">last scan: ' + when(p.discovery.last_scan) + "<br>" + esc(p.discovery.status) + (p.discovery.error ? "<br><span style='color:#8a1f1f'>" + esc(p.discovery.error) + "</span>" : "") + "</div></td>" +
+      "<td>" + p.opportunities + ' listings<div class="muted">' + p.tasks + " tasks</div></td><td>" + (p.required_manual_action.map(m => "<div>• " + esc(m) + "</div>").join("") || "—") + "</td></tr>";
+  }), "No platforms");
+}
+async function reviewPlatform(pid) {
+  if (!confirm("Confirm that you personally re-read this platform's current terms. Automation stays limited to what its record permits.")) return;
+  await act(() => api("POST", "/api/engine/permissions/" + encodeURIComponent(pid) + "/review", {reviewed_by_user: true}), "Suspension lifted"); loadPManager();
+}
+async function runDiscovery() { const r = await act(() => api("POST", "/api/engine/discovery/run", {}), "Discovery pass finished"); if (r) loadPManager(); }
+
+// ---------------------------------------------------------------- 3. task pipeline (opportunity explorer for tasks)
+async function loadPipeline() {
+  const qs = ["platform", "automation", "state", "category", "eligibility", "min_score", "min_compensation", "deadline_before", "max_risks"].map(k => {
+    const v = E("pf_" + k) ? E("pf_" + k).value : ""; return v ? k + "=" + encodeURIComponent(v) : ""; }).filter(Boolean).join("&");
+  const d = await act(() => api("GET", "/api/engine/pipeline" + (qs ? "?" + qs : ""))); if (!d) return;
+  for (const [id, list] of [["pf_automation", d.automation_classes], ["pf_state", d.states], ["pf_category", d.categories]]) {
+    const el = E(id); if (el && el.options.length <= 1) el.innerHTML = '<option value="">Any</option>' + list.map(x => "<option>" + esc(x) + "</option>").join("");
+  }
+  if (E("pf_platform").options.length <= 1) E("pf_platform").innerHTML = platformOptions("Any platform") + '<option value="direct_client">Direct client work</option>';
+  E("pipelineTable").innerHTML = table(["Task", "State", "Automation", "Value (advertised → expected)", "Risk", "Score", ""], d.items.map(a => {
+    const i = a.intel || {}, eco = i.economics || {}, x = i.extracted || {};
+    return "<tr><td><b>" + esc(a.title) + '</b><div class="muted">' + esc(a.platform_id === "direct_client" ? "Direct client work" : platformName(a.platform_id)) + " · " + esc((i.category || "").replace(/_/g, " ")) +
+      (a.deadline ? " · due " + esc(a.deadline) : "") + "</div></td><td>" + tag(a.state, STATE_CLS[a.state]) + '<div class="muted">' + esc(a.hold_reason || a.next_action || "") + "</div></td>" +
+      "<td>" + tag(i.automation_class || "not classified", AUTO_CLS[i.automation_class] || "bad") + '<div class="muted">' + esc((i.reasons || []).join(" · ").slice(0, 260)) + "</div></td>" +
+      "<td>" + (eco.advertised != null ? esc(eco.currency || "") + " " + eco.advertised + " → " + (eco.risk_adjusted_value ?? "?") : "not stated") + '<div class="muted">' +
+      (eco.effective_hourly != null ? "≈ " + eco.effective_hourly + "/h · " : "") + "accept " + Math.round((eco.acceptance_probability || 0) * 100) + "% · ~" + (eco.estimated_minutes || "?") + " min</div></td>" +
+      "<td>" + ((x.risks || []).map(r => tag(r, "warn")).join("") || tag("none found", "ok")) + "</td><td><b>" + (i.score ?? "—") + "</b></td><td>" +
+      (a.state === "ELIGIBILITY_CHECKED" || a.state === "DISCOVERED" ? '<button class="btn small" onclick="confirmEligibility(' + a.id + ')">I checked: Kenya accepted</button>' : "") +
+      ' <button class="btn small" onclick="reclassify(' + a.id + ')">Re-check</button></td></tr>';
+  }), "No tasks yet. Import task details you copied from your own account, or add your own client's work below.");
+}
+async function confirmEligibility(id) {
+  const ref = prompt("Where does the platform show that Kenya is accepted for this task? (page or wording you saw)"); if (!ref) return;
+  await act(() => api("POST", "/api/engine/tasks/" + id + "/confirm-eligibility", {confirmed_by_user: true, reference: ref}), "Eligibility recorded"); loadPipeline();
+}
+async function reclassify(id) { await act(() => api("POST", "/api/engine/tasks/" + id + "/classify", {}), "Re-checked"); loadPipeline(); }
+async function importTask() {
+  const body = {platform_id: E("it_platform").value, tasks: [{title: E("it_title").value, instructions: E("it_instructions").value, url: E("it_url").value || undefined,
+    reward: E("it_reward").value || undefined, currency: E("it_currency").value || undefined, deadline: E("it_deadline").value || undefined,
+    ai_use: E("it_ai").value, ai_source: E("it_ai_source").value || undefined}], inputs: []};
+  for (const f of E("it_files").files) {
+    if (f.size > 10 * 1024 * 1024) return toast(f.name + " is larger than 10 MB", true);
+    const buf = new Uint8Array(await f.arrayBuffer()); let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    body.inputs.push({name: f.name, content_base64: btoa(bin)});
+  }
+  const r = await act(() => api("POST", "/api/engine/tasks", body), "Task recorded and classified");
+  if (r) { if ((r.skipped || []).length) toast(r.skipped.join("; "), true); E("importForm").reset(); loadPipeline(); }
+}
+
+// ---------------------------------------------------------------- 4. autopilot queue (execution centre additions)
+async function loadAutopilot() {
+  const d = await act(() => api("GET", "/api/engine/execution")); if (!d) return;
+  E("apCards").innerHTML = [card("Ready in queue", d.queue.length), card("Active workers", d.running + " / " + d.max_concurrency), card("Running jobs", d.running_jobs.length),
+    card("Completed jobs", d.completed_jobs.length), card("Failed jobs", d.failed_jobs.length), card("Paused / interrupted", d.paused_jobs.length),
+    card("Execution today", d.minutes_used_today + " min", "limit " + d.max_daily_execution_minutes + " min")].join("");
+  E("apQueue").innerHTML = (d.auto_execute ? "" : '<div class="notice">Automatic execution is switched off in Automation Settings. The queue below shows what would start and why not.</div>') +
+    table(["Ready task", "Class", "Score", "Will it start automatically?"], d.queue.map(q => "<tr><td><b>" + esc(q.title) + '</b><div class="muted">' + esc(q.platform_id) + "</div></td><td>" +
+      tag(q.automation_class, "ok") + "</td><td>" + q.score + "</td><td>" + (q.allowed ? tag("yes — fully authorized", "ok") : tag("no", "warn") + q.reasons.map(r => '<div class="muted">• ' + esc(r) + "</div>").join("")) + "</td></tr>"),
+      "Nothing is ready for the engine to execute.");
+  E("apQa").innerHTML = table(["Job", "QA verdict", "Checks"], d.qa_results.map(q => "<tr><td>#" + q.job_id + " " + esc(q.title) + "</td><td>" +
+    tag(q.status, q.status === "PASS" ? "ok" : q.status === "FAIL" ? "bad" : "warn") + '<div class="muted">' + esc(q.summary) + "</div></td><td>" +
+    q.checks.map(c => tag(c.name + (c.executed ? "" : " (not executed)"), c.status === "pass" ? "ok" : c.status === "fail" ? "bad" : "warn")).join("") + "</td></tr>"), "No QA results yet.");
+  E("apLogs").innerHTML = table(["When", "Job", "Event", "Message"], d.execution_logs.map(l => "<tr><td>" + when(l.at) + "</td><td>#" + l.job_id + "</td><td>" + esc(l.kind) + "</td><td>" + esc(l.message) + "</td></tr>"), "No execution log entries yet.");
+}
+async function runTick() { const r = await act(() => api("POST", "/api/engine/tick", {}), "Orchestrator pass finished"); if (r) { if (r.blocked) toast(r.blocked, true); loadAutopilot(); } }
+
+// ---------------------------------------------------------------- 5. submission manager
+async function loadSubmissions() {
+  const d = await act(() => api("GET", "/api/engine/submissions")); if (!d) return;
+  const simple = (rows, empty) => table(["Task", "Platform", "Reference", "Next"], rows.map(a => "<tr><td>" + esc(a.title) + "</td><td>" + esc(platformName(a.platform_id)) + "</td><td>" + esc(a.submission_reference || "—") +
+    '</td><td class="muted">' + esc(a.next_action || "") + "</td></tr>"), empty);
+  E("subNote").textContent = d.note;
+  E("subReady").innerHTML = table(["Ready for submission", "Route", "Pre-submission checks"], d.ready_for_submission.map(a => "<tr><td><b>" + esc(a.title) + '</b><div class="muted">' + esc(platformName(a.platform_id)) + "</div></td><td>" +
+    (a.auto_submit ? tag("automatic (authorized)", "ok") : tag("manual submission required", "warn") + '<div class="muted">' + esc(a.manual_route) + "</div>") + "</td><td>" +
+    a.checks.map(c => '<div class="muted">' + (c.ok ? "✔" : "✖") + " " + esc(c.name.replace(/_/g, " ")) + ": " + esc(c.detail) + "</div>").join("") + "</td></tr>"), "Nothing is packaged and waiting.");
+  E("subAuto").innerHTML = table(["Attempt", "Platform", "Reference", "When"], d.automatically_submitted.map(t => "<tr><td>#" + t.id + "</td><td>" + esc(t.platform_id) + "</td><td>" + esc(t.platform_reference) + "</td><td>" + when(t.updated_at) + "</td></tr>"),
+    "Nothing has been submitted automatically (no platform is verified for it).");
+  E("subUnknown").innerHTML = table(["Attempt", "Platform", "Problem", ""], d.needs_reconcile.map(t => "<tr><td>#" + t.id + "</td><td>" + esc(t.platform_id) + "</td><td>" + esc(t.error || "No confirmed outcome") +
+    '</td><td><button class="btn small" onclick="reconcile(' + t.id + ',true)">It was received</button> <button class="btn small" onclick="reconcile(' + t.id + ',false)">Nothing was recorded</button></td></tr>'), "No submission has an unknown outcome.");
+  E("subReview").innerHTML = simple(d.awaiting_review, "Nothing is awaiting review.");
+  E("subAccepted").innerHTML = simple(d.accepted, "No accepted work yet.");
+  E("subRejected").innerHTML = simple(d.rejected, "No rejected work.");
+}
+async function reconcile(id, received) {
+  const body = {confirmed_by_user: true};
+  if (received) { body.reference = prompt("The submission reference shown in your account:"); if (!body.reference) return; } else body.not_submitted = true;
+  await act(() => api("POST", "/api/engine/attempts/" + id + "/reconcile", body), "Recorded"); loadSubmissions();
+}
+
+// ---------------------------------------------------------------- 6. earnings ledger
+async function loadLedger() {
+  const d = await act(() => api("GET", "/api/engine/ledger")); if (!d) return;
+  const t = d.totals, row = (label, o) => card(label, o.count, sums(o.advertised_by_currency || o.by_currency));
+  E("ledgerCards").innerHTML = [row("1 · Potential opportunities (advertised)", t.potential_opportunities), row("2 · Tasks accepted", t.tasks_accepted), row("3 · Work completed", t.work_completed),
+    row("4 · Deliverables submitted", t.deliverables_submitted), row("5 · Work accepted", t.work_accepted), row("6 · Payment pending", t.payment_pending),
+    card("7 · Money actually received", sums(t.money_received.by_currency), t.money_received.count + " recorded payment(s)"),
+    card("Expected compensation (estimate)", sums(t.expected_compensation.by_currency), "ranking estimate, not income")].join("");
+  E("ledgerNote").textContent = t.note + (d.owned_methods && d.owned_methods.methods.length ? " Payout methods you have: " + d.owned_methods.methods.join(", ").replace(/_/g, " ") + "." : "");
+  const m = v => v == null ? "—" : v;
+  E("ledgerEntries").innerHTML = table(["Assignment", "Platform", "Advertised", "Expected", "Submitted", "Accepted", "Pending", "Received", "Payment ref / date"], d.entries.map(e =>
+    "<tr><td>#" + e.assignment_id + " " + esc(e.title) + "</td><td>" + esc(e.platform_id) + "</td><td>" + esc(e.currency || "") + " " + m(e.advertised) + "</td><td>" + m(e.expected) + "</td><td>" + m(e.submitted) + "</td><td>" + m(e.accepted) +
+    "</td><td>" + m(e.pending) + "</td><td><b>" + m(e.received) + "</b></td><td>" + esc(e.payment_reference || "—") + " " + esc(e.payment_date || "") + "</td></tr>"), "No assignments yet.");
+  E("ledgerPlatforms").innerHTML = table(["Platform", "Currency", "Received", "Payments", "Last payment"], d.by_platform.map(p => "<tr><td>" + esc(platformName(p.platform_id)) + "</td><td>" + esc(p.currency) + "</td><td><b>" + p.received + "</b></td><td>" + p.payments + "</td><td>" + esc(p.last_payment) + "</td></tr>"), "No payment has been recorded yet.");
+  E("ledgerTrend").innerHTML = table(["Month", "Currency", "Received", "Payments"], d.trend.map(p => "<tr><td>" + esc(p.month) + "</td><td>" + esc(p.currency) + "</td><td>" + p.received + "</td><td>" + p.payments + "</td></tr>"), "No history yet.");
+  E("ledgerPayout").innerHTML = table(["Platform", "Platform in general", "Methods it mentions", "Verified in YOUR account"], d.payout_compatibility.map(p => "<tr><td>" + esc(p.name) + "</td><td>" + tag(p.general_availability, p.general_availability === "documented" ? "ok" : "warn") +
+    '<div class="muted">' + esc((p.general_note || "").slice(0, 160)) + "</div></td><td>" + (p.methods_mentioned.map(x => tag(x)).join("") || "—") + "</td><td>" +
+    (p.account_routes.map(r => tag(r.method + (r.account_verified ? " ✔" : " ✖"), r.account_verified ? "ok" : "bad")).join("") || '<span class="muted">not checked yet</span>') +
+    ' <button class="btn small" onclick="setRoute(\'' + esc(p.platform_id) + "')\">Record</button></td></tr>"), "No platforms");
+}
+async function setRoute(pid) {
+  const method = prompt("Payout method (paypal, payoneer, bank_transfer, mpesa, other):"); if (!method) return;
+  const ok = confirm("Does YOUR account offer this method for Kenya? OK = yes, Cancel = no");
+  const evidence = prompt("Where did you see this in your account? (page name)"); if (!evidence) return;
+  await act(() => api("POST", "/api/engine/payout-routes", {platform_id: pid, method: method.trim().toLowerCase(), account_verified: ok, evidence, confirmed_by_user: true}), "Payout route recorded"); loadLedger();
+}
+
+// ---------------------------------------------------------------- 7. automation settings
+async function loadAutomation() {
+  const d = await act(() => api("GET", "/api/engine/control")); if (!d) return;
+  const s = d.settings;
+  for (const k of ["auto_execute", "ai_runs_preauthorized", "auto_approve_clean_qa", "paused", "owner_shorts_enabled", "owner_outreach_enabled"]) E("as_" + k).checked = !!s[k];
+  for (const k of ["max_concurrency", "max_task_value_usd", "min_hourly_rate_usd", "max_daily_execution_minutes", "min_free_disk_mb", "min_free_memory_mb", "job_timeout_seconds", "retention_days"]) E("as_" + k).value = s[k];
+  const box = (cat, list, name) => '<label class="check"><input type="checkbox" name="' + name + '" value="' + cat + '"' + (list.includes(cat) ? " checked" : "") +
+    (name === "as_cat" && d.human_only_categories.includes(cat) ? " disabled" : "") + "><span>" + esc(cat.replace(/_/g, " ")) + (d.human_only_categories.includes(cat) ? " (always you)" : "") + "</span></label>";
+  E("as_categories").innerHTML = d.categories.map(c => box(c, s.permitted_categories, "as_cat")).join("");
+  E("as_excluded").innerHTML = d.categories.map(c => box(c, s.excluded_task_types, "as_exc")).join("");
+  const m = await api("GET", "/api/engine/permissions").catch(() => null);
+  if (m) E("as_submit").innerHTML = m.matrix.map(p => { const r = p.actions.auto_submission.result, can = r === "permitted";
+    return '<label class="check"><input type="checkbox" name="as_sub" value="' + esc(p.platform_id) + '"' + (s.auto_submit_platforms[p.platform_id] ? " checked" : "") + (can ? "" : " disabled") + "><span>" + esc(p.name) + " — " + esc(r.replace(/_/g, " ")) + "</span></label>"; }).join("") +
+    '<p class="muted">Never automated, whatever is ticked: ' + m.never_automated.map(n => esc(n.label)).join("; ") + ".</p>";
+}
+async function saveAutomation() {
+  const body = {}, picked = name => [...document.querySelectorAll('input[name="' + name + '"]:checked')].map(i => i.value);
+  for (const k of ["auto_execute", "ai_runs_preauthorized", "auto_approve_clean_qa", "paused", "owner_shorts_enabled", "owner_outreach_enabled"]) body[k] = E("as_" + k).checked;
+  for (const k of ["max_concurrency", "max_task_value_usd", "min_hourly_rate_usd", "max_daily_execution_minutes", "min_free_disk_mb", "min_free_memory_mb", "job_timeout_seconds", "retention_days"]) body[k] = Number(E("as_" + k).value);
+  body.permitted_categories = picked("as_cat"); body.excluded_task_types = picked("as_exc");
+  body.auto_submit_platforms = Object.fromEntries(picked("as_sub").map(p => [p, true]));
+  if (body.auto_execute && !confirm("Switch on automatic execution? Permitted tasks in your chosen categories will start without asking each time. Platform rules and the limits below still apply.")) return;
+  const r = await act(() => api("PUT", "/api/engine/settings", body), "Automation settings saved"); if (r) { loadAutomation(); refreshStop(); }
+}
+
+// ---------------------------------------------------------------- owner lane: my Shorts service
+async function loadOwner() {
+  const d = await act(() => api("GET", "/api/engine/owner")); if (!d) return;
+  const steps = [];
+  if (d.config_error) steps.push("Owner config: " + d.config_error);
+  if (d.api_key_stored === false) steps.push("Whop account API key not stored yet. Create one for AI Video Pro with: " + d.required_permissions.join(", ") + ". Then run in the repository folder: py -3 microtask_monitor/connect.py set-key owner_whop api_key");
+  if (!d.enabled) steps.push("Switched off: tick \"Run my Shorts service by itself\" in Automation Settings.");
+  E("ownerSetup").innerHTML = steps.length ? '<div class="banner bad">' + steps.map(esc).join("<br>") + "</div>" : '<div class="banner ok">Running: paid orders are handled automatically.</div>';
+  const c = d.counts || {};
+  E("ownerCards").innerHTML = [card("Waiting for episode link", c.awaiting_footage || 0), card("Being clipped", (c.footage_received || 0) + (c.clipping || 0) + (c.delivering || 0)),
+    card("Delivered", c.delivered || 0), card("Needs you", c.needs_you || 0)].join("");
+  E("ownerOrders").innerHTML = table(["Order", "Buyer", "State", "Clips", "Last events"], (d.orders || []).map(o => "<tr><td>" + esc(o.plan_label || o.variant_id) + (o.test_order ? " " + tag("test") : "") +
+    '<div class="muted">' + esc(o.payment_id) + " · " + esc(o.currency || "") + " " + (o.net_amount ?? "") + " after fees</div></td><td>" + esc(o.buyer_username || o.buyer_user_id) + "</td><td>" +
+    tag(o.state, o.state === "delivered" ? "ok" : o.state === "needs_you" ? "bad" : "info") + '<div class="muted">' + esc(o.state_reason || "") + "</div></td><td>" + o.clips_delivered + " / " + o.clips_total +
+    '<div class="muted">' + o.clips.map(x => esc(x.status)).join(", ") + "</div></td><td>" + o.events.slice(0, 4).map(e => '<div class="muted">' + when(e.at) + " " + esc(e.kind) + ": " + esc((e.detail || "").slice(0, 120)) + "</div>").join("") + "</td></tr>"),
+    "No orders yet. When someone buys a Shorts plan, it appears here and is handled automatically.");
+  loadOutreach();
+}
+async function loadOutreach() {
+  const d = await act(() => api("GET", "/api/engine/outreach")); if (!d) return;
+  const steps = [];
+  if (d.config_error) steps.push(d.config_error);
+  (d.config_problems || []).forEach(p => steps.push("Missing: " + p));
+  if (!d.templates_approved) steps.push("Email templates not approved yet (read them below, then press Approve).");
+  if (!d.enabled) steps.push("Switched off: tick \"Find buyers and email them a free sample\" in Automation Settings.");
+  E("outreachSetup").innerHTML = steps.length ? '<div class="banner bad">' + steps.map(esc).join("<br>") + "</div>" : '<div class="banner ok">Running within your daily cap.</div>';
+  const c = d.counts || {};
+  E("outreachCards").innerHTML = [card("Sent today", d.sent_today + " / " + d.daily_cap), card("Ready to send", c.sample_ready || 0), card("Emailed", (c.sent || 0) + (c.followed_up || 0)),
+    card("Replied", c.replied || 0), card("Opted out / bounced", (c.opted_out || 0) + (c.bounced || 0)), card("Held (contacted before)", c.manual_hold || 0)].join("");
+  E("outreachTemplates").textContent = d.templates_text || "";
+  E("outreachLeads").innerHTML = table(["Podcast", "Country", "Gap", "Status", ""], (d.leads || []).map(l => "<tr><td>" + esc(l.name) + '<div class="muted">' + esc(l.email) + "</div></td><td>" + esc(l.country || "?") +
+    "</td><td>" + (l.gap ? l.gap + "×" : "?") + "</td><td>" + tag(l.status, ["replied", "won"].includes(l.status) ? "ok" : ["opted_out", "bounced", "skipped"].includes(l.status) ? "bad" : "info") +
+    '<div class="muted">' + esc(l.status_reason || "") + "</div></td><td>" + (l.status === "manual_hold" ? '<button class="btn small" onclick="releaseLead(' + l.id + ')">Never emailed: release</button>' : "") + "</td></tr>"), "No leads yet.");
+}
+async function approveTemplates() {
+  if (!confirm("Approve the email templates exactly as shown? Every email will use them, with your postal address and an opt-out line added. Any later edit needs approval again.")) return;
+  await act(() => api("POST", "/api/engine/outreach/approve", {confirmed_by_user: true}), "Templates approved"); loadOutreach();
+}
+async function releaseLead(id) {
+  if (!confirm("Confirm this podcast was never actually emailed. It will be re-checked before anything is sent.")) return;
+  await act(() => api("POST", "/api/engine/outreach/leads/" + id + "/release", {confirmed_by_user: true}), "Released"); loadOutreach();
+}
+async function runOwner() { const r = await act(() => api("POST", "/api/engine/owner/run", {}), "Pass finished"); if (r) { if (r.skipped) toast(r.skipped, true); loadOwner(); } }
+
+// ---------------------------------------------------------------- milestone 1: platform access & execution engine
+const CAP_CLS = {allowed: "ok", prohibited: "bad", unverified: "warn"};
+const CAP_SHORT = {public_discovery: "public disc.", email_notification_monitoring: "email notif.", authenticated_monitoring: "acct monitor", task_reading: "read tasks",
+  task_classification: "classify", task_preparation: "prepare", ai_execution: "AI execute", quality_assurance: "QA", proof_preparation: "proof", automatic_submission: "auto submission", earnings_monitoring: "earnings"};
+async function loadAccess() {
+  const [c, o, h, e] = await Promise.all([api("GET", "/api/engine/capabilities"), api("GET", "/api/engine/opportunities"), api("GET", "/api/engine/health"), api("GET", "/api/engine/earnings")].map(p => p.catch(err => { toast(err.message, true); return null; })));
+  if (c) E("accCapabilities").innerHTML = table(["Platform", "Connection", "Discovery", ...c.capabilities.map(k => CAP_SHORT[k] || k), "Submission"], c.platforms.map(p =>
+    "<tr><td><b>" + esc(p.name) + '</b><div class="muted">level ' + p.level + " · " + p.opportunities + " found</div></td><td>" + tag(p.connection, p.connection === "CONNECTED" ? "ok" : "") +
+    "</td><td>" + tag(p.discovery_channel) + '<div class="muted">' + esc(p.adapter_status) + "<br>" + when(p.last_scan) + "</div></td>" +
+    c.capabilities.map(k => '<td title="' + esc(p.reasons[k] || "") + '">' + tag(p.capabilities[k], CAP_CLS[p.capabilities[k]]) + "</td>").join("") +
+    "<td>" + tag(p.submission_mode.replace(/_/g, " "), p.submission_mode === "automatic" ? "ok" : "warn") + (p.permission_evidence.source_url ? "<div>" + link(p.permission_evidence.source_url, "evidence") + "</div>" : "") + "</td></tr>"), "No platforms");
+  if (o) {
+    E("accCategories").innerHTML = o.category_counts.map(k => card(k.category + " · " + k.label, k.count)).join("");
+    E("accOpportunities").innerHTML = table(["Opportunity", "Platform", "Reward", "Category", "Why", "Score", "State"], o.opportunities.map(r =>
+      "<tr><td>#" + r.assignment_id + " " + (r.url ? link(r.url, r.title) : esc(r.title)) + '<div class="muted">' + esc(r.deadline ? "deadline " + r.deadline : "") + "</div></td><td>" + esc(platformName(r.platform_id)) +
+      "</td><td>" + esc(r.currency || "") + " " + (r.reward ?? "—") + "</td><td>" + tag((r.category8 || "?") + " · " + (r.category8_label || "unclassified"), r.category8 && r.category8 <= 3 ? "ok" : r.category8 === 7 ? "warn" : "bad") +
+      '</td><td class="muted">' + esc(r.category8_reason || "") + "<br>" + esc((r.reasons || []).slice(0, 2).join(" · ")) + "</td><td>" + (r.score ?? "—") + "</td><td>" + tag(r.state) + "</td></tr>"), "No opportunities recorded yet. Discovery, email import or your own import adds them.");
+    const by = s => o.opportunities.filter(r => r.state === s).length;
+    E("accExecution").innerHTML = ["SELECTED", "PREPARING", "EXECUTING", "QA_PENDING", "QA_PASSED", "FAILED", "BLOCKED"].map(s => card(s.replace(/_/g, " ").toLowerCase(), by(s))).join("");
+    const ready = o.opportunities.filter(r => ["SUBMISSION_READY", "SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED", "PAID"].includes(r.state));
+    E("accSubmission").innerHTML = table(["Opportunity", "Platform", "State", "Outcome"], ready.map(r => "<tr><td>#" + r.assignment_id + " " + esc(r.title) + "</td><td>" + esc(platformName(r.platform_id)) + "</td><td>" + tag(r.state) +
+      '</td><td><button class="btn small" onclick="showOutcome(' + r.assignment_id + ')">Check A/B/C</button><div class="muted" id="outcome' + r.assignment_id + '"></div></td></tr>'), "Nothing is packaged for submission yet.");
+  }
+  if (e) {
+    E("accEarnings").innerHTML = [card("Received (all time)", sums(e.received_by_currency) || "0", "payments you recorded"), card("Received today", sums(e.received_today_by_currency) || "0"),
+      card("Estimated today", sums(e.estimated_today_by_currency) || "0", "estimate, not income"), card("Pending", sums(e.pending_by_currency) || "0"),
+      card("Approved tasks", e.approved.count), card("Paid tasks", e.paid_tasks), card("USD per hour of execution", e.usd_per_hour_of_execution ?? "—", "received ÷ measured time")].join("");
+    E("accEarningsNote").textContent = e.note;
+  }
+  if (h) E("accHealth").innerHTML = '<div class="tags">' + tag(h.scheduler_alive ? "scheduler running" : "scheduler not running", h.scheduler_alive ? "ok" : "bad") +
+    tag(h.stopped.engaged ? "global stop engaged" : "no global stop", h.stopped.engaged ? "bad" : "ok") + tag(h.paused ? "paused" : "not paused", h.paused ? "warn" : "ok") +
+    tag("database v" + h.database_version) + tag(h.open_alerts + " unread alert(s)", h.open_alerts ? "warn" : "") + tag(h.resources.ok ? "resources ok" : "resources low", h.resources.ok ? "ok" : "bad") + "</div>" +
+    (h.failing_jobs.length ? '<div class="banner bad">' + h.failing_jobs.map(f => esc(f.job + ": " + f.failures + " failure(s) — " + (f.error || ""))).join("<br>") + "</div>" : '<p class="muted">No scheduled job is failing.</p>') +
+    "<h3>Email discovery</h3>" + (Object.keys(h.email_discovery).length ? table(["Source", "Last run", "Messages", "Imported", "Duplicates", "Not a platform", "Skipped"], Object.entries(h.email_discovery).map(([k, v]) =>
+      "<tr><td>" + esc(k) + "</td><td>" + when(v.last_run) + "</td><td>" + v.messages + "</td><td>" + v.imported + "</td><td>" + v.duplicates + "</td><td>" + v.not_platform + "</td><td>" + v.skipped + "</td></tr>"), "") :
+      '<p class="muted">Not run yet. Put exported .eml files in data/email_inbox.</p>') +
+    "<h3>Discovery adapters</h3>" + table(["Platform", "Status", "Last run", "Error"], h.discovery.map(d => "<tr><td>" + esc(platformName(d.platform_id)) + "</td><td>" + tag(d.status || "?", (d.status || "").startsWith("ok") ? "ok" : "warn") + "</td><td>" + when(d.last_run) + "</td><td class='muted'>" + esc(d.error || "") + "</td></tr>"), "No discovery has run yet.");
+}
+async function showOutcome(id) {
+  const r = await act(() => api("GET", "/api/engine/tasks/" + id + "/submission")); if (!r) return;
+  const s = r.submission; E("outcome" + id).textContent = s.outcome + " · " + s.outcome_label + (s.reason ? " — " + s.reason : "");
+}
+async function importEmails() { const r = await act(() => api("POST", "/api/engine/email/import", {}), "Email import finished"); if (r) { toast(r.result.imported + " imported, " + r.result.duplicates + " already seen, " + r.result.not_platform + " not from a platform"); loadAccess(); } }
+// ---------------------------------------------------------------- freelance business engine
+const usd = v => "USD " + Number(v || 0).toLocaleString(undefined, {maximumFractionDigits: 2});
+async function loadBusiness() {
+  const d = await act(() => api("GET", "/api/business")); if (!d) return;
+  const o = d.overview, f = o.funnel, g = d.gap;
+  E("bizCards").innerHTML = [card("Collected this month", usd(o.collected_usd), "freelance " + usd(o.collected_freelance_usd) + " · microtask " + usd(o.collected_microtask_usd)),
+    card("Net operating income", usd(o.net_operating_income_usd), "after fees " + usd(o.platform_and_payment_fees_usd) + " and costs " + usd(o.operating_costs_usd)),
+    card("Active clients", f.active_clients), card("Active contracts", f.active, usd(o.contracted_not_invoiced_usd) + " contracted, not yet invoiced"),
+    card("Outstanding invoices", usd(o.invoiced_unpaid_usd), "requested, not received"), card("Recurring monthly revenue", usd(o.recurring_monthly_usd)),
+    card("Pipeline", usd(o.pipeline_usd), "open proposals: not revenue"), card("Effective hourly", o.effective_hourly_usd == null ? "—" : usd(o.effective_hourly_usd), "collected ÷ hours you logged")].join("");
+  const tp = o.target_progress;
+  E("bizTarget").innerHTML = "<b>Monthly targets (" + esc(o.month) + ")</b>" + ["initial", "next", "primary", "growth"].map(k => tp[k] ? '<div style="margin:6px 0"><div class="muted">' + esc(k) + " · " + usd(tp[k].target) + " · " + tp[k].percent + '%</div><div style="background:#e6ebf2;border-radius:6px;height:10px"><div style="background:' + (tp[k].percent >= 100 ? "#2e7d4f" : "#1c5caa") + ';height:10px;border-radius:6px;width:' + Math.min(100, tp[k].percent) + '%"></div></div></div>' : "").join("") +
+    "<p><b>Gap to USD " + g.target + ":</b> " + usd(g.gap) + (g.gap ? " — " + esc(g.options.join(" · ")) : " — target met") + '</p><p class="muted">Win rate: ' + esc(g.win_rate_basis) + ".</p>";
+  E("bizFunnel").innerHTML = [card("Leads discovered", f.leads), card("Qualified", f.qualified), card("Proposals prepared", f.proposals_prepared), card("Proposals sent", f.proposals_sent),
+    card("Client responses", f.responses), card("Projects won", f.won, f.win_rate == null ? "" : "win rate " + Math.round(f.win_rate * 100) + "%"), card("Delivered", f.delivered), card("Rejected or cancelled", f.cancelled)].join("");
+  E("bizLeads").innerHTML = table(["Score", "Lead", "Source", "Service", "Budget", "Status", ""], d.leads.map(l =>
+    "<tr><td><b>" + l.score + "</b></td><td>" + (l.url ? link(l.url, l.title) : esc(l.title)) + '<div class="muted">' + esc(l.client_name || "") + (l.contact ? " · " + esc(l.contact) : "") + (l.deadline ? " · deadline " + esc(l.deadline) : "") + "</div></td><td>" + esc(l.source_id) +
+    "</td><td>" + esc(l.service_line || "—") + "</td><td>" + (l.budget_max ? esc((l.currency || "") + " " + l.budget_max + (l.budget_type === "hourly" ? "/h" : "")) : "—") + "</td><td>" + tag(l.status, l.status === "qualified" ? "ok" : l.status === "rejected" ? "bad" : "") +
+    '<div class="muted">' + esc((l.status_reason || "").slice(0, 160)) + "</div></td><td>" + (l.status === "qualified" ? '<button class="btn small" onclick="bizPropose(' + l.id + ')">Prepare proposal</button>' : "") + "</td></tr>"), "No leads yet: run discovery, import enquiry emails or add an enquiry.");
+  E("bizProposals").innerHTML = table(["#", "Lead", "Mode", "Price", "Status", ""], d.proposals.map(p =>
+    "<tr><td>" + p.id + "</td><td>" + esc(p.title) + '<div class="muted">' + esc(p.source_id) + (p.contact ? " · " + esc(p.contact) : "") + "</div></td><td>" + tag(p.mode) + "</td><td>" + usd(p.price) + "</td><td>" + tag(p.status) +
+    '</td><td><button class="btn small" onclick="bizShowProposal(' + p.id + ')">View</button> ' + (p.status === "prepared" ? '<button class="btn small" onclick="bizSent(' + p.id + ')">I submitted it</button> ' : "") +
+    (["sent", "replied", "prepared"].includes(p.status) ? '<button class="btn small" onclick="bizReply(' + p.id + ')">Record reply</button> ' : "") + (p.status === "accepted" ? '<button class="btn small primary" onclick="bizAward(' + p.id + ')">Start project</button>' : "") + "</td></tr>"), "No proposals yet.");
+  E("bizProjects").innerHTML = table(["#", "Project", "Client", "Price", "Deadline", "Status", ""], d.projects.map(p => {
+    const b = (label, fn) => '<button class="btn small" onclick="' + fn + "(" + p.id + ')">' + label + "</button> ";
+    return "<tr><td>" + p.id + "</td><td>" + esc(p.title) + '<div class="muted">' + esc(p.service_line || "") + "</div></td><td>" + esc(p.client || "—") + "</td><td>" + usd(p.price) + "</td><td>" + esc(p.deadline || "") + "</td><td>" + tag(p.status, ["accepted", "delivered"].includes(p.status) ? "ok" : "") + "</td><td>" +
+      (p.status === "awarded" ? b("Start", "bizStart") : "") + (["awarded", "in_progress"].includes(p.status) ? b("Execute", "bizExecute") : "") + (["in_progress", "qa"].includes(p.status) ? b("Check QA", "bizRefresh") : "") +
+      (p.status === "ready_to_deliver" ? b("Handover", "bizHandover") + b("Deliver", "bizDeliver") : "") + (p.status === "delivered" ? b("Client accepted", "bizAccept") : "") +
+      (!["cancelled"].includes(p.status) ? b("Scope change", "bizChange") + b("Invoice", "bizInvoice") : "") + "</td></tr>"; }), "No projects yet. A project starts when a client accepts a proposal and you record it.");
+  E("bizInvoices").innerHTML = table(["Invoice", "Project", "Amount", "Kind", "Status", "Due", ""], d.invoices.map(i =>
+    "<tr><td>" + esc(i.number) + "</td><td>" + esc(i.title || "") + "</td><td>" + usd(i.amount) + "</td><td>" + esc(i.kind) + "</td><td>" + tag(i.status, i.status === "paid" ? "ok" : i.status === "overdue" ? "bad" : "") + "</td><td>" + esc(i.due_at || "") + "</td><td>" +
+    (i.status === "draft" ? '<button class="btn small" onclick="bizInvSent(' + i.id + ')">Mark sent</button> ' : "") + (["sent", "part_paid", "overdue", "draft"].includes(i.status) ? '<button class="btn small" onclick="bizPayment(' + i.id + ')">Record payment</button>' : "") + "</td></tr>"), "No invoices yet.");
+  E("bizSplit").innerHTML = card("By service line", (o.by_service_line.map(x => esc(x.service_line) + " " + usd(x.collected)).join("<br>")) || "—") + card("By acquisition channel", (o.by_channel.map(x => esc(x.channel) + " " + usd(x.collected)).join("<br>")) || "—") +
+    card("Costs recorded", d.costs.length, '<button class="btn small" onclick="bizCost()">Add a cost or fee</button>');
+  E("bizRetainers").innerHTML = table(["Client", "Service", "Monthly", "Status", "Why", ""], d.retainers.map(r => "<tr><td>" + esc(r.client || "") + "</td><td>" + esc(r.service) + "</td><td>" + usd(r.monthly_amount) + "</td><td>" + tag(r.status) + '</td><td class="muted">' + esc(r.reason || "") + "</td><td>" +
+    (r.status === "suggested" ? '<button class="btn small" onclick="bizRetainer(' + r.id + ')">Client agreed</button>' : "") + "</td></tr>"), "Retainers are suggested after a delivery is accepted.");
+  E("bizPortfolio").innerHTML = d.catalogue.map(c => '<div class="card" style="margin-bottom:8px"><b>' + esc(c.label) + "</b><div>" + c.packages.map(p => tag(p.name + " · from " + usd(p.from_usd))).join("") + '</div><div class="muted">Case studies: ' + (c.case_studies.map(x => esc(x.title) + " (" + esc(x.kind) + ")").join(", ") || "none yet") + "</div></div>").join("") +
+    '<p class="muted">Testimonials are shown only when you record them with evidence. None are ever generated.</p>';
+  const h = d.health;
+  E("bizHealth").innerHTML = '<p class="muted">Last business cycle: ' + when((h.last_tick || {}).at) + "</p>" + table(["Source", "Kind", "Discovery", "Automated proposals", "Kenya", "Fees", "Last run", "Status"], h.sources.map(s =>
+    "<tr><td>" + esc(s.name) + "</td><td>" + esc(s.kind) + "</td><td>" + tag(s.policy.discovery, s.policy.discovery === "allowed" ? "ok" : "warn") + "</td><td>" + tag(s.policy.automated_proposals, s.policy.automated_proposals === "prohibited" ? "bad" : "") +
+    "</td><td>" + esc(s.kenya || "") + "</td><td>" + esc(s.fees || "") + "</td><td>" + when(s.last_run) + "</td><td>" + tag(s.last_status || "never run", s.last_status === "error" ? "bad" : s.last_status === "ok" ? "ok" : "") + '<div class="muted">' + esc(s.last_error || s.policy.note || "") + "</div></td></tr>"), "") +
+    (h.security_events.length ? "<h3>Refused or blocked actions</h3>" + table(["When", "Action", "Entity"], h.security_events.map(e => "<tr><td>" + when(e.at) + "</td><td>" + esc(e.action) + "</td><td>" + esc(e.entity + " " + e.entity_id) + "</td></tr>"), "") : "");
+}
+const bizDo = async (fn, ok) => { const r = await act(fn, ok); if (r) loadBusiness(); return r; };
+async function bizTick() { await bizDo(() => api("POST", "/api/business/tick", {}), "Business cycle finished"); }
+async function bizDiscover() { await bizDo(() => api("POST", "/api/business/discover", {force: true}), "Discovery finished"); }
+async function bizInbox() { await bizDo(() => api("POST", "/api/business/inbox/import", {}), "Inbox imported"); }
+async function bizEnquiry() { const name = prompt("Client name"); if (!name) return; const email = prompt("Client email"); if (!email) return; const message = prompt("What do they need? (paste their message)"); if (!message) return;
+  await bizDo(() => api("POST", "/api/business/enquiry", {name, email, message, subject: prompt("Project title (optional)") || "", budget: prompt("Budget in USD (optional)") || ""}), "Enquiry recorded"); }
+async function bizPropose(id) { const r = await bizDo(() => api("POST", "/api/business/leads/" + id + "/propose", {}), "Proposal step finished"); if (r && !r.created) toast(r.reason || "Not created", true); else if (r) bizShowProposal(r.proposal_id); }
+async function bizShowProposal(id) { const r = await act(() => api("GET", "/api/business/proposals/" + id)); if (!r) return; const v = E("bizProposalView"); v.classList.remove("hidden"); v.textContent = "Proposal #" + id + " (mode " + r.proposal.mode + ")\n\n" + r.proposal.body; v.scrollIntoView({behavior: "smooth"}); }
+async function bizSent(id) { const evidence = prompt("Where did you submit it? (e.g. 'Freelancer.com bid on project 123', 'replied by email')"); if (evidence) await bizDo(() => api("POST", "/api/business/proposals/" + id + "/sent", {evidence}), "Recorded as sent"); }
+async function bizReply(id) { const text = prompt("Paste the client's reply"); if (!text) return; const outcome = prompt("Outcome: replied, accepted or declined", "replied"); if (outcome) await bizDo(() => api("POST", "/api/business/proposals/" + id + "/reply", {text, outcome: outcome.trim().toLowerCase()}), "Reply recorded"); }
+async function bizAward(id) { const evidence = prompt("Evidence of the award (the client's acceptance, contract or deposit)"); if (!evidence) return;
+  const ai = confirm("Does the client or platform permit AI-assisted work? OK = yes (you will say where), Cancel = no"); const ai_source = ai ? prompt("Where do they say so?") : "";
+  const ch = prompt("Delivery channel: platform, email, repository or other", "platform");
+  await bizDo(() => api("POST", "/api/business/proposals/" + id + "/award", {evidence, ai_permitted: ai && !!ai_source, ai_source, delivery_channel: (ch || "platform").trim()}), "Project created"); }
+const bizP = (path, body, ok) => bizDo(() => api("POST", "/api/business/projects/" + path, body || {}), ok);
+async function bizStart(id) { await bizP(id + "/start", {}, "Project started"); }
+async function bizExecute(id) { const r = await bizP(id + "/execute", {}, "Execution finished"); if (r && !r.started) toast((r.reasons || []).join(" · "), true); }
+async function bizRefresh(id) { const r = await bizP(id + "/refresh", {}, "Checked"); if (r) toast("QA: " + (r.qa || "not run") + " " + (r.qa_summary || "")); }
+async function bizHandover(id) { const r = await bizP(id + "/handover", {}, "Handover package ready"); if (r) toast(r.zip); }
+async function bizDeliver(id) { const evidence = prompt("How did you deliver it? Leave empty to email it (only if email delivery is on for this project)") || ""; const r = await bizP(id + "/deliver", {evidence}, "Delivery step finished"); if (r && !r.delivered) toast(r.reason, true); }
+async function bizAccept(id) { const evidence = prompt("Where did the client accept the work?"); if (!evidence) return; const h = prompt("Hours you actually spent (for real profitability)"); await bizP(id + "/accept", {evidence, hours_logged: h ? Number(h) : null}, "Recorded"); }
+async function bizChange(id) { const description = prompt("What extra did the client ask for?"); if (!description) return; const r = await bizP(id + "/change", {description}, "Change estimated"); if (r) alert(r.message + "\n\nSend this to the client; record their answer when they reply."); }
+async function bizInvoice(id) { const amount = prompt("Amount in USD (leave empty for the remaining balance)"); await bizP(id + "/invoice", {amount: amount ? Number(amount) : null}, "Draft invoice created"); }
+async function bizInvSent(id) { const evidence = prompt("How was it sent? (PayPal invoice, platform, email)"); if (evidence) await bizDo(() => api("POST", "/api/business/invoices/" + id + "/sent", {evidence}), "Marked sent"); }
+async function bizPayment(id) { const amount = Number(prompt("Amount received (USD)")); if (!amount) return; const received_date = prompt("Date received (YYYY-MM-DD)", new Date().toISOString().slice(0, 10)); const method = prompt("Method (paypal, payoneer, mpesa, stripe, bank_transfer, crypto, other)"); const reference = prompt("Transaction reference");
+  if (reference) await bizDo(() => api("POST", "/api/business/invoices/" + id + "/payment", {amount, received_date, method, reference}), "Payment recorded"); }
+async function bizCost() { const kind = prompt("Kind: platform_fee, payment_fee, tool, operating, refund"); if (!kind) return; const amount = Number(prompt("Amount (USD)")); const note = prompt("Note") || ""; await bizDo(() => api("POST", "/api/business/costs", {kind, amount, note}), "Cost recorded"); }
+async function bizRetainer(id) { const evidence = prompt("Where did the client agree to the retainer?"); if (evidence) await bizDo(() => api("POST", "/api/business/retainers/" + id + "/activate", {evidence}), "Retainer active"); }
+async function bizBuildSite() { const r = await bizDo(() => api("POST", "/api/business/portfolio/build", {}), "Website built"); if (r) toast(r.path + (r.contact_email ? "" : " — add a contact email before publishing")); }
+async function loadEmployerCrm() {
+  const d = await act(() => api("GET", "/api/engine/crm")); if (!d) return;
+  const s = d.summary || {}, sync = d.sync || {};
+  E("crmCards").innerHTML = [
+    card("Employer contacts", s.contacts || 0),
+    card("Conversations", s.conversations || 0),
+    card("Awaiting employer reply", s.awaiting_reply || 0),
+    card("Needs your review", s.needs_action || 0),
+    card("Applications matched", s.matched_applications || 0)
+  ].join("");
+  const syncMode = sync.incremental ? "incremental UID sync" : "initial 90-day backfill";
+  const fetched = "fetched " + (sync.inbox_fetched || 0) + " inbox / " + (sync.sent_fetched || 0) + " sent";
+  E("crmSyncStatus").textContent = sync.last_sync_at
+    ? "Last read-only sync: " + when(sync.last_sync_at) + " · " + syncMode + " · " + fetched + " · " + (sync.imported || 0) + " new messages · " + (sync.duplicates || 0) + " duplicates · " + (sync.ignored || 0) + " unrelated"
+    : "No sync yet. Enable read-only Gmail monitoring in Automation Settings to start.";
+  E("crmThreads").innerHTML = table(["Last activity", "Contact", "Application", "Conversation", "State", "Latest message"],
+    (d.threads || []).map(t => {
+      const cls = t.status === "needs_action" ? "warn" : t.status === "replied" ? "ok" : "";
+      const msg = t.last_message ? t.last_message.snippet : "";
+      return "<tr><td>" + when(t.last_message_at) + "</td><td><b>" + esc(t.display_name || t.contact_email) + "</b><div class='muted'>" + esc(t.contact_email) + "</div></td>" +
+        "<td>" + (t.application_title ? esc(t.application_title) : "<b>Email application</b><div class='muted'>not linked to a task listing</div>") + "</td><td>" + esc(t.subject) + "</td><td>" + tag(t.status, cls) + '<div class="muted">' + esc(t.last_category || "") + "</div></td>" +
+        '<td class="muted">' + esc(msg) + "</td></tr>";
+    }), "No employer conversations have been synced yet.");
+  E("crmContacts").innerHTML = table(["Contact", "Email", "Domain", "Last message", "Messages", "Contact status"],
+    (d.contacts || []).map(c => "<tr><td>" + esc(c.display_name || "—") + "</td><td>" + esc(c.email) + "</td><td>" + esc(c.domain) +
+      "</td><td>" + when(c.last_message_at) + "</td><td>" + c.message_count + "</td><td>" + tag(c.do_not_contact ? "do not contact" : "active", c.do_not_contact ? "bad" : "ok") + "</td></tr>"),
+    "No employer contacts yet.");
+}
+async function syncEmployerCrm() {
+  const btn = E("crmSyncNow"); btn.disabled = true; btn.textContent = "Syncing…";
+  try {
+    const r = await act(() => api("POST", "/api/engine/crm/sync", {}), "Read-only employer CRM sync finished");
+    if (r) loadEmployerCrm();
+  } finally {
+    btn.disabled = false; btn.textContent = "Sync Gmail now";
+  }
+}
+Object.assign(loaders, {business: loadBusiness, access: loadAccess, owner: loadOwner, control: loadControl, pmanager: loadPManager, pipeline: loadPipeline, autopilot: loadAutopilot, submissions: loadSubmissions, ledger: loadLedger, automation: loadAutomation, "employer-crm": loadEmployerCrm});
+document.addEventListener("DOMContentLoaded", () => { refreshStop(); setInterval(refreshStop, 30000); });
+if (document.readyState !== "loading") refreshStop();
+E("it_platform").innerHTML = '<option value="direct_client">Direct client work (my own client)</option>' + PLATFORMS.map(p => '<option value="' + p.id + '">' + esc(p.name) + "</option>").join("");
+if (["control", "pmanager", "pipeline", "autopilot", "submissions", "ledger", "automation", "owner"].includes(ui.tab)) setTimeout(() => setTab(ui.tab), 300);
+</script>
+</body>
+</html>
