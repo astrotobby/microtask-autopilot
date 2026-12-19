@@ -66,7 +66,144 @@ class SubmissionAdapter:
     # Optional: def lookup(self, idempotency_key, assignment) -> dict | None   (the platform's record of an earlier attempt)
 
 
-REGISTRY: dict[str, SubmissionAdapter] = {}      # deliberately empty: see the module docstring
+class WhopSubmissionAdapter(SubmissionAdapter):
+    """Official Whop bounty submission adapter. It does not claim data-capture attempts or invent proof."""
+
+    platform_id = "whop_workforce"
+    destination = "https://api.whop.com/api/v1/bounty_submissions"
+
+    def __init__(self, store=None, http=None):
+        self.store, self.http, self.conn = store, http, None
+
+    def bind(self, conn, store=None):
+        self.conn = conn
+        if store is not None:
+            self.store = store
+
+    def _modules(self):
+        try:
+            from microtask_monitor import whop, secret_store
+        except ImportError:  # pragma: no cover
+            import whop, secret_store
+        return whop, secret_store
+
+    def _store(self):
+        whop, secret_store = self._modules()
+        return self.store or secret_store.default_store()
+
+    @staticmethod
+    def _requirements(assignment):
+        raw = assignment.get("requirements_json") or "{}"
+        try:
+            value = json.loads(raw) if isinstance(raw, str) else raw
+        except (TypeError, ValueError):
+            value = {}
+        return value if isinstance(value, dict) else {}
+
+    def additional_checks(self, conn, assignment, package_info):
+        whop, _ = self._modules()
+        store = self._store()
+        status = whop.oauth_status(conn, store)
+        checks = [
+            ("whop_user_submission_scope", bool(status.get("can_submit")),
+             status.get("missing_prerequisite") or "The worker OAuth grant includes the official bounty-submission scope"),
+        ]
+        bounty_id = str(assignment.get("external_id") or "").split("#", 1)[0]
+        row = conn.execute("SELECT status, deliverable_types_json FROM whop_bounties WHERE id=?", (bounty_id,)).fetchone()
+        if not row or row["status"] != "open":
+            checks.append(("whop_bounty_open", False, "The cached official bounty record is missing or no longer open"))
+            return checks
+        accepted = json.loads(row["deliverable_types_json"] or "[]")
+        if not any(t in accepted for t in ("content_url", "media")):
+            checks.append(("whop_deliverable_type", False, "This bounty only accepts data_capture; physical in-app capture stays manual"))
+            return checks
+        requirements = self._requirements(assignment)
+        prepared = requirements.get("whop_submission_deliverable")
+        has_outputs = bool((package_info.get("manifest") or {}).get("files"))
+        can_upload = bool(status.get("file_upload_configured"))
+        ready = bool(prepared and (prepared.get("urls") or prepared.get("file_ids"))) or (has_outputs and can_upload)
+        why = ("An owner-confirmed HTTPS URL or ready Whop file ID is recorded" if prepared else
+               "QA-approved local outputs can be uploaded as private Whop files" if has_outputs and can_upload else
+               "No approved deliverable URL/file ID or private-file upload credential is configured")
+        checks.append(("whop_deliverable_ready", ready, why))
+        return checks
+
+    def _bounty_id(self, assignment):
+        bounty_id = str(assignment.get("external_id") or "").split("#", 1)[0]
+        if not re.fullmatch(r"bnty_[A-Za-z0-9]+", bounty_id):
+            raise SubmissionRejected("The Whop assignment has no valid bounty id")
+        return bounty_id
+
+    def _persist_deliverable(self, assignment, deliverable):
+        if self.conn is None:
+            raise SubmissionRejected("Whop submission adapter has no database connection")
+        requirements = self._requirements(assignment)
+        requirements["whop_submission_deliverable"] = deliverable
+        with db.tx(self.conn):
+            self.conn.execute("UPDATE assignments SET requirements_json=?, updated_at=? WHERE id=?",
+                              (json.dumps(requirements, ensure_ascii=False), db.now_iso(), assignment["id"]))
+        assignment["requirements_json"] = json.dumps(requirements, ensure_ascii=False)
+
+    def _deliverable(self, package, manifest, assignment):
+        whop, _ = self._modules()
+        bounty_id = self._bounty_id(assignment)
+        row = self.conn.execute("SELECT deliverable_types_json FROM whop_bounties WHERE id=?", (bounty_id,)).fetchone()
+        if not row:
+            raise SubmissionRejected("The official Whop bounty record is missing; sync it again before submission")
+        accepted = json.loads(row["deliverable_types_json"] or "[]")
+        requirements = self._requirements(assignment)
+        prepared = requirements.get("whop_submission_deliverable")
+        if isinstance(prepared, dict):
+            return whop.validate_submission_deliverable(self.conn, bounty_id, prepared)
+
+        job = self.conn.execute("SELECT * FROM execution_jobs WHERE id=?", (assignment.get("execution_job_id") or 0,)).fetchone()
+        if not job:
+            raise SubmissionRejected("No execution job is attached to this assignment")
+        paths = ex.workspace_paths(dict(job))
+        files = (manifest or {}).get("files") or []
+        output_paths = [paths["output"] / str(item.get("path") or "") for item in files if isinstance(item, dict) and item.get("path")]
+        if not output_paths:
+            raise SubmissionRejected("The approved package has no uploadable deliverable files")
+        store = self._store()
+        file_ids = whop.upload_output_files(self.conn, store, output_paths, self.http or whop.http_json)
+        dtype = "media" if "media" in accepted else ("content_url" if "content_url" in accepted else "")
+        deliverable = {"type": dtype, "urls": [], "file_ids": file_ids,
+                       "caption": f"Completed work: {str(assignment.get('title') or '')[:250]}"}
+        deliverable = whop.validate_submission_deliverable(self.conn, bounty_id, deliverable)
+        # Persist the exact uploaded file IDs before the write call so a timeout can safely replay
+        # the identical request with the same Whop idempotency key.
+        self._persist_deliverable(assignment, deliverable)
+        return deliverable
+
+    def submit(self, package: Path, manifest: dict[str, Any], assignment: dict[str, Any], idempotency_key: str) -> dict[str, Any]:
+        if self.conn is None:
+            raise SubmissionRejected("Whop adapter is not bound to the current database connection")
+        whop, _ = self._modules()
+        bounty_id = self._bounty_id(assignment)
+        deliverable = self._deliverable(package, manifest, assignment)
+        result = whop.create_bounty_submission(self.conn, self._store(), bounty_id, deliverable,
+                                               idempotency_key, self.http or whop.http_json)
+        return {"reference": result["reference"], "submission_id": result["id"],
+                "status": result.get("status"), "bounty_id": bounty_id}
+
+    def lookup(self, idempotency_key: str, assignment: dict[str, Any]) -> dict[str, Any] | None:
+        """Whop guarantees that the same Idempotency-Key replays the original POST response."""
+        if self.conn is None:
+            return None
+        whop, _ = self._modules()
+        bounty_id = self._bounty_id(assignment)
+        deliverable = self._requirements(assignment).get("whop_submission_deliverable")
+        if not isinstance(deliverable, dict):
+            return None
+        result = whop.create_bounty_submission(self.conn, self._store(), bounty_id, deliverable,
+                                               idempotency_key, self.http or whop.http_json)
+        return {"reference": result["reference"], "submission_id": result["id"],
+                "status": result.get("status"), "bounty_id": bounty_id}
+
+
+REGISTRY: dict[str, SubmissionAdapter] = {
+    "whop_workforce": WhopSubmissionAdapter(),
+}
 
 
 def _package(conn, a: dict[str, Any]) -> dict[str, Any]:
@@ -97,6 +234,8 @@ def preflight(conn, aid: int, adapter: SubmissionAdapter | None = None, settings
     a = lifecycle.view(conn, aid)
     pid = a["platform_id"]
     adapter = adapter if adapter is not None else REGISTRY.get(pid)
+    if adapter and hasattr(adapter, "bind"):
+        adapter.bind(conn)
     pkg = _package(conn, a)
     job, manifest = pkg["job"], pkg.get("manifest")
     prof = permissions.profile(pid) or {"actions": {}, "name": pid, "level": 0}
@@ -146,6 +285,12 @@ def preflight(conn, aid: int, adapter: SubmissionAdapter | None = None, settings
     dest = urlparse(adapter.destination) if adapter else None
     dest_ok = bool(dest and dest.scheme == "https" and dest.hostname and api_host and (dest.hostname == api_host or dest.hostname.endswith("." + api_host.split(".", 1)[-1])))
     add("submission_destination", dest_ok, f"Destination {dest.hostname} is the platform's documented API host" if dest_ok else "No documented https submission destination is recorded for this platform")
+    if adapter and hasattr(adapter, "additional_checks"):
+        try:
+            for name, ok, detail in adapter.additional_checks(conn, a, pkg):
+                add(name, ok, detail)
+        except Exception as exc:
+            add("platform_specific", False, f"Platform submission preparation failed: {redact(str(exc))[:200]}")
     stopped = control.is_stopped(conn)
     return {"assignment_id": aid, "platform_id": pid, "ok": all(c["ok"] for c in checks) and not stopped, "checks": checks,
             "blocked_by": [c["name"] for c in checks if not c["ok"]] + (["global_stop"] if stopped else []),
@@ -174,13 +319,15 @@ def _confirm(conn, attempt_id: int, aid: int, reference: str, response: Any, act
                 ex.event(conn, a["execution_job_id"], "submitted", f"Submission recorded (reference {redact(reference)[:60]})")
 
 
-def submit(conn, aid: int, adapter: SubmissionAdapter | None = None, settings: dict[str, Any] | None = None) -> dict[str, Any]:
+def submit(conn, aid: int, adapter: SubmissionAdapter | None = None, settings: dict[str, Any] | None = None, store=None) -> dict[str, Any]:
     """Submit once, if and only if every check passes. Returns what happened; it never raises for a blocked submission."""
     pre = preflight(conn, aid, adapter, settings)
     if not pre["ok"]:
         return {"submitted": False, "manual_required": True, "blocked_by": pre["blocked_by"], "checks": pre["checks"], "manual_route": pre["manual_route"]}
     a = asg.get(conn, aid)
     adapter = adapter if adapter is not None else REGISTRY[a["platform_id"]]
+    if adapter and hasattr(adapter, "bind"):
+        adapter.bind(conn, store)
     key = idempotency_key(a["platform_id"], a["external_id"], pre["package_sha256"])
     prior = _attempt(conn, key)
     if prior:
@@ -258,13 +405,13 @@ def recover(conn, now: datetime | None = None) -> int:
     return n
 
 
-def process_queue(conn, settings: dict[str, Any] | None = None) -> dict[str, Any]:
+def process_queue(conn, settings: dict[str, Any] | None = None, store=None) -> dict[str, Any]:
     """Submit whatever is fully authorized; leave everything else for you. Used by the scheduler."""
     out = {"submitted": [], "manual_required": [], "needs_reconcile": []}
     if control.is_stopped(conn):
         return {**out, "blocked": "The global stop is engaged"}
     for r in conn.execute("SELECT id FROM assignments WHERE stage='ready_for_delivery' AND hold IS NULL").fetchall():
-        result = submit(conn, r["id"], settings=settings)
+        result = submit(conn, r["id"], settings=settings, store=store)
         key = "submitted" if result.get("submitted") else ("needs_reconcile" if result.get("needs_reconcile") else "manual_required")
         out[key].append({"assignment_id": r["id"], **{k: result[k] for k in ("blocked_by", "reference", "reason") if k in result}})
     return out
