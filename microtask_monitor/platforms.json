@@ -641,6 +641,56 @@
         "fabricated_evidence_or_identity"
       ],
       "notes": "Official help says public opportunities can be browsed without an account; sign-in is required to apply. No documented worker-side public API was found, and the app Terms page returned only a JavaScript shell during review, so automated extraction is not enabled. Country eligibility, qualifications and AI-use rules are project-specific. Official help says assessments prohibit AI/LLM tools unless a task explicitly allows them. Payment guidance currently says policy is under update; verify the actual payout invitation and Kenya-compatible route before relying on income."
+    },
+    {
+      "id": "alignerr",
+      "name": "Alignerr (Labelbox)",
+      "platform_type": "ai_training",
+      "official_url": "https://www.alignerr.com/jobs",
+      "identity_status": "official_platform_and_jobs_page_reviewed",
+      "kenya_eligibility": "unverified_kenya_must_confirm_at_signup_and_each_role",
+      "automation_status": "manual_only_no_worker_api_permission_verified",
+      "allowed_actions": [
+        "track_status",
+        "public_information_review",
+        "manual_task_record_import",
+        "open_official_site"
+      ],
+      "blocked_actions": [
+        "automated_logged_in_browsing",
+        "automated_application_submission",
+        "automated_assessment_answers",
+        "automated_interview_answers",
+        "automated_task_completion",
+        "automated_submission",
+        "identity_or_location_bypass"
+      ],
+      "notes": "Official Alignerr site describes a global expert network and remote AI data/evaluation work. Current role cards can be country-specific despite remote labels; Kenya eligibility and payout method must be confirmed in signup and each listing. Applications, identity checks, interviews, assessments and work submissions remain human-performed."
+    },
+    {
+      "id": "taskmarket",
+      "name": "Taskmarket (Daydreams Labs)",
+      "platform_type": "bounty_marketplace",
+      "official_url": "https://taskmarket.dev/",
+      "dashboard_url": "https://taskmarket.dev/",
+      "identity_status": "official_site_and_worker_documentation_reviewed",
+      "kenya_eligibility": "unverified_wallet_network_and_payout_availability_check_required",
+      "automation_status": "manual_wallet_setup_and_task_selection_agent_integration_not_enabled",
+      "allowed_actions": [
+        "track_status",
+        "public_information_review",
+        "manual_task_record_import",
+        "open_official_site"
+      ],
+      "blocked_actions": [
+        "automated_wallet_creation",
+        "automated_wallet_funding",
+        "automated_task_acceptance",
+        "automated_submission_without_review",
+        "automated_withdrawal",
+        "private_key_or_seed_phrase_collection"
+      ],
+      "notes": "Taskmarket is a real task market for humans and AI agents. Workers can compete for funded tasks and receive the reward when a requester accepts their submission. Official docs describe Base and Tempo networks, USDC/OUSD rewards and small on-chain action fees; a funded wallet and careful network/withdrawal-address checks are required. Kenya access and cash-out route are unverified. Start with manual task review; no wallet signing, funding or autonomous submission is enabled."
     }
   ]
 }

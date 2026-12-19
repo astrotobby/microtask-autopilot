@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-11-12",
-  "platform_count": 25,
+  "updated_at": "2026-12-19",
+  "platform_count": 29,
   "automated_public_discovery_sources": 1,
   "fully_autonomous_earning_sources": 0,
   "platforms": [
@@ -253,6 +253,46 @@
       "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual review required",
       "review_date": "2026-11-12"
+    },
+    {
+      "id": "micro1_talent",
+      "name": "micro1 Talent",
+      "type": "ai_training",
+      "official_url": "https://www.micro1.ai/experts/opportunities",
+      "kenya_status": "Per role; verify",
+      "discovery": "Manual review only — terms prohibit scripts and scraping",
+      "tracking_status": "Manual review required",
+      "review_date": "2026-12-19"
+    },
+    {
+      "id": "sovrano_ai",
+      "name": "Sovrano AI",
+      "type": "ai_training",
+      "official_url": "https://app.sovrano.ai/opportunities",
+      "kenya_status": "Per role; verify",
+      "discovery": "Manual public review only",
+      "tracking_status": "Manual review required",
+      "review_date": "2026-12-19"
+    },
+    {
+      "id": "alignerr",
+      "name": "Alignerr (Labelbox)",
+      "type": "ai_training",
+      "official_url": "https://www.alignerr.com/jobs",
+      "kenya_status": "Unverified — confirm in signup and each role",
+      "discovery": "Manual public jobs review only",
+      "tracking_status": "Manual review required",
+      "review_date": "2026-12-19"
+    },
+    {
+      "id": "taskmarket",
+      "name": "Taskmarket (Daydreams Labs)",
+      "type": "bounty_marketplace",
+      "official_url": "https://taskmarket.dev/",
+      "kenya_status": "Unverified — confirm wallet/network cash-out",
+      "discovery": "Manual worker-docs and funded-task review only",
+      "tracking_status": "Manual review required",
+      "review_date": "2026-12-19"
     }
   ]
 }

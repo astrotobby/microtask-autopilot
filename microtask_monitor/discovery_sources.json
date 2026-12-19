@@ -408,6 +408,28 @@
       "automated_fetch_enabled": false,
       "reason": "Official help documents browse/apply and assessment process; tasks, assessments and payout setup must be reviewed personally.",
       "use": "Use for candidate guidance; never use AI in assessments unless the specific instructions explicitly permit it."
+    },
+    {
+      "id": "alignerr_jobs",
+      "platform_id": "alignerr",
+      "name": "Alignerr official jobs board",
+      "url": "https://www.alignerr.com/jobs",
+      "source_type": "official_public_jobs_board",
+      "access_mode": "manual_public_review",
+      "automated_fetch_enabled": false,
+      "reason": "No worker-side public API permission verified; job cards can have location-specific requirements.",
+      "use": "Review live roles manually, confirm Kenya eligibility, pay, assessments and payout terms before applying."
+    },
+    {
+      "id": "taskmarket_worker_docs",
+      "platform_id": "taskmarket",
+      "name": "Taskmarket official worker documentation",
+      "url": "https://docs.taskmarket.dev/getting-started/first-task-worker",
+      "source_type": "official_worker_documentation",
+      "access_mode": "manual_public_review",
+      "automated_fetch_enabled": false,
+      "reason": "Worker rewards use on-chain wallet settlement; no wallet automation or unattended task submission is enabled.",
+      "use": "Review task modes, funded rewards, chain, fees, acceptance criteria and withdrawal requirements before entering a task."
     }
   ],
   "current_reviewed_roles": [
