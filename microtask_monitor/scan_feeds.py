@@ -266,7 +266,7 @@ def render_html(report):
     checked = html.escape(report.get("checked_at_utc", "Unknown"))
     note = html.escape(report.get("important_note", "Verify every listing manually."))
     platform_count = len(report.get("platforms", []))
-    platform_label = "Twenty-seven-platform" if platform_count == 27 else f"{platform_count}-platform"
+    platform_label = "Twenty-nine-platform" if platform_count == 29 else f"{platform_count}-platform"
     return """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Microtask Autopilot Opportunity Report</title>
