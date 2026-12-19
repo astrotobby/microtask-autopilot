@@ -1,13 +1,14 @@
 """Local platform connections: dedicated browser profiles you sign in to yourself, and a status registry with NO secrets.
 
 How connecting works:
-1. ``open_login`` starts Microsoft Edge or Google Chrome with a dedicated profile folder for that platform
-   (``data/browser-profiles/<platform>``) at the platform's own sign-in page. No remote-debugging port is opened and
-   this program never reads the profile's cookies or passwords: the browser keeps them in its OS-encrypted store.
-2. You sign in yourself, completing any CAPTCHA, MFA, identity check or KYC personally.
-3. You press "I'm signed in". The status is "connected (confirmed by you)": this program cannot and does not verify a
+1. ``open_login`` opens the official sign-in URL in the existing Google Chrome Default profile. It does not create
+   another profile, start Edge, or add remote-debugging/headless/automation flags. Existing legacy per-platform profile
+   folders are left untouched as backups.
+2. Only one platform login may be in progress at a time. Finish and confirm it (or disconnect it) before opening the next.
+3. You sign in yourself, completing any CAPTCHA, MFA, identity check or KYC personally.
+4. You press "I'm signed in". The status is "connected (confirmed by you)": this program cannot and does not verify a
    signed-in session for platforms whose terms do not permit automated access.
-4. After ``SESSION_CHECK_DAYS`` without a fresh confirmation, the connection shows as needing a check. If a session
+5. After ``SESSION_CHECK_DAYS`` without a fresh confirmation, the connection shows as needing a check. If a session
    expires or a human step appears, the status becomes ``needs_user_action`` and any authenticated adapter must stop.
 
 Whether the program may DO anything in a connected account is decided by ``policy.check_action`` and the platform's
@@ -186,20 +187,30 @@ def list_status(conn, caps: dict | None = None) -> list[dict[str, Any]]:
 
 
 # ------------------------------------------------------------------------------------------- browser profile
+def chrome_default_profile_dir() -> Path:
+    """Return the existing Google Chrome Default profile; never create an alternate profile."""
+    local = os.environ.get("LOCALAPPDATA")
+    base = Path(local) if local else Path.home() / "AppData" / "Local"
+    return base / "Google" / "Chrome" / "User Data" / "Default"
+
+
 def find_browser() -> str | None:
-    candidates = [shutil.which("msedge"), shutil.which("chrome"),
-                  os.path.expandvars(r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"),
-                  os.path.expandvars(r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"),
-                  os.path.expandvars(r"%ProgramFiles%\Google\Chrome\Application\chrome.exe"),
-                  os.path.expandvars(r"%LocalAppData%\Google\Chrome\Application\chrome.exe")]
+    """Find Google Chrome only. Edge and alternate browser profiles are intentionally not used."""
+    candidates = [
+        shutil.which("chrome.exe"),
+        shutil.which("chrome"),
+        str(Path(os.environ.get("PROGRAMFILES", "C:/Program Files")) / "Google" / "Chrome" / "Application" / "chrome.exe"),
+        str(Path(os.environ.get("PROGRAMFILES(X86)", "C:/Program Files (x86)")) / "Google" / "Chrome" / "Application" / "chrome.exe"),
+        str(Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "Google" / "Chrome" / "Application" / "chrome.exe"),
+    ]
     return next((c for c in candidates if c and os.path.isfile(c)), None)
 
 
-def browser_command(browser: str, profile: Path, url: str) -> list[str]:
-    """A normal browser window on a dedicated profile. Deliberately NO remote-debugging/automation flags."""
+def browser_command(browser: str, profile: Path | None, url: str) -> list[str]:
+    """Open the official HTTPS URL in the existing default Chrome session, without profile/debug flags."""
     if not url.startswith("https://"):
         raise ConnectionError_("Only https sign-in pages are opened")
-    return [browser, f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", url]
+    return [browser, url]
 
 
 def open_login(conn, pid: str, caps: dict | None = None, profiles_dir: Path | None = None, launcher=subprocess.Popen,
@@ -212,19 +223,47 @@ def open_login(conn, pid: str, caps: dict | None = None, profiles_dir: Path | No
         raise ConnectionError_("No official sign-in URL is recorded for this platform")
     browser = browser or find_browser()
     if not browser:
-        raise ConnectionError_("Microsoft Edge or Google Chrome was not found")
-    profile = Path(profiles_dir or PROFILES_DIR) / pid
-    fresh = not profile.exists()
-    profile.mkdir(parents=True, exist_ok=True)
-    if fresh and launcher is subprocess.Popen:
-        harden_profile_dir(profile)
-    launcher(browser_command(browser, profile, url))
-    with db.tx(conn):
-        _save(conn, pid, status="login_in_progress", profile_dir=str(profile), last_checked_at=_now().isoformat(),
-              required_action="Sign in yourself in the window that opened (complete any CAPTCHA/MFA yourself), then press \"I'm signed in\".", human_step=None)
-        db.audit(conn, "connection.open_login", "platform", pid)
-    return status(conn, pid, caps)
+        raise ConnectionError_("Google Chrome was not found")
 
+    # Production uses the existing Default profile. profiles_dir is only a test seam;
+    # it is not passed to Chrome and no alternate profile directory is created.
+    profile = Path(profiles_dir) if profiles_dir is not None else chrome_default_profile_dir()
+
+    # Reserve the single login slot transactionally before launching Chrome. This prevents
+    # two rapid UI/API requests from opening parallel platform login tabs.
+    duplicate_request = False
+    with db.tx(conn):
+        active = conn.execute(
+            "SELECT platform_id FROM platform_connections WHERE status='login_in_progress' ORDER BY updated_at DESC LIMIT 1"
+        ).fetchone()
+        if active:
+            active_pid = str(active["platform_id"])
+            if active_pid == pid:
+                duplicate_request = True
+            else:
+                active_name = _record(active_pid, caps).get("name", active_pid)
+                raise ConnectionError_(
+                    f"Finish and confirm the {active_name} sign-in first, or disconnect that in-progress login, before opening another platform."
+                )
+        else:
+            _save(conn, pid, status="login_in_progress", profile_dir=str(profile), last_checked_at=_now().isoformat(),
+                  required_action="Sign in yourself in the existing Chrome window (complete any CAPTCHA/MFA yourself), then use the signed-in confirmation.",
+                  human_step=None)
+            db.audit(conn, "connection.open_login", "platform", pid)
+
+    if duplicate_request:
+        return status(conn, pid, caps)
+
+    try:
+        launcher(browser_command(browser, profile, url))
+    except Exception as exc:
+        with db.tx(conn):
+            _save(conn, pid, status="not_connected", last_checked_at=_now().isoformat(),
+                  required_action=f"Google Chrome could not be opened: {str(exc)[:180]}. Retry the official sign-in.",
+                  human_step=None)
+            db.audit(conn, "connection.launch_failed", "platform", pid)
+        raise ConnectionError_("Google Chrome could not be opened. Check that Chrome is installed and running for your Windows user.") from exc
+    return status(conn, pid, caps)
 
 def confirm_signed_in(conn, pid: str, confirmed_by_user: bool, caps: dict | None = None) -> dict[str, Any]:
     rec = _record(pid, caps)

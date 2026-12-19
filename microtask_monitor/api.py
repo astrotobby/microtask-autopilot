@@ -63,7 +63,7 @@ class Api:
         self.exec_dir = (Path(evidence_dir).parent / "executions") if evidence_dir else ex.EXEC_DIR
         self.launcher = launcher
         self.store, self.whop_http, self.port = store, whop_http or whop.http_json, port
-        self.profiles_dir = profiles_dir or ((Path(evidence_dir).parent / "browser-profiles") if evidence_dir else cx.PROFILES_DIR)
+        self.profiles_dir = Path(profiles_dir) if profiles_dir is not None else None
 
     # ----------------------------------------------------------------------------- dispatch
     def handle(self, method: str, path: str, query: dict | None = None, body: dict | None = None) -> tuple[int, Any]:

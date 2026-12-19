@@ -122,7 +122,7 @@ class ConnectionTests(unittest.TestCase):
         self.launched = []
 
     def open(self, pid="opentrain_ai", caps=None):
-        return cx.open_login(self.conn, pid, caps, Path(self.tmp.name) / "profiles", launcher=self.launched.append, browser="edge.exe")
+        return cx.open_login(self.conn, pid, caps, Path(self.tmp.name) / "chrome-default", launcher=self.launched.append, browser="chrome.exe")
 
     def test_every_platform_has_a_status_and_nothing_starts_connected(self):
         rows = cx.list_status(self.conn)
@@ -133,18 +133,33 @@ class ConnectionTests(unittest.TestCase):
             self.assertTrue(r["automation_level"])
             self.assertIsNone(r["verified_evidence"])
 
-    def test_login_window_uses_a_dedicated_profile_and_no_automation_hooks(self):
+    def test_login_uses_existing_chrome_default_session_without_profile_or_automation_flags(self):
         st = self.open()
         cmd = self.launched[0]
-        self.assertEqual(cmd[0], "edge.exe")
-        self.assertTrue(any(a.startswith("--user-data-dir=") and a.endswith("opentrain_ai") for a in cmd))
-        self.assertFalse(any("remote-debugging" in a or "--headless" in a or "automation" in a.lower() for a in cmd))
+        self.assertEqual(cmd, ["chrome.exe", cx.login_url("opentrain_ai")])
+        self.assertFalse(any("--user-data-dir" in a or "remote-debugging" in a or "--headless" in a or "automation" in a.lower() for a in cmd))
         self.assertTrue(cmd[-1].startswith("https://"))
         self.assertEqual(st["status"], "login_in_progress")
+        self.assertFalse(st["profile_exists"])  # no new per-platform browser profile was created
         with self.assertRaises(cx.ConnectionError_):
             self.open("mindrift")                                   # Kenya unsupported: never connect
         with self.assertRaises(cx.ConnectionError_):
-            cx.browser_command("b", Path("p"), "http://insecure.example")
+            cx.browser_command("chrome.exe", None, "http://insecure.example")
+
+    def test_only_one_platform_login_can_be_in_progress(self):
+        self.open("opentrain_ai")
+        with self.assertRaisesRegex(cx.ConnectionError_, "Finish and confirm the OpenTrain AI sign-in first"):
+            self.open("clickworker")
+        self.assertEqual(len(self.launched), 1)
+        cx.confirm_signed_in(self.conn, "opentrain_ai", True)
+        self.open("clickworker")
+        self.assertEqual(len(self.launched), 2)
+
+    def test_reopening_the_same_in_progress_login_does_not_open_a_second_tab(self):
+        self.open("opentrain_ai")
+        again = self.open("opentrain_ai")
+        self.assertEqual(again["status"], "login_in_progress")
+        self.assertEqual(len(self.launched), 1)
 
     def test_only_you_can_confirm_a_connection_and_it_needs_rechecking(self):
         self.open()
@@ -205,6 +220,7 @@ class ConnectionApiTests(ApiBase):
         super().setUp()
         self.launched = []
         self.server.RequestHandlerClass.api.launcher = self.launched.append
+        self.server.RequestHandlerClass.api.profiles_dir = Path(self.tmp.name) / "chrome-default"
 
     def test_connection_flow_over_local_http(self):
         s, r = self.get("/api/connections")
