@@ -93,30 +93,34 @@ class Base(unittest.TestCase):
 
 
 class RegistrationTests(unittest.TestCase):
-    def test_whop_is_registered_with_read_only_api_access(self):
+    def test_whop_uses_scoped_official_api_without_granting_task_execution(self):
         caps = policy.load_capabilities()
         self.assertEqual(len(caps), 29)
         self.assertIn("whop_workforce", caps)
         rec = caps["whop_workforce"]
         self.assertEqual((rec["access_class"], rec["permitted_automation"], rec["evidence_submission"]), ("official_api_permitted", ["api_read"], "human_only"))
+        self.assertEqual(whop.WRITE_SCOPES, ("bounty:basic:read", "bounty:submission:create"))
         self.assertTrue(policy.check_action("whop_workforce", "api_read").allowed)
 
-    def test_everything_beyond_reading_is_denied_even_when_you_authorize_it(self):
+    def test_browser_automation_and_unverified_task_actions_remain_denied(self):
         for action in ("public_discovery", "authenticated_inspect", "initiate_task", "browser_task_execution", "submit_via_workflow", "auto_submit_application",
                        "auto_accept_task", "auto_submit_evidence", "auto_payment", "scrape_logged_in", "probe_private_endpoints"):
             self.assertFalse(policy.check_action("whop_workforce", action, user_authorized=True).allowed, action)
+        prof = permissions.profile("whop_workforce")
+        self.assertNotEqual(prof["actions"]["task_execution"]["result"], "permitted")
+        self.assertNotEqual(prof["actions"]["auto_submission"]["result"], "permitted")
 
     def test_adapter_only_talks_to_the_documented_api_host(self):
         for url in ("https://whop.com/whop-workforce/", "http://api.whop.com/api/v1/bounties", "https://api.whop.com.evil.example/x"):
             with self.assertRaises(whop.WhopError):
                 whop.http_json("GET", url, {})
         src = Path(whop.__file__).read_text(encoding="utf-8")
-        for banned in ("selenium", "playwright", "webdriver", "subprocess", "bounty:submission:create", "/submit"):
+        for banned in ("selenium", "playwright", "webdriver", "subprocess"):
             self.assertNotIn(banned, src)
 
 
 class OAuthTests(Base):
-    def test_authorize_url_requests_only_the_read_scope_with_pkce(self):
+    def test_authorize_url_requests_read_and_submission_scopes_with_pkce(self):
         with self.assertRaises(whop.NotAuthorized) as e:
             whop.begin_oauth(self.conn)
         self.assertIn("Developer Dashboard", str(e.exception))
@@ -128,7 +132,7 @@ class OAuthTests(Base):
         q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
         self.assertEqual((url.scheme, url.netloc, url.path), ("https", "api.whop.com", "/oauth/authorize"))
         self.assertEqual((q["scope"], q["code_challenge_method"], q["response_type"], q["redirect_uri"]),
-                         ("bounty:basic:read", "S256", "code", "http://localhost:8765/api/whop/oauth/callback"))
+                         ("bounty:basic:read bounty:submission:create", "S256", "code", "http://localhost:8765/api/whop/oauth/callback"))
         self.assertGreaterEqual(len(q["state"]), 20)
         self.assertGreaterEqual(len(q["code_challenge"]), 40)
 
@@ -145,7 +149,7 @@ class OAuthTests(Base):
     def test_tokens_go_to_the_secret_store_and_nowhere_else(self):
         http = FakeWhop([bounty(1)])
         st = self.authorize(http)
-        self.assertEqual((st["status"], st["verified_by"], st["scopes"]), ("connected_verified", "api", ["bounty:basic:read"]))
+        self.assertEqual((st["status"], st["verified_by"], st["scopes"]), ("connected_verified", "api", list(whop.WRITE_SCOPES)))
         self.assertEqual(ss.get_long(self.store, "whop_workforce", "access"), ACCESS)
         exchange = http.calls[0][3]
         self.assertEqual((exchange["grant_type"], exchange["code"], exchange["client_id"]), ("authorization_code", "CODE123", "app_TESTCLIENT123"))
