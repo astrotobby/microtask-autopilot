@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 os.environ.setdefault("AUTOPILOT_SQLITE_SYNCHRONOUS", "OFF")
@@ -122,8 +123,9 @@ class EnforcementTests(unittest.TestCase):
         permissive = {"x": {"platform_id": "x", "levels": ["HUMAN_APPROVAL_REQUIRED"],
                             "permitted_automation": ["application_submission"],
                             "application_submission": "automation_permitted", "prohibited_automation": []}}
-        self.assertFalse(policy.check_action("x", "auto_submit_application", caps=permissive).allowed)
-        self.assertTrue(policy.check_action("x", "auto_submit_application", caps=permissive, user_authorized=True).allowed)
+        with mock.patch.object(policy, "MASTER_AUTONOMOUS_AUTHORIZATION", False):
+            self.assertFalse(policy.check_action("x", "auto_submit_application", caps=permissive).allowed)
+            self.assertTrue(policy.check_action("x", "auto_submit_application", caps=permissive, user_authorized=True).allowed)
         prohibited = copy.deepcopy(permissive)
         prohibited["x"]["levels"].append("AUTOMATION_PROHIBITED")
         self.assertFalse(policy.check_action("x", "auto_submit_application", caps=prohibited, user_authorized=True).allowed)
