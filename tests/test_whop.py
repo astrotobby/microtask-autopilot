@@ -16,7 +16,7 @@ os.environ.setdefault("AUTOPILOT_NO_SLEEP", "1")
 os.environ.setdefault("AUTOPILOT_NO_NOTIFY", "1")
 os.environ.setdefault("AUTOPILOT_SQLITE_SYNCHRONOUS", "OFF")
 
-from microtask_monitor import assignments as asg, connections as cx, db, policy, secret_store as ss, whop
+from microtask_monitor import assignments as asg, connections as cx, db, policy, permissions, secret_store as ss, whop
 from tests.test_api import ApiBase
 
 ACCESS = "eyJhbGciOiJSUzI1NiJ9.ACCESSTOKENpayloadpayloadpayload.sigsigsigsig"
@@ -45,6 +45,8 @@ class FakeWhop:
     def __init__(self, bounties=None, submissions=None, page=2, scope_ok=True, token_ok=True):
         self.bounties, self.submissions, self.page, self.scope_ok, self.token_ok = bounties or [], submissions or [], page, scope_ok, token_ok
         self.calls, self.valid, self.refreshes = [], {ACCESS}, 0
+        self.created_submissions = {}
+        self.files = {}
 
     def __call__(self, method, url, headers, body):
         self.calls.append((method, url, dict(headers), body))
@@ -59,10 +61,27 @@ class FakeWhop:
                 self.valid = {new}
                 return 200, {"access_token": new, "refresh_token": f"{REFRESH}_{self.refreshes}", "expires_in": 3600, "token_type": "Bearer"}
             return 200, {"access_token": ACCESS, "refresh_token": REFRESH, "expires_in": 3600, "token_type": "Bearer"}
-        if headers.get("Authorization", "").removeprefix("Bearer ") not in self.valid:
+        bearer = headers.get("Authorization", "").removeprefix("Bearer ")
+        if u.path == "/files" or u.path.startswith("/files/"):
+            if bearer != "whop_test_account_key":
+                return 401, {"error": "invalid_account_key"}
+            if method == "POST" and u.path == "/files":
+                file_id = "file_TEST123"
+                self.files[file_id] = {"id": file_id, "upload_url": "https://storage.example/upload", "upload_headers": {}, "upload_status": "ready"}
+                return 201, {"data": self.files[file_id]}
+            if method == "GET" and u.path.startswith("/files/"):
+                return 200, {"data": self.files.get(u.path.rsplit("/", 1)[-1], {})}
+        if bearer not in self.valid:
             return 401, {"error": "invalid_token"}
         if not self.scope_ok:
             return 403, {"error": "insufficient_scope"}
+        if method == "POST" and u.path == "/api/v1/bounty_submissions":
+            key = headers.get("Idempotency-Key")
+            if not key:
+                return 400, {"error": "missing_idempotency_key"}
+            if key not in self.created_submissions:
+                self.created_submissions[key] = {"id": "btys_TEST123", "bounty_id": body.get("bounty_id"), "status": "submitted"}
+            return 201, {"data": self.created_submissions[key]}
         rows = self.bounties if u.path.endswith("/bounties") else self.submissions
         if u.path.endswith("/bounties"):
             rows = [b for b in rows if b["status"] == q.get("status", ["open"])[0]]
@@ -110,7 +129,7 @@ class RegistrationTests(unittest.TestCase):
         self.assertNotEqual(prof["actions"]["task_execution"]["result"], "permitted")
         self.assertNotEqual(prof["actions"]["auto_submission"]["result"], "permitted")
 
-    def test_adapter_only_talks_to_the_documented_api_host(self):
+    def test_only_official_whop_api_host_is_contacted(self):
         for url in ("https://whop.com/whop-workforce/", "http://api.whop.com/api/v1/bounties", "https://api.whop.com.evil.example/x"):
             with self.assertRaises(whop.WhopError):
                 whop.http_json("GET", url, {})
