@@ -361,6 +361,9 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
             if action == "whop-completed":
                 return {"ok": True, "assignment": submission.confirm_whop_completion(
                     conn, aid, yes, str(body.get("reference", "")))}
+            if action == "whop-deliverable":
+                return {"ok": True, "assignment": submission.set_whop_deliverable(
+                    conn, aid, yes, body.get("deliverable") or {})}
         if head == "permissions" and n == 3:
             if rest[2] == "suspend":
                 permissions.suspend(conn, rest[1], str(body.get("reason") or "Suspended by you"), actor="user")
