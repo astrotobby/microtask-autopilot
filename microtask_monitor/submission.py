@@ -112,7 +112,7 @@ class WhopSubmissionAdapter(SubmissionAdapter):
              status.get("missing_prerequisite") or "The worker OAuth grant includes the official bounty-submission scope"),
         ]
         bounty_id = str(assignment.get("external_id") or "").split("#", 1)[0]
-        row = conn.execute("SELECT status, deliverable_types_json FROM whop_bounties WHERE id=?", (bounty_id,)).fetchone()
+        row = conn.execute("SELECT status, deliverable_types_json, routing_json FROM whop_bounties WHERE id=?", (bounty_id,)).fetchone()
         if not row or row["status"] != "open":
             checks.append(("whop_bounty_open", False, "The cached official bounty record is missing or no longer open"))
             return checks
@@ -121,11 +121,21 @@ class WhopSubmissionAdapter(SubmissionAdapter):
             checks.append(("whop_deliverable_type", False, "This bounty only accepts data_capture; physical in-app capture stays manual"))
             return checks
         requirements = self._requirements(assignment)
+        routing = json.loads(row["routing_json"] or "{}")
+        owner_completed = (
+            requirements.get("whop_work_completed_by_owner") is True
+            and bool(requirements.get("whop_work_completion_reference"))
+            and bool(requirements.get("whop_work_completed_at"))
+        )
+        if routing.get("mode") == "human_only" or routing.get("human_parts"):
+            checks.append(("whop_human_work_completed", owner_completed,
+                           "Your completion evidence is recorded" if owner_completed else
+                           "This bounty includes a real-world/personal step that must be completed by you before automated submission"))
         prepared = requirements.get("whop_submission_deliverable")
         has_outputs = bool((package_info.get("manifest") or {}).get("files"))
         can_upload = bool(status.get("file_upload_configured"))
         ready = bool(prepared and (prepared.get("urls") or prepared.get("file_ids"))) or (has_outputs and can_upload)
-        why = ("An owner-confirmed HTTPS URL or ready Whop file ID is recorded" if prepared else
+        why = ("A prepared HTTPS URL or ready Whop file ID is recorded" if prepared else
                "QA-approved local outputs can be uploaded as private Whop files" if has_outputs and can_upload else
                "No approved deliverable URL/file ID or private-file upload credential is configured")
         checks.append(("whop_deliverable_ready", ready, why))
@@ -226,6 +236,44 @@ def _package(conn, a: dict[str, Any]) -> dict[str, Any]:
     return info
 
 
+def confirm_whop_completion(conn, aid: int, confirmed_by_user: bool, reference: str) -> dict[str, Any]:
+    """Record a real-world Whop task completion before the agent uploads/submits its proof.
+
+    This is only for a human task the owner actually performed. Data-capture-only bounties
+    remain in-app/manual and are rejected here.
+    """
+    if confirmed_by_user is not True or not str(reference or "").strip():
+        raise SubmissionError("Confirm the completed Whop task and provide its real completion reference")
+    assignment = asg.get(conn, aid)
+    if assignment["platform_id"] != "whop_workforce":
+        raise SubmissionError("This confirmation route is only for Whop assignments")
+    bounty_id = str(assignment.get("external_id") or "").split("#", 1)[0]
+    row = conn.execute("SELECT status, deliverable_types_json FROM whop_bounties WHERE id=?", (bounty_id,)).fetchone()
+    if not row or row["status"] != "open":
+        raise SubmissionError("Sync the current open Whop bounty before recording completion")
+    accepted = json.loads(row["deliverable_types_json"] or "[]")
+    if not any(item in accepted for item in ("content_url", "media")):
+        raise SubmissionError("Physical data-capture bounties must be completed and submitted in the Whop app")
+    if assignment["stage"] != "ready_for_delivery" or not assignment.get("execution_job_id"):
+        raise SubmissionError("The deliverable must first be packaged and pass the independent QA gate")
+    job = ex.get_job(conn, assignment["execution_job_id"])
+    report = qa_gate.verdict(conn, job["id"], write_report=False)
+    if report["status"] != qa_gate.PASS:
+        raise SubmissionError("The deliverable has not passed independent QA")
+    requirements = assignment.get("requirements") or {}
+    requirements.update({
+        "whop_work_completed_by_owner": True,
+        "whop_work_completed_at": db.now_iso(),
+        "whop_work_completion_reference": redact(str(reference))[:500],
+    })
+    with db.tx(conn):
+        conn.execute("UPDATE assignments SET requirements_json=?, updated_at=? WHERE id=?",
+                     (json.dumps(requirements, ensure_ascii=False), db.now_iso(), aid))
+        db.audit(conn, "whop.owner_completion_confirmed", "assignment", aid,
+                 {"reference": redact(str(reference))[:120]}, actor="user")
+    return asg.get(conn, aid)
+
+
 def idempotency_key(platform_id: str, external_id: str, package_sha256: str) -> str:
     return hashlib.sha256(f"{platform_id}|{external_id}|{package_sha256}".encode()).hexdigest()
 
@@ -260,16 +308,28 @@ def preflight(conn, aid: int, adapter: SubmissionAdapter | None = None, settings
     elig = lifecycle.eligibility(a)
     add("eligibility", elig["status"] == "eligible" or (a["stage"] != "discovered" and elig["status"] != "ineligible"), elig["basis"])
     exe = (prof["actions"].get("task_execution") or {"result": "unverified", "why": ""})
-    add("automation_permission", exe["result"] == "permitted", f"Automated completion is {exe['result'].replace('_', ' ')} for {prof['name']}" + (f": {exe.get('why')}" if exe.get("why") else ""))
+    requirements = a.get("requirements") or {}
+    owner_completed = (
+        pid == "whop_workforce"
+        and requirements.get("whop_work_completed_by_owner") is True
+        and bool(requirements.get("whop_work_completion_reference"))
+        and bool(requirements.get("whop_work_completed_at"))
+    )
+    execution_ok = exe["result"] == "permitted" or (owner_completed and exe["result"] not in ("prohibited",))
+    add("automation_permission", execution_ok,
+        "The platform permits automated task execution" if exe["result"] == "permitted" else
+        "You recorded completion of the real-world task; the agent is only handling the permitted submission steps" if owner_completed else
+        f"Automated completion is {exe['result'].replace('_', ' ')} for {prof['name']}" + (f": {exe.get('why')}" if exe.get("why") else ""))
     ai_used = bool(job and job["ai_run_approved_at"])
     add("ai_use_permission", (a["ai_use"] == "allowed") if ai_used else a["ai_use"] in ("allowed", "prohibited"),
         "AI was used and the task's rule permits it" if ai_used and a["ai_use"] == "allowed" else ("No AI was used" if not ai_used and a["ai_use"] in ("allowed", "prohibited") else f"AI-use rule is '{a['ai_use']}'"))
     decision = permissions.decide(conn, pid, "auto_submission", task={"title": a["title"], "instructions": a["instructions"], "ai_use": a["ai_use"], "needs_ai": ai_used}, settings=s)
     category = (a.get("intel") or {}).get("category")
     human_kind = category in control.HUMAN_ONLY_CATEGORIES
-    add("submission_permission", decision["allowed"] and not human_kind,
-        "Automated submission is verified and pre-authorized by you" if decision["allowed"] and not human_kind
-        else "; ".join(decision["reasons"] + ([f"'{category}' work is submitted by the person who did it"] if human_kind else [])))
+    human_completion_ok = not human_kind or owner_completed
+    add("submission_permission", decision["allowed"] and human_completion_ok,
+        "The official submission API is authorized and any personal work is attested as completed" if decision["allowed"] and human_completion_ok
+        else "; ".join(decision["reasons"] + ([f"'{category}' work requires your completion confirmation before the agent can submit it"] if human_kind and not owner_completed else [])))
     deadline = oc.parse_time(a["deadline"]) if a.get("deadline") else None
     add("deadline", not deadline or deadline > now, "No deadline" if not deadline else (f"Due {a['deadline']}" if deadline > now else f"The deadline ({a['deadline']}) has passed"))
     deliverables_ok, detail = False, "No package"
