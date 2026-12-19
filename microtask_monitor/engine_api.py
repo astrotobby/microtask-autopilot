@@ -358,6 +358,9 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
                 return {"ok": True, "assignment": lifecycle.resume(conn, aid)}
             if action == "authorize":
                 return {"ok": True, **orchestrator.authorize(conn, lifecycle.view(conn, aid))}
+            if action == "whop-completed":
+                return {"ok": True, "assignment": submission.confirm_whop_completion(
+                    conn, aid, yes, str(body.get("reference", "")))}
         if head == "permissions" and n == 3:
             if rest[2] == "suspend":
                 permissions.suspend(conn, rest[1], str(body.get("reason") or "Suspended by you"), actor="user")
