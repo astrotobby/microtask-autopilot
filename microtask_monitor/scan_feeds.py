@@ -24,6 +24,8 @@ DISCOVERY_SOURCES = ROOT / "microtask_monitor" / "discovery_sources.json"
 REPORTS = ROOT / "microtask_monitor" / "reports"
 INTEGRATIONS = ROOT / "microtask_monitor" / "integrations.json"
 DAILY_STATE = ROOT / "microtask_monitor" / "cache" / "daily_state.json"
+PUBLIC_FEED_CACHE_DIR = ROOT / "microtask_monitor" / "cache" / "public_feed_cache"
+PUBLIC_FEED_CACHE_MAX_AGE_SECONDS = 6 * 60 * 60
 
 MICROTASK_TERMS = [
     "microtask", "data annotation", "data annotator", "data labeling",
@@ -143,14 +145,63 @@ def classify(item):
     })
     return item
 
+def _public_feed_cache_path(feed):
+    source_id = re.sub(r"[^A-Za-z0-9_.-]", "_", str(feed.get("id") or feed.get("name") or "feed"))
+    return PUBLIC_FEED_CACHE_DIR / f"{source_id}.json"
+
+
+def _load_public_feed_cache(feed, now=None):
+    """Load a recent last-good snapshot; never extend its age on a cooldown hit."""
+    now = now or datetime.now(timezone.utc)
+    path = _public_feed_cache_path(feed)
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        fetched_text = str(payload.get("fetched_at_utc") or "")
+        fetched = datetime.fromisoformat(fetched_text.replace("Z", "+00:00"))
+        if fetched.tzinfo is None:
+            fetched = fetched.replace(tzinfo=timezone.utc)
+        age = (now - fetched).total_seconds()
+        rows = payload.get("items")
+        if age < 0 or age > PUBLIC_FEED_CACHE_MAX_AGE_SECONDS or not isinstance(rows, list):
+            return None
+        cached = []
+        for item in rows:
+            if not isinstance(item, dict) or not str(item.get("url") or "").startswith("https://"):
+                continue
+            cached.append({**item, "source_cache_status": "last_good_cache",
+                           "source_cache_age_seconds": int(age), "source_cache_fetched_at_utc": fetched.isoformat()})
+        return cached
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def _save_public_feed_cache(feed, items, now=None):
+    """Persist the last successful normalized result for the next five-minute cloud run."""
+    now = now or datetime.now(timezone.utc)
+    path = _public_feed_cache_path(feed)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"feed_id": feed.get("id"), "fetched_at_utc": now.isoformat(), "items": items}
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    temporary.replace(path)
+
+
 def parse_feed(feed):
-    """Fetch one configured public source through the registry, then normalize its feed format."""
+    """Fetch a configured public source, using a time-bounded last-good cache on cooldown."""
     url = feed.get("url", "")
     source_type = str(feed.get("source_type") or "rss_atom").lower()
-    raw = source_registry.fetch_source(feed)
+    try:
+        raw = source_registry.fetch_source(feed)
+    except source_registry.SourceRateLimited:
+        cached = _load_public_feed_cache(feed)
+        if cached is not None:
+            return cached
+        raise
 
     if source_type in ("json", "json_api"):
-        return [classify(item) for item in source_registry.parse_json_entries(raw, feed)]
+        items = [classify(item) for item in source_registry.parse_json_entries(raw, feed)]
+        _save_public_feed_cache(feed, items)
+        return items
     if source_type not in ("rss", "atom", "rss_atom"):
         raise ValueError(f"Unsupported public source adapter: {source_type}")
 
@@ -178,8 +229,8 @@ def parse_feed(feed):
             "published": published,
             "remote_source": bool(feed.get("remote_source"))
         }))
+    _save_public_feed_cache(feed, parsed_items)
     return parsed_items
-
 
 def run_integrations(platforms):
     """Run every platform adapter. One adapter failing never stops the others."""
@@ -288,7 +339,8 @@ def render_html(report):
             f"<td>{link}<br><small>{html.escape(item.get('source', ''))}"
             f" | {html.escape(str(item.get('company') or ''))}"
             f" | {html.escape(str(item.get('location') or ''))}"
-            f" | {html.escape(str(item.get('payment_display') or ''))}</small></td>"
+            f" | {html.escape(str(item.get('payment_display') or ''))}"
+            f" | {html.escape(('last-good cache ' + str(item.get('source_cache_age_seconds')) + 's old') if item.get('source_cache_status') else '')}</small></td>"
             f"<td>{html.escape(item.get('summary', ''))}</td>"
             "</tr>"
         )
@@ -344,10 +396,12 @@ def main():
     platform_config = json.loads(PLATFORMS.read_text(encoding="utf-8"))
     platforms = platform_config.get("platforms", [])
     discovery_config = json.loads(DISCOVERY_SOURCES.read_text(encoding="utf-8"))
-    results, errors = [], []
+    results, errors, feed_cooldowns = [], [], []
     for feed in config.get("feeds", []):
         try:
             results.extend(parse_feed(feed))
+        except source_registry.SourceRateLimited as exc:
+            feed_cooldowns.append({"source": feed.get("name", "Unknown"), "reason": str(exc)})
         except Exception as exc:
             errors.append({"source": feed.get("name", "Unknown"), "error": str(exc)})
 
@@ -383,6 +437,7 @@ def main():
         "high_review_count": sum(x["priority"] == "high_review" for x in items),
         "medium_review_count": sum(x["priority"] == "medium_review" for x in items),
         "errors": errors,
+        "feed_cooldowns": feed_cooldowns,
         "platform_counts_by_type": {t: sum(p.get("platform_type") == t for p in platforms)
                                     for t in ("microtask", "ai_training", "professional_marketplace")},
         "active_kenya_eligible_sources": active_kenya_eligible_sources(platforms, eligibility),
@@ -402,7 +457,7 @@ def main():
 
     csv_path = REPORTS / f"hourly-{stamp}.csv"
     fields = ["priority", "relevance_score", "category", "kenya_eligibility", "platform_id",
-              "payment_display", "status", "title", "source", "company", "location", "employment_type", "published", "url", "summary",
+              "payment_display", "status", "title", "source", "company", "location", "employment_type", "source_cache_status", "source_cache_age_seconds", "published", "url", "summary",
               "matched_microtask_terms", "matched_ai_terms", "restriction_phrases_found"]
     with csv_path.open("w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")
