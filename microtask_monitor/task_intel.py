@@ -16,9 +16,9 @@ from datetime import datetime, timezone
 from typing import Any
 
 try:
-    from microtask_monitor import control, db, execution as ex, intelligence as ig, opportunity_common as oc, permissions, policy
+    from microtask_monitor import control, db, execution as ex, intelligence as ig, opportunity_common as oc, permissions, policy, regions
 except ImportError:  # pragma: no cover
-    import control, db, execution as ex, intelligence as ig, opportunity_common as oc, permissions, policy
+    import control, db, execution as ex, intelligence as ig, opportunity_common as oc, permissions, policy, regions
 
 AUTOMATION_CLASSES = ("FULLY_AUTOMATABLE_WITH_PERMISSION", "AI_ASSISTED_WITH_PERMISSION", "DETERMINISTIC_LOCAL_PROCESSING", "HUMAN_REQUIRED",
                       "PLATFORM_AUTOMATION_PROHIBITED", "AI_PROHIBITED", "ELIGIBILITY_UNVERIFIED", "NOT_FEASIBLE", "MANUAL_REVIEW_REQUIRED")
@@ -93,17 +93,30 @@ def extract(a: dict[str, Any], caps: dict[str, dict[str, Any]] | None = None) ->
     if dur:
         minutes = float(dur.group(1)) * (60 if dur.group(2).lower().startswith("h") else 1)
     ai = ex.detect_ai_rules(body)
-    country = _COUNTRY_ONLY.search(text)
+    region = regions.active_region(ig.load_profile())
+    country = regions.detect_country_restriction(text, region["country_code"])
     prof = permissions.profile(a.get("platform_id") or "", caps) or {"actions": {}}
     hard = permissions.hard_restrictions(text)
     costs = oc.find_cost_flags(text)
+    allowed_countries = req.get("allowed_countries") or a.get("allowed_countries") or a.get("country_codes")
+    payout_match = regions.payout_compatibility(
+        rec, regions.owner_payout_methods(), code=region["country_code"]
+    )
     return {"title": title, "description": body[:2000], "platform": a.get("platform_id"),
             "compensation": a.get("reward_net") if a.get("reward_net") is not None else a.get("reward_gross"),
             "compensation_gross": a.get("reward_gross"), "currency": a.get("currency"),
             "payment_method": (rec.get("payment_verification") or {}).get("note"),
             "payment_status": (rec.get("payment_verification") or {}).get("status", "unverified"),
-            "country_restrictions": {"stated_in_task": country.group(0) if country else None, "allowed_countries": req.get("allowed_countries"),
-                                     "platform_kenya": (rec.get("country_eligibility") or {}).get("kenya", "unverified")},
+            "payout_compatibility": payout_match,
+            "country_restrictions": {
+                "stated_in_task": country["phrase"] if country else None,
+                "restricted_country_code": country["country_code"] if country else None,
+                "allowed_countries": allowed_countries,
+                "active_country_code": region["country_code"],
+                "active_country_name": region["country_name"],
+                "platform_country_status": regions.platform_country_status(rec, region["country_code"]),
+                "platform_kenya": (rec.get("country_eligibility") or {}).get("kenya", "unverified"),
+            },
             "required_skills": sorted(oc.match_skills(text)), "required_equipment": reqs.get("equipment") or [],
             "estimated_minutes": minutes, "deadline": a.get("deadline"),
             "acceptance_conditions": [m.group(0).strip()[:200] for m in _ACCEPTANCE.finditer(body)][:8],
@@ -125,9 +138,14 @@ def classify_automation(a: dict[str, Any], category: str, x: dict[str, Any], cap
     if prof["disabled_reason"]:
         return "NOT_FEASIBLE", [prof["disabled_reason"]]
     cr = x["country_restrictions"]
-    if isinstance(cr["allowed_countries"], list) and cr["allowed_countries"] and "KE" not in [str(c).upper() for c in cr["allowed_countries"]]:
-        return "NOT_FEASIBLE", ["Kenya is not in this task's allowed countries: " + ", ".join(map(str, cr["allowed_countries"][:8]))]
-    if cr["stated_in_task"] and "kenya" not in cr["stated_in_task"].lower():
+    active_code = cr.get("active_country_code") or "KE"
+    active_name = cr.get("active_country_name") or active_code
+    allowed_codes = regions.normalize_country_list(cr.get("allowed_countries"))
+    if allowed_codes and active_code not in allowed_codes:
+        return "NOT_FEASIBLE", [f"{active_name} is not in this task's allowed countries: " + ", ".join(sorted(allowed_codes)[:8])]
+    if cr.get("platform_country_status") == "unsupported":
+        return "NOT_FEASIBLE", [f"The platform lists {active_name} as unsupported"]
+    if cr.get("stated_in_task"):
         return "NOT_FEASIBLE", [f"The task restricts who may do it: \"{cr['stated_in_task']}\""]
     if x["upfront_cost_flags"]:
         return "NOT_FEASIBLE", ["It appears to need an upfront payment, deposit or paid membership (" + ", ".join(x["upfront_cost_flags"][:3]) + "): excluded under the $0 rule"]
@@ -143,8 +161,9 @@ def classify_automation(a: dict[str, Any], category: str, x: dict[str, Any], cap
             why.append("Marked as human-only work")
         return "HUMAN_REQUIRED", why
     if a.get("stage") == "discovered":
-        return "ELIGIBILITY_UNVERIFIED", ["Nothing on record establishes that Kenya is accepted for this task" if a.get("eligibility_checked_at")
-                                          else "Country eligibility has not been checked for this task yet"]
+        country_name = cr.get("active_country_name") or "your country"
+        return "ELIGIBILITY_UNVERIFIED", [f"Nothing on record establishes that {country_name} is accepted for this task" if a.get("eligibility_checked_at")
+                                          else f"Country eligibility for {country_name} has not been checked for this task yet"]
     execution = prof["actions"]["task_execution"]
     if execution["result"] == "prohibited":
         return "PLATFORM_AUTOMATION_PROHIBITED", [f"{prof['name']}: {execution['why'] or 'automated task completion is prohibited'}"]
@@ -203,8 +222,9 @@ def economics(a: dict[str, Any], x: dict[str, Any], automation_class: str, categ
             "estimated_minutes": minutes, "minutes_source": "stated in the task" if x["estimated_minutes"] else "planning estimate",
             "effective_hourly": hourly, "hourly_comparable_usd": hourly if currency == "USD" else None,
             "acceptance_probability": round(p_accept, 3), "acceptance_basis": f"{decided} decided submission(s) on this platform" if decided else "prior only (no history yet)",
-            "payment_reliability": round(p_pay, 3), "execution_cost": cost, "similar_tasks_seen": hist.get("similar", 0),
-            "note": "Estimates for ranking only. Nothing here is income until a payment is recorded."}
+            "payment_reliability": round(p_pay, 3), "payout_compatibility": x.get("payout_compatibility"),
+            "execution_cost": cost, "similar_tasks_seen": hist.get("similar", 0),
+            "note": "Estimates for ranking only. Small positive rewards remain included; nothing here is income until a payment is recorded."}
 
 
 def score(a: dict[str, Any], x: dict[str, Any], automation_class: str, eco: dict[str, Any], now: datetime | None = None) -> tuple[float, dict[str, float]]:
