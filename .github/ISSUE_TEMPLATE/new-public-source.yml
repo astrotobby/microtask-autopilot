@@ -1,0 +1,63 @@
+name: Propose a public opportunity source
+description: Suggest a documented, permitted public feed or API for discovery.
+title: "[Source] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Suggest only public sources whose publisher permits the proposed automated reads. Do not include credentials, cookies or private account URLs.
+  - type: input
+    id: source_name
+    attributes:
+      label: Source name
+      placeholder: Official platform or publisher name
+    validations:
+      required: true
+  - type: input
+    id: official_url
+    attributes:
+      label: Official website or feed URL
+      placeholder: https://example.com
+    validations:
+      required: true
+  - type: input
+    id: documentation
+    attributes:
+      label: Official API / feed documentation or terms
+      placeholder: https://example.com/developers
+    validations:
+      required: true
+  - type: dropdown
+    id: source_type
+    attributes:
+      label: Source type
+      options:
+        - RSS / Atom
+        - Documented public JSON API
+        - Public sitemap
+        - Manual-only discovery
+    validations:
+      required: true
+  - type: textarea
+    id: permission_evidence
+    attributes:
+      label: Evidence that the proposed automated reads are permitted
+      description: Quote or link the relevant official policy section and describe the intended read-only request.
+    validations:
+      required: true
+  - type: textarea
+    id: limits
+    attributes:
+      label: Rate limits, attribution and geography
+      description: Include documented limits, attribution requirements and any country restrictions.
+    validations:
+      required: true
+  - type: checkboxes
+    id: safeguards
+    attributes:
+      label: Safeguards
+      options:
+        - label: This proposal does not require login, session cookies, CAPTCHA/MFA bypass or private endpoints.
+          required: true
+        - label: I have not included secrets or private user data.
+          required: true

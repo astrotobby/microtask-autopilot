@@ -44,14 +44,16 @@ def _host(url: str | None) -> str:
 
 
 def _same_or_subdomain(host: str, official: str) -> bool:
+    """Accept only the registered host or a true subdomain of that host.
+
+    Comparing the final two labels is unsafe: unrelated registrable domains such
+    as attacker.co.uk and trusted.co.uk share the same public suffix. Sibling
+    subdomains are deliberately sent for review unless separately registered;
+    a false negative is safer than silently trusting another host.
+    """
     if not host or not official:
         return False
-    if host == official or host.endswith("." + official) or official.endswith("." + host):
-        return True
-    # Allow sibling subdomains when the registered record identifies the same
-    # base domain (for example app.example.org and www.example.org).
-    host_parts, official_parts = host.split("."), official.split(".")
-    return len(host_parts) >= 2 and len(official_parts) >= 2 and host_parts[-2:] == official_parts[-2:]
+    return host == official or host.endswith("." + official)
 
 
 def assess(item: dict[str, Any], *, registry: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:

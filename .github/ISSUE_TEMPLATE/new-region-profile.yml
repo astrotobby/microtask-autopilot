@@ -1,0 +1,49 @@
+name: Propose a region profile
+description: Submit official country eligibility and payout-rail evidence for a region.
+title: "[Region] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Region profiles must be evidence-based. A country name appearing in a listing does not establish eligibility.
+  - type: input
+    id: country
+    attributes:
+      label: Country and ISO 3166-1 alpha-2 code
+      placeholder: Kenya (KE)
+    validations:
+      required: true
+  - type: input
+    id: official_evidence
+    attributes:
+      label: Official eligibility evidence URL
+      placeholder: https://example.com/terms
+    validations:
+      required: true
+  - type: textarea
+    id: eligibility
+    attributes:
+      label: Explicit work / registration restrictions
+      description: Summarise the exact official wording and date checked. Separate confirmed facts from unknowns.
+    validations:
+      required: true
+  - type: textarea
+    id: payout
+    attributes:
+      label: Supported payout rails and evidence
+      description: List each method only where official documentation confirms availability for this country.
+    validations:
+      required: true
+  - type: textarea
+    id: language
+    attributes:
+      label: Language and work-authorisation notes
+    validations:
+      required: false
+  - type: checkboxes
+    id: acknowledgement
+    attributes:
+      label: Review
+      options:
+        - label: Unverified country or payout details are clearly marked unknown rather than assumed.
+          required: true

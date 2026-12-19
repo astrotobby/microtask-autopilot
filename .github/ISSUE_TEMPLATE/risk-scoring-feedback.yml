@@ -1,0 +1,39 @@
+name: Report a risk-scoring false positive
+description: Report a listing that appears to trigger an incorrect risk flag.
+title: "[Risk review] "
+body:
+  - type: input
+    id: listing_url
+    attributes:
+      label: Public listing URL
+      placeholder: https://example.com/public-listing
+    validations:
+      required: true
+  - type: input
+    id: platform_id
+    attributes:
+      label: Platform ID (if known)
+      placeholder: example_platform
+    validations:
+      required: false
+  - type: input
+    id: flag
+    attributes:
+      label: Risk flag or label
+      placeholder: source_domain_mismatch
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Why does this appear to be a false positive?
+      description: Provide public evidence. Do not include account credentials, private messages or personal documents.
+    validations:
+      required: true
+  - type: checkboxes
+    id: acknowledgement
+    attributes:
+      label: Confirmation
+      options:
+        - label: I am reporting a review signal only; I understand that a score is not proof of legitimacy.
+          required: true

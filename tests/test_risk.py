@@ -43,6 +43,26 @@ class RiskAssessmentTests(unittest.TestCase):
         self.assertEqual(result["label"], risk.REQUIRES_REVIEW)
         self.assertIn("source_domain_mismatch", result["flags"])
 
+    def test_unrelated_domains_with_the_same_public_suffix_are_not_trusted(self):
+        registry = {"sample": {"official_url": "https://jobs.example.co.uk"}}
+        result = risk.assess({
+            "platform_id": "sample",
+            "url": "https://attacker.co.uk/opportunities/1",
+            "source": "Sample platform",
+            "title": "Remote task",
+            "summary": "Review a short task.",
+            "payment_display": "GBP 10 fixed",
+        }, registry=registry)
+        self.assertEqual(result["label"], risk.REQUIRES_REVIEW)
+        self.assertIn("source_domain_mismatch", result["flags"])
+
+    def test_only_the_registered_host_and_its_subdomains_match(self):
+        self.assertTrue(risk._same_or_subdomain("example.com", "example.com"))
+        self.assertTrue(risk._same_or_subdomain("jobs.example.com", "example.com"))
+        self.assertFalse(risk._same_or_subdomain("example.com.attacker.test", "example.com"))
+        self.assertFalse(risk._same_or_subdomain("attacker.co.uk", "jobs.example.co.uk"))
+        self.assertFalse(risk._same_or_subdomain("example.com", "jobs.example.com"))
+
 
 class RiskPersistenceTests(unittest.TestCase):
     def test_ingestion_persists_risk_fields_and_breakdown(self):
