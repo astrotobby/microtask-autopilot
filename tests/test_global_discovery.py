@@ -36,5 +36,20 @@ class GlobalDiscoveryTests(unittest.TestCase):
         self.assertEqual(base["relevance_score"], kenya["relevance_score"])
 
 
+    def test_explicit_provider_location_overrides_worldwide_marketing_copy(self):
+        item = scan_feeds.classify({
+            "title": "AI data specialist",
+            "summary": "Remote role. The company is hiring globally.",
+            "location": "France, Germany, Ireland, United Kingdom",
+            "remote_source": True
+        })
+        self.assertEqual(item["global_eligibility"], "restricted_scope_detected")
+        self.assertIn("location restrictions listed", item["restriction_phrases_found"][-1])
+
+    def test_explicit_anywhere_location_stays_unverified_worldwide_claim(self):
+        item = scan_feeds.classify({"title":"Remote Python role", "location":"Anywhere", "remote_source":True})
+        self.assertEqual(item["global_eligibility"], "worldwide_claim_requires_verification")
+
+
 if __name__ == "__main__":
     unittest.main()

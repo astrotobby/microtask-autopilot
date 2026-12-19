@@ -32,6 +32,7 @@ STATE_PATH = Path(os.environ.get("AUTOPILOT_SOURCE_STATE_PATH") or
 
 _LOCK = threading.Lock()
 _LAST_FETCH_BY_SOURCE: dict[str, float] = {}
+_LAST_FETCH_BY_HOST: dict[str, float] = {}
 _ROBOTS_CACHE: dict[str, tuple[float, RobotFileParser]] = {}
 
 
@@ -135,14 +136,17 @@ def _robots_parser(url: str, *, timeout: int) -> RobotFileParser:
 def _check_cooldown(feed: dict[str, Any], now: float | None = None) -> None:
     source_id = str(feed.get("id") or feed.get("url") or feed.get("name") or "unnamed")
     interval = max(0, min(86400, int(feed.get("rate_limit_seconds", 300))))
+    host = (urlparse(str(feed.get("url") or "")).hostname or "").casefold()
+    host_interval = max(0.0, min(30.0, float(feed.get("host_rate_limit_seconds", 0))))
     # Wall-clock timestamps survive short-lived scanner processes and scheduled-run restarts.
     stamp = time.time() if now is None else now
     with _LOCK:
         try:
             state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
             stored = state.get("last_fetch_by_source") or {}
+            stored_hosts = state.get("last_fetch_by_host") or {}
         except (OSError, ValueError, AttributeError):
-            stored = {}
+            stored, stored_hosts = {}, {}
         last = _LAST_FETCH_BY_SOURCE.get(source_id)
         try:
             persisted = float(stored.get(source_id)) if stored.get(source_id) is not None else None
@@ -153,12 +157,33 @@ def _check_cooldown(feed: dict[str, Any], now: float | None = None) -> None:
         if last is not None and stamp - last < interval:
             wait = max(1, int(interval - (stamp - last)))
             raise SourceRateLimited(f"Source cooldown active; retry in about {wait} seconds")
+
+        if host and host_interval:
+            last_host = _LAST_FETCH_BY_HOST.get(host)
+            try:
+                persisted_host = float(stored_hosts.get(host)) if stored_hosts.get(host) is not None else None
+            except (TypeError, ValueError):
+                persisted_host = None
+            if last_host is None or (persisted_host is not None and persisted_host > last_host):
+                last_host = persisted_host
+            if last_host is not None and stamp - last_host < host_interval:
+                wait = max(0.0, host_interval - (stamp - last_host))
+                if now is not None:
+                    raise SourceRateLimited(f"Host cooldown active; retry in about {wait:.1f} seconds")
+                # Public providers with shared per-IP quotas require spacing across different
+                # query URLs too, not merely per-feed IDs. Wait here before issuing the request.
+                time.sleep(wait)
+                stamp = time.time()
+            _LAST_FETCH_BY_HOST[host] = stamp
+            stored_hosts[host] = stamp
+
         _LAST_FETCH_BY_SOURCE[source_id] = stamp
         stored[source_id] = stamp
         try:
             STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
             temporary = STATE_PATH.with_suffix(STATE_PATH.suffix + ".tmp")
-            temporary.write_text(json.dumps({"last_fetch_by_source": stored}, indent=2), encoding="utf-8")
+            temporary.write_text(json.dumps({"last_fetch_by_source": stored,
+                                             "last_fetch_by_host": stored_hosts}, indent=2), encoding="utf-8")
             temporary.replace(STATE_PATH)
         except OSError:
             # A read-only/serverless runtime still keeps the in-process limiter.
@@ -193,6 +218,14 @@ def _path_value(record: dict[str, Any], dotted_path: str) -> Any:
     return current
 
 
+def _display_value(value: Any) -> str:
+    if isinstance(value, (list, tuple)):
+        return ", ".join(str(part).strip() for part in value if str(part).strip())[:500]
+    if value is None or isinstance(value, (dict, bool)):
+        return ""
+    return str(value).strip()[:500]
+
+
 def parse_json_entries(raw: bytes, feed: dict[str, Any]) -> list[dict[str, Any]]:
     """Normalize a public JSON feed using an explicit dotted-path field map."""
     try:
@@ -216,13 +249,29 @@ def parse_json_entries(raw: bytes, feed: dict[str, Any]) -> list[dict[str, Any]]
             continue
         if urlparse(url).scheme.lower() != "https" or not urlparse(url).hostname:
             continue
+        salary = _display_value(_path_value(row, fields.get("salary", "")))
+        currency = _display_value(_path_value(row, fields.get("currency", "")))
+        salary_min = _path_value(row, fields.get("salary_min", ""))
+        salary_max = _path_value(row, fields.get("salary_max", ""))
+        period = _display_value(_path_value(row, fields.get("salary_period", "")))
+        if not salary and (salary_min is not None or salary_max is not None):
+            lo = _display_value(salary_min)
+            hi = _display_value(salary_max)
+            amount = lo if lo and lo == hi else f"{lo}-{hi}" if lo and hi else lo or hi
+            salary = " ".join(p for p in (currency, amount, period) if p)
         output.append({
             "source": feed.get("name") or feed.get("id") or "Public JSON source",
             "source_category": feed.get("category", "unspecified"),
             "title": title.strip()[:300],
             "url": url.strip()[:1000],
-            "summary": str(_path_value(row, fields.get("summary", "description")) or "")[:1200],
-            "published": str(_path_value(row, fields.get("published", "published")) or "")[:100],
-            "external_id": str(_path_value(row, fields.get("id", "id")) or "")[:200] or None,
+            "summary": _display_value(_path_value(row, fields.get("summary", "description")))[:1200],
+            "published": _display_value(_path_value(row, fields.get("published", "published")))[:100],
+            "external_id": _display_value(_path_value(row, fields.get("id", "id")))[:200] or None,
+            "location": _display_value(_path_value(row, fields.get("location", ""))) or None,
+            "company": _display_value(_path_value(row, fields.get("company", ""))) or None,
+            "category": _display_value(_path_value(row, fields.get("category", ""))) or None,
+            "employment_type": _display_value(_path_value(row, fields.get("employment_type", ""))) or None,
+            "payment_display": salary or None,
+            "remote_source": bool(feed.get("remote_source", False)),
         })
     return output

@@ -47,21 +47,56 @@ class SourceRegistryTests(unittest.TestCase):
             "id": "json-test", "name": "Public jobs API", "category": "remote_work",
             "items_path": "data.jobs",
             "field_map": {"title": "role.title", "url": "links.apply", "summary": "role.summary",
-                          "published": "created_at", "id": "id"},
+                          "published": "created_at", "id": "id", "location": "location", "company": "company",
+                          "category": "category", "employment_type": "kind", "salary_min": "min", "salary_max": "max",
+                          "currency": "currency", "salary_period": "period"},
         }
         raw = json.dumps({"data": {"jobs": [
             {"id": "j-1", "role": {"title": "Python automation", "summary": "Build tools."},
-             "links": {"apply": "https://jobs.example/j-1"}, "created_at": "2026-12-18"},
+             "links": {"apply": "https://jobs.example/j-1"}, "created_at": "2026-12-18",
+             "location": "Worldwide", "company": "Example Ltd", "category": ["AI"], "kind": ["Contract"],
+             "min": 25, "max": 40, "currency": "USD", "period": "hourly"},
             {"id": "j-2", "role": {"title": "Bad link"}, "links": {"apply": "http://bad.example/j-2"}},
         ]}}).encode()
         items = sr.parse_json_entries(raw, feed)
         self.assertEqual(len(items), 1)
         self.assertEqual(items[0]["external_id"], "j-1")
         self.assertEqual(items[0]["title"], "Python automation")
+        self.assertEqual(items[0]["location"], "Worldwide")
+        self.assertEqual(items[0]["company"], "Example Ltd")
+        self.assertEqual(items[0]["payment_display"], "USD 25-40 hourly")
 
     def test_json_feed_rejects_non_list_item_paths(self):
         with self.assertRaises(sr.SourceRegistryError):
             sr.parse_json_entries(b'{"data":{}}', {"items_path": "data.jobs"})
+
+
+    def test_root_array_api_and_source_metadata_are_supported(self):
+        feed = {"id":"root-array", "name":"Remote OK", "category":"supplementary_remote_jobs",
+                "remote_source":True, "items_path":"",
+                "field_map":{"title":"position", "url":"url", "summary":"description", "published":"date",
+                             "id":"id", "location":"location", "company":"company", "salary":"salary"}}
+        raw = json.dumps([{"legal":"metadata row"},
+                          {"id":123, "position":"Python automation contractor", "url":"https://remoteok.com/job/123",
+                           "description":"Build automation", "date":"2026-12-19", "location":"Worldwide",
+                           "company":"Acme", "salary":"$40/hour"}]).encode()
+        items = sr.parse_json_entries(raw, feed)
+        self.assertEqual(len(items), 1)
+        self.assertTrue(items[0]["remote_source"])
+        self.assertEqual(items[0]["location"], "Worldwide")
+        self.assertEqual(items[0]["payment_display"], "$40/hour")
+
+    def test_host_cooldown_applies_across_distinct_feed_ids(self):
+        first = {"id":"jobicy-python", "url":"https://jobicy.com/api/jobs?tag=python", "host_rate_limit_seconds":1.1}
+        second = {"id":"jobicy-data", "url":"https://jobicy.com/api/jobs?tag=data", "host_rate_limit_seconds":1.1}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sr, "STATE_PATH", Path(tmp) / "state.json"):
+            with sr._LOCK:
+                sr._LAST_FETCH_BY_SOURCE.clear()
+                sr._LAST_FETCH_BY_HOST.clear()
+            sr._check_cooldown(first, now=1000.0)
+            with self.assertRaises(sr.SourceRateLimited):
+                sr._check_cooldown(second, now=1000.5)
+            sr._check_cooldown(second, now=1001.2)
 
 
 if __name__ == "__main__":

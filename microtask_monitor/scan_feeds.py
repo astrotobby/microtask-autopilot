@@ -41,8 +41,8 @@ AI_TERMS = [
 ]
 REMOTE_TERMS = ["remote", "work from home", "anywhere", "distributed", "telecommute"]
 KENYA_TERMS = ["kenya", "nairobi", "mombasa", "east africa"]
-WORLDWIDE_TERMS = ["worldwide", "global", "anywhere in the world", "open to all countries", "all countries"]
-WORK_TERMS = ["software developer", "python developer", "javascript", "typescript", "web developer", "automation", "workflow", "n8n", "zapier", "marketing", "social media", "content writer", "copywriter", "video editor", "graphic design", "virtual assistant", "customer support", "data analyst", "research assistant", "user testing", "bug bounty", "freelance"]
+WORLDWIDE_TERMS = ["worldwide", "global", "anywhere", "anywhere in the world", "open to all countries", "all countries"]
+WORK_TERMS = ["software developer", "python developer", "python", "javascript", "typescript", "node.js", "powershell", "web developer", "automation", "workflow", "n8n", "zapier", "power automate", "marketing", "social media", "content writer", "copywriter", "video editor", "graphic design", "virtual assistant", "customer support", "technical support", "customer success", "data analyst", "research assistant", "user testing", "bug bounty", "freelance"]
 RESTRICT_TERMS = [
     "us only", "usa only", "united states only", "must be based in the us",
     "must reside in the us", "uk only", "united kingdom only", "canada only",
@@ -64,7 +64,11 @@ def clean(value):
 def classify(item):
     title = item.get("title", "")
     summary = item.get("summary", "")
-    text = f"{title} {summary}".lower()
+    scope = "remote" if item.get("remote_source") else ""
+    location = str(item.get("location") or "")
+    employment = str(item.get("employment_type") or "")
+    category_text = str(item.get("category") or "")
+    text = f"{title} {summary} {location} {employment} {category_text} {scope}".lower()
     micro_hits = [term for term in MICROTASK_TERMS if term in text]
     ai_hits = [term for term in AI_TERMS if term in text]
     remote_hits = [term for term in REMOTE_TERMS if term in text]
@@ -72,6 +76,14 @@ def classify(item):
     worldwide_hits = [term for term in WORLDWIDE_TERMS if term in text]
     work_hits = [term for term in WORK_TERMS if term in text]
     restrictions = [term for term in RESTRICT_TERMS if term in text]
+    location_lower = re.sub(r"\s+", " ", location.lower()).strip()
+    location_is_worldwide = bool(location_lower and any(term in location_lower for term in WORLDWIDE_TERMS))
+    location_is_kenya = bool(location_lower and any(term in location_lower for term in KENYA_TERMS))
+    location_is_remote_unspecified = location_lower in {"remote", "remote (anywhere)", "remote - location flexible", "multiple locations"}
+    # A provider's explicit country/region field outranks broad marketing language in the description.
+    # An enumerated location such as "France, Germany, UK" is a restriction, not worldwide eligibility.
+    if location_lower and not (location_is_worldwide or location_is_kenya or location_is_remote_unspecified):
+        restrictions.append("location restrictions listed: " + location[:180])
 
     # Global-first relevance: score useful work categories and remote scope, never Kenya mentions.
     score = min(36, len(micro_hits) * 12) + min(20, len(ai_hits) * 5)
@@ -122,7 +134,12 @@ def classify(item):
         "matched_remote_terms": remote_hits,
         "matched_kenya_terms": kenya_hits,
         "restriction_phrases_found": restrictions,
-        "requires_human_verification": True
+        "requires_human_verification": True,
+        "remote_source": bool(item.get("remote_source")),
+        "location": location[:300] or None,
+        "company": str(item.get("company") or "")[:200] or None,
+        "employment_type": employment[:200] or None,
+        "payment_display": str(item.get("payment_display") or "")[:120] or None
     })
     return item
 
@@ -158,7 +175,8 @@ def parse_feed(feed):
             "title": title,
             "url": link,
             "summary": summary,
-            "published": published
+            "published": published,
+            "remote_source": bool(feed.get("remote_source"))
         }))
     return parsed_items
 
@@ -268,7 +286,9 @@ def render_html(report):
             f"<td>{html.escape(str(item.get('relevance_score', '')))}</td>"
             f"<td>{html.escape(item.get('global_eligibility', item.get('kenya_eligibility', '')))}</td>"
             f"<td>{link}<br><small>{html.escape(item.get('source', ''))}"
-            f" · {html.escape(str(item.get('payment_display', '')))}</small></td>"
+            f" | {html.escape(str(item.get('company') or ''))}"
+            f" | {html.escape(str(item.get('location') or ''))}"
+            f" | {html.escape(str(item.get('payment_display') or ''))}</small></td>"
             f"<td>{html.escape(item.get('summary', ''))}</td>"
             "</tr>"
         )
@@ -382,7 +402,7 @@ def main():
 
     csv_path = REPORTS / f"hourly-{stamp}.csv"
     fields = ["priority", "relevance_score", "category", "kenya_eligibility", "platform_id",
-              "payment_display", "status", "title", "source", "published", "url", "summary",
+              "payment_display", "status", "title", "source", "company", "location", "employment_type", "published", "url", "summary",
               "matched_microtask_terms", "matched_ai_terms", "restriction_phrases_found"]
     with csv_path.open("w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields, extrasaction="ignore")

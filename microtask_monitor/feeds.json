@@ -10,7 +10,9 @@
       "respect_robots": true,
       "rate_limit_seconds": 300,
       "timeout_seconds": 15,
-      "max_bytes": 2000000
+      "max_bytes": 2000000,
+      "host_rate_limit_seconds": 1.1,
+      "remote_source": true
     },
     {
       "name": "We Work Remotely - Design",
@@ -22,7 +24,9 @@
       "respect_robots": true,
       "rate_limit_seconds": 300,
       "timeout_seconds": 15,
-      "max_bytes": 2000000
+      "max_bytes": 2000000,
+      "host_rate_limit_seconds": 1.1,
+      "remote_source": true
     },
     {
       "name": "We Work Remotely - Sales and Marketing",
@@ -34,7 +38,9 @@
       "respect_robots": true,
       "rate_limit_seconds": 300,
       "timeout_seconds": 15,
-      "max_bytes": 2000000
+      "max_bytes": 2000000,
+      "host_rate_limit_seconds": 1.1,
+      "remote_source": true
     },
     {
       "name": "Himalayas - Remote Jobs",
@@ -45,6 +51,121 @@
       "source_type": "rss_atom",
       "respect_robots": true,
       "rate_limit_seconds": 300,
+      "timeout_seconds": 15,
+      "max_bytes": 2000000,
+      "remote_source": true
+    },
+    {
+      "category": "supplementary_remote_jobs",
+      "remote_source": true,
+      "respect_robots": true,
+      "timeout_seconds": 20,
+      "max_bytes": 2000000,
+      "name": "We Work Remotely - Customer Support",
+      "attribution": "We Work Remotely",
+      "url": "https://weworkremotely.com/categories/remote-customer-support-jobs.rss",
+      "id": "weworkremotely_customer_support",
+      "source_type": "rss_atom",
+      "rate_limit_seconds": 1800,
+      "host_rate_limit_seconds": 1.1
+    },
+    {
+      "category": "supplementary_remote_jobs",
+      "remote_source": true,
+      "respect_robots": true,
+      "timeout_seconds": 20,
+      "max_bytes": 2000000,
+      "name": "Remote OK - Python and Automation",
+      "attribution": "Remote OK",
+      "url": "https://remoteok.com/api?tag=python",
+      "id": "remoteok_python",
+      "source_type": "json_api",
+      "items_path": "",
+      "rate_limit_seconds": 1800,
+      "field_map": {
+        "title": "position",
+        "url": "url",
+        "summary": "description",
+        "published": "date",
+        "id": "id",
+        "location": "location",
+        "company": "company",
+        "category": "tags",
+        "salary": "salary",
+        "employment_type": "type"
+      }
+    },
+    {
+      "category": "supplementary_remote_jobs",
+      "remote_source": true,
+      "respect_robots": true,
+      "timeout_seconds": 20,
+      "max_bytes": 2000000,
+      "name": "Jobicy - Data Annotation",
+      "attribution": "Jobicy",
+      "url": "https://jobicy.com/api/jobs?count=100&tag=data%20annotation",
+      "id": "jobicy_data_annotation",
+      "source_type": "json_api",
+      "items_path": "jobs",
+      "rate_limit_seconds": 3600,
+      "host_rate_limit_seconds": 1.1,
+      "field_map": {
+        "title": "jobTitle",
+        "url": "url",
+        "summary": "jobExcerpt",
+        "published": "pubDate",
+        "id": "id",
+        "location": "jobGeo",
+        "company": "companyName",
+        "category": "jobIndustry",
+        "employment_type": "jobType",
+        "salary_min": "salaryMin",
+        "salary_max": "salaryMax",
+        "currency": "salaryCurrency",
+        "salary_period": "salaryPeriod"
+      }
+    },
+    {
+      "category": "supplementary_remote_jobs",
+      "remote_source": true,
+      "respect_robots": true,
+      "timeout_seconds": 20,
+      "max_bytes": 2000000,
+      "name": "Jobicy - Python and Automation",
+      "attribution": "Jobicy",
+      "url": "https://jobicy.com/api/jobs?count=100&tag=python",
+      "id": "jobicy_python",
+      "source_type": "json_api",
+      "items_path": "jobs",
+      "rate_limit_seconds": 3600,
+      "host_rate_limit_seconds": 1.1,
+      "field_map": {
+        "title": "jobTitle",
+        "url": "url",
+        "summary": "jobExcerpt",
+        "published": "pubDate",
+        "id": "id",
+        "location": "jobGeo",
+        "company": "companyName",
+        "category": "jobIndustry",
+        "employment_type": "jobType",
+        "salary_min": "salaryMin",
+        "salary_max": "salaryMax",
+        "currency": "salaryCurrency",
+        "salary_period": "salaryPeriod"
+      }
+    },
+    {
+      "name": "We Work Remotely - Back-End Programming",
+      "category": "supplementary_remote_jobs",
+      "url": "https://weworkremotely.com/categories/remote-back-end-programming-jobs.rss",
+      "attribution": "We Work Remotely",
+      "id": "weworkremotely_backend",
+      "source_type": "rss_atom",
+      "remote_source": true,
+      "respect_robots": true,
+      "rate_limit_seconds": 1800,
+      "host_rate_limit_seconds": 1.1,
       "timeout_seconds": 15,
       "max_bytes": 2000000
     }
