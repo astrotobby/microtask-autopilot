@@ -100,7 +100,7 @@ class Scheduler:
                 Job("connection_health", 21600, _connection_health),
                 Job("policy_review", 86400, lambda s, c, n: permissions.sync(c)),
                 Job("orchestrator", 120, lambda s, c, n: orchestrator.tick(c, s.runner, s.db_path, s.exec_dir, background=True)),
-                Job("submissions", 300, lambda s, c, n: {"recovered": submission.recover(c, n), **submission.process_queue(c)}),
+                Job("submissions", 300, lambda s, c, n: {"recovered": submission.recover(c, n), **submission.process_queue(c, store=s.store)}),
                 Job("payment_monitor", 3600, _payment_monitor),
                 Job("cleanup", 86400, lambda s, c, n: cleanup(c, n, s.exec_dir)),
                 Job("owner_shorts", 300, _owner_shorts),
