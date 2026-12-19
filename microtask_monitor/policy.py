@@ -100,6 +100,9 @@ def check_action(platform_id: str, action: str, *, caps: dict[str, dict[str, Any
         return Decision(True, f"'{action}' permitted for {platform_id} within your standing authorization")
     if action not in GATED:
         return Decision(False, f"unknown action '{action}' (fail closed)")
+    if action in {"auto_accept_task", "auto_complete_task", "auto_submit_evidence", "auto_accept_contract"}:
+        if record.get("access_class") not in {"official_api_permitted", "browser_automation_permitted"}:
+            return Decision(False, f"{platform_id} has no verified automation access class for {action}")
     levels = set(record.get("levels", []))
     prohibited = set(record.get("prohibited_automation", []))
     kind, needed = GATED[action]
