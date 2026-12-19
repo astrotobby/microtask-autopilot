@@ -29,20 +29,6 @@
       "remote_source": true
     },
     {
-      "name": "We Work Remotely - Sales and Marketing",
-      "category": "supplementary_remote_jobs",
-      "url": "https://weworkremotely.com/categories/remote-sales-and-marketing-jobs.rss",
-      "attribution": "We Work Remotely",
-      "id": "weworkremotely_sales_marketing",
-      "source_type": "rss_atom",
-      "respect_robots": true,
-      "rate_limit_seconds": 300,
-      "timeout_seconds": 15,
-      "max_bytes": 2000000,
-      "host_rate_limit_seconds": 1.1,
-      "remote_source": true
-    },
-    {
       "name": "Himalayas - Remote Jobs",
       "category": "supplementary_remote_jobs",
       "url": "https://himalayas.app/jobs/rss",
@@ -168,6 +154,36 @@
       "host_rate_limit_seconds": 1.1,
       "timeout_seconds": 15,
       "max_bytes": 2000000
+    },
+    {
+      "category": "supplementary_remote_jobs",
+      "remote_source": true,
+      "respect_robots": true,
+      "timeout_seconds": 20,
+      "max_bytes": 2000000,
+      "name": "Jobicy - Marketing and Content",
+      "attribution": "Jobicy",
+      "url": "https://jobicy.com/api/jobs?count=100&tag=marketing",
+      "id": "jobicy_marketing",
+      "source_type": "json_api",
+      "items_path": "jobs",
+      "rate_limit_seconds": 3600,
+      "host_rate_limit_seconds": 1.1,
+      "field_map": {
+        "title": "jobTitle",
+        "url": "url",
+        "summary": "jobExcerpt",
+        "published": "pubDate",
+        "id": "id",
+        "location": "jobGeo",
+        "company": "companyName",
+        "category": "jobIndustry",
+        "employment_type": "jobType",
+        "salary_min": "salaryMin",
+        "salary_max": "salaryMax",
+        "currency": "salaryCurrency",
+        "salary_period": "salaryPeriod"
+      }
     }
   ]
 }
