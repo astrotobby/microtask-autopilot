@@ -155,7 +155,7 @@ def registry(caps: dict[str, dict[str, Any]] | None = None) -> list[dict[str, An
                     "payment": (r.get("payment_verification") or {}).get("status", "unverified"), "payment_note": (r.get("payment_verification") or {}).get("note"),
                     "manual_operations": execution.get("manual_steps") or ["Everything in your account: sign-in, taking tasks, doing the work, submitting, withdrawing."],
                     "sources": list(dict.fromkeys((r.get("policy_urls") or []) + (review.get("terms_read") or []) + (execution.get("sources") or []))),
-                    "not_read": review.get("not_read_or_unavailable") or [], "checked_on": r.get("last_policy_verified"),
+                    "not_read": review.get("not_read_or_unavailable") or [], "checked_on": r.get("last_policy_verified") or review.get("reviewed_on"),
                     "automation_clause": review.get("automation_clause")})
     return out
 
