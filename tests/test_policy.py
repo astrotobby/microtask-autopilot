@@ -188,9 +188,9 @@ class AdapterEnforcementTests(unittest.TestCase):
 class PersistenceTests(unittest.TestCase):
     def test_capabilities_are_mirrored_into_the_database(self):
         with tempfile.TemporaryDirectory() as tmp, db.session(Path(tmp) / "a.sqlite3") as conn:
-            self.assertEqual(policy.sync_to_db(conn), 27)
-            self.assertEqual(policy.sync_to_db(conn), 27)         # idempotent
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM platform_capabilities").fetchone()[0], 27)
+            self.assertEqual(policy.sync_to_db(conn), 29)
+            self.assertEqual(policy.sync_to_db(conn), 29)         # idempotent
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM platform_capabilities").fetchone()[0], 29)
             rec = json.loads(conn.execute("SELECT record_json FROM platform_capabilities WHERE platform_id='mindrift'").fetchone()[0])
             self.assertEqual(rec["country_eligibility"]["kenya"], "unsupported")
 
