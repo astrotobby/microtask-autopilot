@@ -1,6 +1,21 @@
 $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 
+# Idempotent startup: reuse a healthy local agent instead of spawning duplicate schedulers.
+try {
+    $ExistingHealth = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/health" -TimeoutSec 3
+    if ($ExistingHealth.ok -eq $true) {
+        Write-Output "Microtask Autopilot is already healthy on 127.0.0.1:8765; startup skipped."
+        exit 0
+    }
+} catch {
+    # No healthy listener: continue with the normal free-first startup path.
+}
+$ExistingListener = Get-NetTCPConnection -State Listen -LocalPort 8765 -ErrorAction SilentlyContinue
+if ($ExistingListener) {
+    throw "Port 8765 is occupied by an unhealthy process. Inspect it before starting a second agent."
+}
+
 # Create a per-user local API key once. It is stored in Windows user environment, never in project files.
 $QwenApiKey = [Environment]::GetEnvironmentVariable("QWEN_LOCAL_API_KEY", "User")
 if ([string]::IsNullOrWhiteSpace($QwenApiKey)) {
