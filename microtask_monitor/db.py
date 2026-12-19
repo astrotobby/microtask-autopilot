@@ -437,9 +437,15 @@ def _m13_employer_crm(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_employer_messages_application ON employer_messages(application_id, sent_at DESC)")
 
 
+def _m14_active_country_shortlist(conn: sqlite3.Connection) -> None:
+    """Add the selected-country shortlist flag to already-upgraded databases. Additive and idempotent."""
+    _add_column(conn, "shortlist_entries", "in_country", "INTEGER NOT NULL DEFAULT 0")
+
+
 MIGRATIONS = [(1, _m1_baseline), (2, _m2_intelligence_and_work), (3, _m3_daily_pipeline), (4, _m4_first_earning_workflow), (5, _m5_execution_engine), (6, _m6_platform_connections),
               (7, _m7_assignments_and_whop), (8, _m8_converge_risk_and_assignments), (9, _m9_autonomy_engine),
-              (10, _m10_owner_shorts), (11, _m11_owner_outreach), (12, _m12_freelance_business), (13, _m13_employer_crm)]
+              (10, _m10_owner_shorts), (11, _m11_owner_outreach), (12, _m12_freelance_business), (13, _m13_employer_crm),
+              (14, _m14_active_country_shortlist)]
 LATEST_VERSION = MIGRATIONS[-1][0]
 
 
