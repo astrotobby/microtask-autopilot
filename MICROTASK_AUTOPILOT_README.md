@@ -57,9 +57,9 @@ The report sync uses the public GitHub REST API and needs no GitHub token becaus
 
 The local agent must be running for automatic dashboard updates. If it is not running, double-click `open-dashboard.bat` again. Do not store passwords, cookies, tokens, OTPs, identity documents or payment credentials in the dashboard. Currency totals are kept separate; no exchange rate is assumed.
 
-### Autonomous earning readiness
+### Autonomous earning mandate
 
-`GET /api/autonomy` evaluates whether any configured source has a verified, official end-to-end automation contract. A source is eligible only when current official terms explicitly permit public discovery, application submission, task acceptance, task execution, evidence submission and payout confirmation; Kenya eligibility and a Kenya-compatible payout route must also be documented. Missing evidence fails closed. The endpoint currently reports no eligible platform, which is intentional: the project must not pretend that read-only discovery or browser access is permission to earn autonomously.
+The owner has granted a standing mandate for unattended earning operations: `auto_execute`, `ai_runs_preauthorized` and `auto_approve_clean_qa` default to enabled, and all task categories that do not inherently require a person's own identity, opinion, voice, body or physical presence are enabled by default. The agent must not request per-opportunity human approval. It should discover, qualify, prepare, execute, quality-check, submit and track outcomes automatically wherever the platform and task permit those actions. This standing mandate does not grant platform permissions: action-level checks still enforce documented APIs, platform terms, task-specific AI rules, account security, location eligibility and actual payout capability. A platform that allows discovery but not automated submission remains discoverable and preparable; it is not silently upgraded to full automation. No false payment is recorded: a payout is marked received only from authoritative payment evidence.
 
 ## Scope and safety
 
@@ -75,7 +75,7 @@ The original twelve services, five user-research/bounty additions and eight furt
 
 The twenty-five-platform directory includes Atlas Capture, Clickworker, Microworkers, RapidWorkers, SproutGigs, AfterQuery Experts, Handshake AI, Braintrust, OpenTrain AI, GainWorkers, Mindrift, REWORKIO, UserTesting, User Interviews, Prolific, PaidViewpoint, Whop Workforce, TELUS Digital AI Community, CrowdGen, OneForma, Hive Micro, TimeBucks, Neevo, Swagbucks and BLEND. It is a registry of target services, not proof that every service has live task discovery or accepts Kenyan participants. The hourly report includes this registry so the monitor can distinguish target platforms from supplementary public job-board listings. Unknown official URLs and uncertain service identities remain explicitly unverified. Kenya eligibility is not assumed; check the individual task, role and account restrictions.
 
-The registry is intentionally conservative: it tracks platform status and allowed/blocked actions but does not sign in, scrape private dashboards, accept tasks, complete work or submit proofs. Platform automation must remain disabled unless the exact service identity, current official terms and task-specific instructions explicitly permit the proposed action.
+The registry is action-specific: discovery, account monitoring, task preparation, task execution and submission each have independent permission levels. The owner's standing mandate removes per-task approval prompts, but does not override platform restrictions or task-specific rules. The agent should automate every permitted stage and continue with other eligible opportunities when one action is blocked.
 
 The workflow runs unit tests against the registry before each scan.
 
@@ -87,7 +87,7 @@ The workflow runs unit tests against the registry before each scan.
 
 The official Experts portal is the only application destination. The third-party directory is independent, is not affiliated with AfterQuery, may use referral links, and may contain stale or incomplete listings. Verify live status, pay, requirements and Kenya eligibility in the official portal before applying.
 
-The current setup does not scrape the logged-in Experts portal or the third-party directory. No verified public RSS/API endpoint or permission for automated fetching has been established. The report includes the discovery links and dated role snapshots for human review; these snapshots are not refreshed hourly. You can use the directory's free daily role-alert signup to receive updates, then review alerts and applications yourself.
+The current setup does not scrape the logged-in Experts portal or the third-party directory. No verified public RSS/API endpoint or permission for automated fetching has been established. The report includes discovery links and dated role snapshots; these snapshots are not refreshed hourly. Where permitted, the agent should refresh public listings and process opportunities automatically.
 
 Initial role triage:
 - Software Engineering Expert: conditional review; listed as worldwide at $75/hour, but the listing asks for 1–3 years of professional software engineering experience and independent debugging/code-review evidence. The rate is not guaranteed.
