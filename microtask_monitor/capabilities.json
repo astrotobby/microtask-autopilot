@@ -2127,7 +2127,8 @@
           "evidence_url": "https://docs.whop.com/api-reference/bounty-submissions/create-bounty-submission",
           "clause": "The official Bounty Submission API supports worker-authored POST /bounty_submissions with a user OAuth credential and the bounty:submission:create scope. This permits submission of an existing completed deliverable; it does not authorize automated task acceptance, task execution, physical capture, account engagement, or withdrawal.",
           "scope": "user OAuth: bounty:submission:create",
-          "verified_on": "2026-12-19"
+          "verified_on": "2026-12-19",
+          "status": "permitted"
         },
         "manual_steps": [
           "Open the bounty on Whop from your own account and start the attempt yourself.",
