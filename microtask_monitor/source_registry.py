@@ -20,11 +20,14 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.robotparser import RobotFileParser
 
 USER_AGENT = "MicrotaskOpportunityMonitor/3.0 (+public-feed-reader)"
+ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TIMEOUT_SECONDS = 15
 MAX_RESPONSE_BYTES = 2_000_000
 MAX_ROBOTS_BYTES = 512_000
 MAX_JSON_ITEMS = 500
 ROBOTS_TTL_SECONDS = 3600
+STATE_PATH = Path(os.environ.get("AUTOPILOT_SOURCE_STATE_PATH") or
+                  (ROOT / "microtask_monitor" / "cache" / "source_registry_state.json"))
 
 _LOCK = threading.Lock()
 _LAST_FETCH_BY_SOURCE: dict[str, float] = {}
@@ -131,13 +134,34 @@ def _robots_parser(url: str, *, timeout: int) -> RobotFileParser:
 def _check_cooldown(feed: dict[str, Any], now: float | None = None) -> None:
     source_id = str(feed.get("id") or feed.get("url") or feed.get("name") or "unnamed")
     interval = max(0, min(86400, int(feed.get("rate_limit_seconds", 300))))
-    stamp = time.monotonic() if now is None else now
+    # Wall-clock timestamps survive short-lived scanner processes and scheduled-run restarts.
+    stamp = time.time() if now is None else now
     with _LOCK:
+        try:
+            state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+            stored = state.get("last_fetch_by_source") or {}
+        except (OSError, ValueError, AttributeError):
+            stored = {}
         last = _LAST_FETCH_BY_SOURCE.get(source_id)
+        try:
+            persisted = float(stored.get(source_id)) if stored.get(source_id) is not None else None
+        except (TypeError, ValueError):
+            persisted = None
+        if last is None or (persisted is not None and persisted > last):
+            last = persisted
         if last is not None and stamp - last < interval:
             wait = max(1, int(interval - (stamp - last)))
             raise SourceRateLimited(f"Source cooldown active; retry in about {wait} seconds")
         _LAST_FETCH_BY_SOURCE[source_id] = stamp
+        stored[source_id] = stamp
+        try:
+            STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            temporary = STATE_PATH.with_suffix(STATE_PATH.suffix + ".tmp")
+            temporary.write_text(json.dumps({"last_fetch_by_source": stored}, indent=2), encoding="utf-8")
+            temporary.replace(STATE_PATH)
+        except OSError:
+            # A read-only/serverless runtime still keeps the in-process limiter.
+            pass
 
 
 def fetch_source(feed: dict[str, Any]) -> bytes:
