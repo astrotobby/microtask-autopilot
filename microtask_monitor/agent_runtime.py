@@ -100,7 +100,7 @@ def view(conn, store=None) -> dict[str, Any]:
     runtime["opportunity_count"] = conn.execute("SELECT COUNT(*) FROM opportunities WHERE duplicate_of IS NULL AND status='open'").fetchone()[0]
     runtime["whop_bounties"] = conn.execute("SELECT COUNT(*) FROM whop_bounties WHERE status='open'").fetchone()[0]
     runtime["qualified_queue"] = len(orchestrator.ranked_queue(conn, 100))
-    runtime["running_jobs"] = ex.summary(conn).get("running", 0)
+    runtime["running_jobs"] = ex.summary(conn).get("by_status", {}).get("running", 0)
     runtime["submission_ready"] = conn.execute("SELECT COUNT(*) FROM assignments WHERE stage='ready_for_delivery' AND hold IS NULL").fetchone()[0]
     runtime["confirmed_platform_acceptances"] = conn.execute("SELECT COUNT(*) FROM assignments WHERE stage IN ('work_accepted','payment_pending','paid')").fetchone()[0]
     runtime["paid_assignments"] = stages.get("paid", 0)
