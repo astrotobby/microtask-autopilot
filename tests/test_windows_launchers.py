@@ -17,7 +17,7 @@ class WindowsLauncherTests(unittest.TestCase):
         self.assertIn('http://127.0.0.1:8765/api/health', text)
         self.assertIn('startup skipped.', text)
         self.assertIn('Port 8765 is occupied by an unhealthy process', text)
-        self.assertLess(text.index('startup skipped.'), text.index('py -3 -u .\\\\microtask_monitor\\\\local_server.py'))
+        self.assertLess(text.index('startup skipped.'), text.index(r'py -3 -u .\microtask_monitor\local_server.py'))
 
     def test_launchers_use_absolute_script_paths(self):
         text = (ROOT / "dashboard" / "open-dashboard.bat").read_text(encoding="ascii")
