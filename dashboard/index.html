@@ -512,6 +512,43 @@ function setTab(id){document.querySelectorAll(".panel").forEach(x=>x.classList.t
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
 document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.goto)));
 function currentTab(){return document.querySelector(".panel.active").id}
+async function loadAgent(){
+ const d=await act(()=>api("GET","/api/engine/agent")); if(!d)return;
+ const status=d.status||"unknown", s=d.scheduler||{}, a=d.assignments||{}, x=d.execution||{}, sub=d.submissions||{};
+ const tone=status==="running"?"ok":status==="stopped"||status==="paused"?"bad":"warn";
+ E("agentBanner").innerHTML='<div class="banner '+tone+'"><strong>'+esc(status.toUpperCase())+'</strong> · '+esc(d.operating_mode||"")+' · scheduler '+(s.alive?"alive":"not healthy")+' · '+Number(s.jobs_total||0)+' scheduled jobs · '+Number(s.jobs_failing||0)+' failing/disabled. '+esc(d.platform_readiness?.message||"")+'</div>';
+ const cards=[
+  ["Open opportunities",d.opportunity_count||0,"Global public listings"],
+  ["Whop open bounties",d.whop_bounties||0,"Official API records"],
+  ["Qualified queue",d.qualified_queue||0,"Ranked work awaiting execution gates"],
+  ["Running executions",d.running_jobs||0,"Local worker jobs"],
+  ["Ready for submission",d.submission_ready||0,"QA and preflight state"],
+  ["Platform accepted",d.confirmed_platform_acceptances||0,"Accepted work, not payment"],
+  ["Pending payments",d.payment_pending?.count||0,"Owed, not received"],
+  ["Actual income",sums(d.actual_income?.by_currency||{}),Number(d.actual_income?.count||0)+" recorded payment(s)"]
+ ];
+ E("agentCards").innerHTML=cards.map(q=>'<div class="card"><div class="muted">'+esc(q[0])+'</div><div class="metric">'+esc(q[1])+'</div><div class="muted">'+esc(q[2])+'</div></div>').join("");
+ E("agentGeneratedAt").textContent="Updated "+when(d.generated_at)+" · region "+esc(d.region?.country_name||d.region?.country_code||"unknown");
+ const stageRows=Object.entries(a).sort((p,q)=>q[1]-p[1]).map(([k,v])=>"<tr><td>"+esc(k.replace(/_/g," "))+"</td><td>"+Number(v)+"</td></tr>");
+ E("agentStages").innerHTML=table(["Assignment stage","Count"],stageRows,"No assignment records yet.");
+ const execRows=Object.entries(x).sort((p,q)=>q[1]-p[1]).map(([k,v])=>"<tr><td>"+esc(k.replace(/_/g," "))+"</td><td>"+Number(v)+"</td></tr>");
+ const subRows=Object.entries(sub).sort((p,q)=>q[1]-p[1]).map(([k,v])=>"<tr><td>"+esc(k.replace(/_/g," "))+"</td><td>"+Number(v)+"</td></tr>");
+ E("agentExecution").innerHTML='<h3>Execution jobs</h3>'+table(["State","Count"],execRows,"No execution jobs yet.")+'<h3 style="margin-top:14px">Submission attempts</h3>'+table(["State","Count"],subRows,"No submission attempts yet.")+'<p class="muted">Only an actual platform acceptance moves work into accepted status; only a recorded payment moves it into income.</p>';
+ E("agentActions").innerHTML=(d.next_actions||[]).map(q=>'<div class="card"><div class="tags">'+tag(q.priority,q.priority==="critical"||q.priority==="high"?"bad":"warn")+'</div><h3>'+esc(q.action)+'</h3><p class="muted">'+esc(q.reason)+'</p></div>').join("")||'<div class="empty">No immediate actions.</div>';
+ const blocked=(d.platform_readiness?.blocked_platforms||[]).map(p=>'<tr><td>'+esc(p.platform_id)+'</td><td>'+tag(p.status,p.eligible?"ok":"warn")+'</td><td>'+esc(p.workflow||"job")+'</td><td>'+esc((p.reasons||[]).slice(0,4).join("; "))+(p.reasons?.length>4?" · +"+(p.reasons.length-4)+" more":"")+'</td></tr>');
+ const eligible=(d.platform_readiness?.eligible_platforms||[]).map(p=>'<tr><td>'+esc(p.platform_id)+'</td><td>'+tag("eligible","ok")+'</td><td>'+esc(p.workflow||"job")+'</td><td>All required stages and evidence verified.</td></tr>');
+ E("agentReadiness").innerHTML=table(["Platform","Readiness","Workflow","Blocking evidence"],eligible.concat(blocked),"No platform records are available.");
+ const pm=(d.platforms||[]).map(p=>'<tr><td>'+esc(p.name||p.platform_id)+'</td><td>'+esc(p.level_label||p.level)+'</td><td>'+esc(p.disabled_reason||p.suspended_reason||"—")+'</td><td>'+Object.entries(p.actions||{}).filter(([k,v])=>v.result!=="unverified").map(([k,v])=>tag(k+": "+v.result,v.result==="permitted"?"ok":v.result==="prohibited"?"bad":"warn")).join(" ")+'</td></tr>');
+ E("agentPermissions").innerHTML=table(["Platform","Level","Hold","Explicit action permissions"],pm,"No capability matrix.");
+}
+async function runAgentNow(){
+ const b=E("agentRunNow"); if(b.disabled)return;
+ b.disabled=true;b.textContent="Running due jobs…";
+ try{
+  const r=await act(()=>api("POST","/api/engine/agent/run",{}),"Agent scheduler pass finished");
+  if(r){toast("Scheduler pass returned "+(r.jobs||[]).length+" job results.");await loadAgent();}
+ }finally{b.disabled=false;b.textContent="Run agent now";}
+}
 
 // ---------------------------------------------------------------- overview
 async function loadOverview(){
