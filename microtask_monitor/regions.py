@@ -193,7 +193,13 @@ def classify_listing(item: dict[str, Any], code: str, platform_record: dict[str,
     if code in excluded:
         return "COUNTRY_UNSUPPORTED", "high", f"the listing explicitly excludes {country_name(code)}"
 
-    raw = str(item.get("country_eligibility") or item.get("global_eligibility") or item.get("kenya_eligibility") or "").casefold()
+    raw_value = item.get("country_eligibility") or item.get("global_eligibility")
+    if not raw_value and code == "KE":
+        raw_value = item.get("kenya_eligibility")
+    elif not raw_value and str(item.get("kenya_eligibility") or "").casefold() == "worldwide_eligible":
+        # A worldwide claim is region-neutral; every other legacy Kenya label is not.
+        raw_value = "worldwide_eligible"
+    raw = str(raw_value or "").casefold()
     declared_code = normalize_country_code(item.get("eligibility_country_code") or item.get("country_code"))
     if raw in ("worldwide_eligible", "worldwide_confirmed", "global_confirmed") or item.get("global_scope_verified") is True:
         return "WORLDWIDE_CONFIRMED", "medium", "the listing explicitly states it is open worldwide"
