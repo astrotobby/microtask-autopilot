@@ -16,21 +16,24 @@ from pathlib import Path
 from typing import Any
 
 try:
-    from microtask_monitor import db, opportunity_common as oc, policy, risk
+    from microtask_monitor import db, opportunity_common as oc, policy, risk, regions
 except ImportError:  # pragma: no cover
-    import db, opportunity_common as oc, policy, risk
+    import db, opportunity_common as oc, policy, risk, regions
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE_PATH = Path(os.environ.get("AUTOPILOT_PROFILE_PATH") or (ROOT / "microtask_monitor" / "profile.json"))
 
-KENYA_CONFIRMED = "KENYA_CONFIRMED"
+KENYA_CONFIRMED = "KENYA_CONFIRMED"                 # backwards-compatible default-region label
+COUNTRY_CONFIRMED = "COUNTRY_CONFIRMED"
 WORLDWIDE_CONFIRMED = "WORLDWIDE_CONFIRMED"
-KENYA_UNVERIFIED = "KENYA_UNVERIFIED"
-KENYA_UNSUPPORTED = "KENYA_UNSUPPORTED"
+KENYA_UNVERIFIED = "KENYA_UNVERIFIED"               # backwards-compatible default-region label
+COUNTRY_UNVERIFIED = "COUNTRY_UNVERIFIED"
+KENYA_UNSUPPORTED = "KENYA_UNSUPPORTED"             # backwards-compatible default-region label
+COUNTRY_UNSUPPORTED = "COUNTRY_UNSUPPORTED"
 EXPIRED = "EXPIRED"
 MANUAL_REVIEW_REQUIRED = "MANUAL_REVIEW_REQUIRED"
-CLASSES = (KENYA_CONFIRMED, WORLDWIDE_CONFIRMED, KENYA_UNVERIFIED, KENYA_UNSUPPORTED, EXPIRED,
-           MANUAL_REVIEW_REQUIRED)
+CLASSES = (KENYA_CONFIRMED, COUNTRY_CONFIRMED, WORLDWIDE_CONFIRMED, KENYA_UNVERIFIED, COUNTRY_UNVERIFIED,
+           KENYA_UNSUPPORTED, COUNTRY_UNSUPPORTED, EXPIRED, MANUAL_REVIEW_REQUIRED)
 
 _UNAVAILABLE = {"expired", "filled", "closed", "unavailable", "not_seen_since_last_review", "cancelled", "archived"}
 FEED_STALE_AFTER_DAYS = 14
@@ -46,33 +49,61 @@ def load_profile(path: Path = PROFILE_PATH) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- eligibility ----------------------
 def classify(item: dict[str, Any], caps: dict[str, dict[str, Any]] | None = None,
-             now: datetime | None = None) -> tuple[str, str, str]:
-    """Return (class, confidence, reason). Never infers Kenya eligibility from site accessibility."""
+             now: datetime | None = None, profile: dict[str, Any] | None = None) -> tuple[str, str, str]:
+    """Return (class, confidence, reason) for the selected country; unsupported or unknown never becomes eligible."""
     now = now or datetime.now(timezone.utc)
+    profile = profile if profile is not None else load_profile()
+    region = regions.active_region(profile)
+    country_code = region["country_code"]
     pid = item.get("platform_id")
     status = str(item.get("status") or "open").lower()
     deadline = oc.parse_time(item.get("deadline") or item.get("valid_through"))
     if status in _UNAVAILABLE or (deadline and deadline < now):
         return EXPIRED, "high", f"status '{status}'" if status in _UNAVAILABLE else "deadline has passed"
+
+    platform_record = (caps or policy.load_capabilities()).get(pid or "", {})
+    if country_code != "KE":
+        return regions.classify_listing(item, country_code, platform_record)
+
+    # Keep the established Kenya classifications stable for current users and old reports.
     if pid and policy.kenya_status(pid, caps) == "unsupported":
         return KENYA_UNSUPPORTED, "high", "the platform's official policy lists Kenya as unsupported"
-    raw = str(item.get("kenya_eligibility") or "")
+
+    allowed = regions.normalize_country_list(
+        item.get("allowed_countries") or item.get("country_codes") or item.get("countries")
+    )
+    if allowed:
+        cls, confidence, reason = regions.classify_listing(item, "KE", platform_record)
+        mapped = {COUNTRY_CONFIRMED: KENYA_CONFIRMED, COUNTRY_UNVERIFIED: KENYA_UNVERIFIED,
+                  COUNTRY_UNSUPPORTED: KENYA_UNSUPPORTED}
+        return mapped.get(cls, cls), confidence, reason
+
+    raw = str(item.get("kenya_eligibility") or item.get("country_eligibility") or item.get("global_eligibility") or "")
     table = {
         "kenya_explicitly_eligible": (KENYA_CONFIRMED, "high", "the listing's own country list includes Kenya"),
+        "country_explicitly_eligible": (COUNTRY_CONFIRMED, "high", "the listing explicitly names an eligible country"),
         "worldwide_eligible": (WORLDWIDE_CONFIRMED, "medium", "the listing states it is open worldwide"),
+        "worldwide_confirmed": (WORLDWIDE_CONFIRMED, "medium", "the listing states it is open worldwide"),
         "restricted_other_countries": (KENYA_UNSUPPORTED, "high", "the listing's country list does not include Kenya"),
         "restricted_for_user_location": (KENYA_UNSUPPORTED, "high", "restricted for the user's location"),
         "likely_restricted_check_listing": (MANUAL_REVIEW_REQUIRED, "low", "restriction wording found; read the listing"),
         "kenya_mentioned_verify_requirements": (KENYA_UNVERIFIED, "low", "Kenya/Africa mentioned in text; no explicit eligibility"),
         "kenya_eligibility_unspecified": (KENYA_UNVERIFIED, "low", "no country list or statement; not assumed eligible"),
-        "remote_scope_unclear_kenya_not_confirmed": (KENYA_UNVERIFIED, "low", "remote role with unclear country scope"),
+        "remote_scope_unclear_kenya_not_confirmed": (KENYA_UNVERIFIED, "low", "remote scope does not establish Kenya eligibility"),
         "location_not_established": (KENYA_UNVERIFIED, "low", "location not established"),
     }
     if raw in table:
         cls, conf, reason = table[raw]
-        if cls == KENYA_UNVERIFIED and item.get("entry_method") == "manual_review":
+        if cls in (KENYA_UNVERIFIED, COUNTRY_UNVERIFIED) and item.get("entry_method") == "manual_review":
             return MANUAL_REVIEW_REQUIRED, "low", "manually recorded without a stated region"
         return cls, conf, reason
+
+    # Structured global listings can explicitly confirm a region without using the legacy Kenya field.
+    cls, conf, reason = regions.classify_listing(item, "KE", platform_record)
+    mapped = {COUNTRY_CONFIRMED: KENYA_CONFIRMED, COUNTRY_UNVERIFIED: KENYA_UNVERIFIED,
+              COUNTRY_UNSUPPORTED: KENYA_UNSUPPORTED}
+    if cls != COUNTRY_UNVERIFIED or item.get("global_eligibility") == "worldwide_claim_requires_verification":
+        return mapped.get(cls, cls), conf, reason
     return MANUAL_REVIEW_REQUIRED, "low", "no usable eligibility data"
 
 
@@ -122,8 +153,9 @@ def qualification_gaps(req: dict[str, Any], profile: dict[str, Any]) -> list[str
 
 
 # ---------------------------------------------------------------- scoring -------------------------
-ELIGIBILITY_POINTS = {KENYA_CONFIRMED: 35, WORLDWIDE_CONFIRMED: 22, KENYA_UNVERIFIED: 6,
-                      MANUAL_REVIEW_REQUIRED: 4, KENYA_UNSUPPORTED: -50, EXPIRED: -60}
+ELIGIBILITY_POINTS = {KENYA_CONFIRMED: 35, COUNTRY_CONFIRMED: 35, WORLDWIDE_CONFIRMED: 22,
+                      KENYA_UNVERIFIED: 6, COUNTRY_UNVERIFIED: 6, MANUAL_REVIEW_REQUIRED: 4,
+                      KENYA_UNSUPPORTED: -50, COUNTRY_UNSUPPORTED: -50, EXPIRED: -60}
 
 
 def score(item: dict[str, Any], cls: str, req: dict[str, Any], caps: dict[str, dict[str, Any]] | None = None,
@@ -172,9 +204,9 @@ def score(item: dict[str, Any], cls: str, req: dict[str, Any], caps: dict[str, d
 
 
 def priority_for(score_value: int, cls: str) -> str:
-    if cls in (EXPIRED, KENYA_UNSUPPORTED):
+    if cls in (EXPIRED, KENYA_UNSUPPORTED, COUNTRY_UNSUPPORTED):
         return "low_or_unrelated"
-    if score_value >= 60 and cls in (KENYA_CONFIRMED, WORLDWIDE_CONFIRMED):
+    if score_value >= 60 and cls in (KENYA_CONFIRMED, COUNTRY_CONFIRMED, WORLDWIDE_CONFIRMED):
         return "high_review"
     if score_value >= 35:
         return "medium_review"
@@ -193,12 +225,24 @@ def _norm_title(title: str) -> str:
 def enrich(item: dict[str, Any], caps=None, profile=None, now: datetime | None = None) -> dict[str, Any]:
     """Return the structured record stored for an opportunity."""
     now = now or datetime.now(timezone.utc)
+    profile = profile if profile is not None else load_profile()
+    region = regions.active_region(profile)
     text = " ".join(str(item.get(k) or "") for k in ("title", "summary"))
     req = extract_requirements(text + " " + " ".join(str(s) for s in (item.get("skills") or [])))
-    cls, conf, reason = classify(item, caps, now)
+    cls, conf, reason = classify(item, caps, now, profile)
     sc, breakdown = score(item, cls, req, caps, profile, now)
     risk_result = risk.assess(item)
+    eligibility_value = regions.eligibility_score(cls)
     breakdown["risk"] = risk_result
+    breakdown["scores"] = {
+        "relevance": sc,
+        "trust": risk_result.get("trust_score"),
+        "eligibility": eligibility_value,
+    }
+    breakdown["region"] = {
+        "country_code": region["country_code"], "country_name": region["country_name"],
+        "currency": region["currency"], "timezone": region["timezone"],
+    }
     return {
         "url": canonical_url(item["url"]), "platform_id": item.get("platform_id"),
         "external_id": item.get("external_id"), "eligibility_class": cls,
