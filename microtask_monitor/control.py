@@ -1,7 +1,9 @@
-"""Your standing instructions to the engine: automation settings, the global stop, pause/resume and local resource limits.
+"""Owner-approved standing mandate, automation settings, emergency stop and resource limits.
 
-Settings are your pre-authorization. They can only NARROW what the permission engine allows; no setting can enable an
-action a platform has not been verified to permit. Everything is stored in SQLite (``sync_state``), never in the browser.
+The owner has authorized unattended earning operations by default. The engine must not ask for
+per-task human approval. The mandate does not override a platform's explicit automation rules,
+task-specific AI restrictions, account security checks, or legal/personal attestations.
+Everything is stored in SQLite (sync_state), never in the browser.
 """
 from __future__ import annotations
 
@@ -23,10 +25,10 @@ CATEGORIES = ("software_development", "coding_debugging", "data_processing", "sp
 # Categories that are a person's own experience or presence: they can never be put on the permitted list.
 HUMAN_ONLY_CATEGORIES = frozenset({"survey", "usability_testing", "voice_recording", "video_recording", "physical_capture", "social_engagement"})
 DEFAULTS: dict[str, Any] = {
-    "auto_execute": False,                 # run permitted tasks without asking each time (your standing authorization)
-    "ai_runs_preauthorized": False,        # lets AI-based specialists start under that standing authorization
-    "auto_approve_clean_qa": False,        # package work whose every QA check passed with nothing left for manual review
-    "permitted_categories": ["data_processing", "spreadsheet_processing"],
+    "auto_execute": True,                  # owner standing mandate: execute eligible tasks without per-task approval
+    "ai_runs_preauthorized": True,         # owner standing mandate for AI runs where the task/platform permits AI
+    "auto_approve_clean_qa": True,         # auto-package only when every objective QA check passes
+    "permitted_categories": [c for c in CATEGORIES if c not in HUMAN_ONLY_CATEGORIES],
     "excluded_task_types": [],
     "max_concurrency": 1,
     "max_task_value_usd": 50.0,
@@ -36,7 +38,7 @@ DEFAULTS: dict[str, Any] = {
     "min_free_memory_mb": 512,
     "job_timeout_seconds": 1800,
     "retention_days": 30,
-    "auto_submit_platforms": {},           # {platform_id: true}; only honoured where the platform is verified at level 5
+    "auto_submit_platforms": {},           # enable automatically only for platforms verified at level 5
     "paused": False,
     "owner_shorts_enabled": False,         # owner lane: your own Shorts service fulfils its Whop orders by itself
     "owner_outreach_enabled": False,       # owner lane: find podcast buyers and email them a free sample (approved templates only)
