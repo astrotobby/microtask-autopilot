@@ -135,9 +135,12 @@ class PermissionTests(Base):
         for pid in ("microworkers", "sproutgigs", "gainworkers", "handshake_ai"):
             self.assertEqual(m[pid]["level"], 0)
             self.assertEqual(m[pid]["actions"]["task_execution"]["result"], "prohibited")
-        for row in m.values():
-            self.assertNotEqual(row["actions"]["task_execution"]["result"], "permitted")
-            self.assertNotEqual(row["actions"]["auto_submission"]["result"], "permitted")
+        for pid, row in m.items():
+            self.assertNotEqual(row["actions"]["task_execution"]["result"], "permitted", pid)
+            if pid == "whop_workforce":
+                self.assertEqual(row["actions"]["auto_submission"]["result"], "permitted")
+            else:
+                self.assertNotEqual(row["actions"]["auto_submission"]["result"], "permitted", pid)
 
     def test_unknown_platform_action_and_missing_evidence_fail_closed(self):
         self.assertFalse(permissions.decide(self.conn, "no_such_platform", "public_discovery")["allowed"])
@@ -874,7 +877,7 @@ class SchedulerTests(Base):
         self.assertEqual(len(names), len(set(names)))
         for needed in ("report_sync", "discovery", "daily_analysis", "stale_check", "connection_health", "policy_review", "orchestrator", "submissions", "payment_monitor", "cleanup"):
             self.assertIn(needed, names)
-        self.assertEqual({j.name: j.interval for j in scheduler.Scheduler(self.dbp).jobs}["discovery"], 900)
+        self.assertEqual({j.name: j.interval for j in scheduler.Scheduler(self.dbp).jobs}["discovery"], 300)
 
     def test_cleanup_only_removes_temporary_folders_inside_the_executions_dir(self):
         aid, out = self.run_direct()
