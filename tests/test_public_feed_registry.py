@@ -16,13 +16,14 @@ class PublicFeedRegistryTests(unittest.TestCase):
     def test_expanded_public_sources_are_registered(self):
         expected = {
             "weworkremotely_customer_support", "weworkremotely_backend",
-            "remoteok_python", "jobicy_data_annotation", "jobicy_python"
+            "remoteok_python", "jobicy_data_annotation", "jobicy_python", "jobicy_marketing"
         }
         self.assertTrue(expected.issubset(self.by_id))
+        self.assertNotIn("weworkremotely_sales_marketing", self.by_id)
 
     def test_new_sources_use_public_https_endpoints_and_attribution(self):
         for feed_id in ("weworkremotely_customer_support", "weworkremotely_backend",
-                        "remoteok_python", "jobicy_data_annotation", "jobicy_python"):
+                        "remoteok_python", "jobicy_data_annotation", "jobicy_python", "jobicy_marketing"):
             feed = self.by_id[feed_id]
             self.assertTrue(feed["url"].startswith("https://"))
             self.assertTrue(feed.get("attribution"))
@@ -30,7 +31,7 @@ class PublicFeedRegistryTests(unittest.TestCase):
             self.assertTrue(feed.get("respect_robots", True))
 
     def test_jobicy_feeds_enforce_provider_shared_request_spacing(self):
-        for feed_id in ("jobicy_data_annotation", "jobicy_python"):
+        for feed_id in ("jobicy_data_annotation", "jobicy_python", "jobicy_marketing"):
             feed = self.by_id[feed_id]
             self.assertGreaterEqual(feed["host_rate_limit_seconds"], 1.0)
             self.assertEqual(feed["rate_limit_seconds"], 3600)
