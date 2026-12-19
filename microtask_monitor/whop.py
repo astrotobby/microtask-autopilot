@@ -312,7 +312,9 @@ def upload_output_files(conn, store, paths: list[Path], http: Http = http_json,
                               {"Authorization": f"Bearer {api_key}", "Api-Version-Date": API_VERSION},
                               {"filename": path.name, "visibility": "private"})
         if status not in (200, 201):
-            msg = record.get("message") or (record.get("error") or {}).get("message") or record.get("error") or "file creation rejected"
+            error = record.get("error")
+            detail = error.get("message") if isinstance(error, dict) else error
+            msg = record.get("message") or detail or "file creation rejected"
             raise WhopError(f"Whop file record could not be created ({status}): {ss.redact(str(msg))[:180]}")
         file = record.get("data") if isinstance(record.get("data"), dict) else record
         file_id, upload_url, upload_headers = file.get("id"), file.get("upload_url"), file.get("upload_headers") or {}
