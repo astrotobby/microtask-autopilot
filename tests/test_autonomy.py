@@ -83,6 +83,21 @@ class AutonomousReadinessTests(unittest.TestCase):
         self.assertIn("Kenya eligibility is not directly evidenced and explicitly confirmed", result["reasons"])
         self.assertIn("Kenya-compatible payout route is not directly evidenced", result["reasons"])
 
+    def test_bounty_workflow_does_not_require_a_job_application_stage(self):
+        required = autonomy.WORKFLOW_STAGES["bounty"]
+        rec = {"autonomous_earning": {"workflow": "bounty",
+               "stages": {stage: "permitted" for stage in required}}}
+        result = autonomy.evaluate("demo", rec)
+        self.assertEqual(result["workflow"], "bounty")
+        self.assertNotIn("application_submission", result["stages"])
+        self.assertIn("task_acceptance", result["stages"])
+        self.assertIn("evidence_submission", result["stages"])
+
+    def test_unknown_workflow_fails_closed(self):
+        result = autonomy.evaluate("demo", {"autonomous_earning": {"workflow": "instant-withdrawal"}})
+        self.assertFalse(result["eligible"])
+        self.assertIn("unknown autonomous earning workflow: instant-withdrawal", result["reasons"])
+
     def test_api_exposes_blocked_readiness_without_contacting_platforms(self):
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "autopilot.sqlite3"
