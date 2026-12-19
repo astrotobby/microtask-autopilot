@@ -30,7 +30,7 @@ DEFAULTS: dict[str, Any] = {
     "auto_approve_clean_qa": True,         # auto-package only when every objective QA check passes
     "permitted_categories": [c for c in CATEGORIES if c not in HUMAN_ONLY_CATEGORIES],
     "excluded_task_types": [],
-    "max_concurrency": 1,
+    "max_concurrency": 4,
     "max_task_value_usd": 50.0,
     "min_hourly_rate_usd": 0.0,
     "max_daily_execution_minutes": 240,
@@ -61,6 +61,15 @@ class ControlError(ValueError):
 
 def settings(conn) -> dict[str, Any]:
     saved = db.get_state(conn, "autonomy_settings", {}) or {}
+    # The previous release defaulted to a single worker. The owner has now explicitly asked for
+    # concurrent execution, so migrate only the legacy default (1) to the four-worker ceiling.
+    # Any non-default custom value is preserved; the migration marker makes this one-time.
+    if not db.get_state(conn, "autonomy_parallelism_v2_migrated", False):
+        if "max_concurrency" not in saved or saved.get("max_concurrency") == 1:
+            saved["max_concurrency"] = 4
+        with db.tx(conn):
+            db.set_state(conn, "autonomy_settings", saved)
+            db.set_state(conn, "autonomy_parallelism_v2_migrated", True)
     return {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
 
 

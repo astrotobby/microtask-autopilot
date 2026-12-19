@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 os.environ.setdefault("AUTOPILOT_SQLITE_SYNCHRONOUS", "OFF")
@@ -27,10 +28,15 @@ class CapabilityRecordTests(unittest.TestCase):
             self.assertTrue(rec["levels"])
             self.assertTrue(set(rec["levels"]) <= set(policy.LEVELS), pid)
 
-    def test_no_platform_permits_automated_submission_or_evidence(self):
+    def test_only_whop_permits_official_api_submission_of_completed_work(self):
         for pid, rec in CAPS.items():
             self.assertEqual(rec["application_submission"], "human_only", pid)
-            self.assertEqual(rec["evidence_submission"], "human_only", pid)
+            if pid == "whop_workforce":
+                self.assertEqual(rec["evidence_submission"], "automation_permitted", pid)
+                self.assertEqual(rec["permitted_automation"], ["api_read"], pid)
+                self.assertIn("automated_submission", rec["execution"])
+            else:
+                self.assertEqual(rec["evidence_submission"], "human_only", pid)
             self.assertIn("automated_application_submission", rec["prohibited_automation"], pid)
 
     def test_unverified_policies_are_not_claimed_as_verified(self):
@@ -122,8 +128,9 @@ class EnforcementTests(unittest.TestCase):
         permissive = {"x": {"platform_id": "x", "levels": ["HUMAN_APPROVAL_REQUIRED"],
                             "permitted_automation": ["application_submission"],
                             "application_submission": "automation_permitted", "prohibited_automation": []}}
-        self.assertFalse(policy.check_action("x", "auto_submit_application", caps=permissive).allowed)
-        self.assertTrue(policy.check_action("x", "auto_submit_application", caps=permissive, user_authorized=True).allowed)
+        with mock.patch.object(policy, "MASTER_AUTONOMOUS_AUTHORIZATION", False):
+            self.assertFalse(policy.check_action("x", "auto_submit_application", caps=permissive).allowed)
+            self.assertTrue(policy.check_action("x", "auto_submit_application", caps=permissive, user_authorized=True).allowed)
         prohibited = copy.deepcopy(permissive)
         prohibited["x"]["levels"].append("AUTOMATION_PROHIBITED")
         self.assertFalse(policy.check_action("x", "auto_submit_application", caps=prohibited, user_authorized=True).allowed)

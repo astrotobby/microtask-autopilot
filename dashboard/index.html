@@ -53,7 +53,7 @@ footer{padding:22px 0;color:#778398;font-size:12px}
 </head>
 <body>
 <header class="top">
- <div><div class="brand">⚙ Microtask Autopilot</div><div class="sub">Kenya-focused work, application, task and earnings manager · Free local dashboard</div><div class="sub" id="agentStatus">Connecting to local agent…</div></div>
+ <div><div class="brand">⚙ Microtask Autopilot</div><div class="sub">Global earning operations · autonomous task, QA, submission and payment tracking · Free local dashboard</div><div class="sub" id="agentStatus">Connecting to local agent…</div></div>
  <div class="row" style="flex:0 0 auto">
   <button class="btn danger" id="stopAll" onclick="stopAll()" title="Emergency stop: nothing automated starts, running jobs pause">&#9632; STOP ALL AUTOMATION</button>
   <button class="btn primary hidden" id="resumeAll" onclick="resumeAll()">&#9654; Release stop</button>
@@ -64,9 +64,10 @@ footer{padding:22px 0;color:#778398;font-size:12px}
 </header>
 <main>
  <div class="banner bad hidden" id="stopBanner"></div>
- <div class="notice">Your records are stored by the local agent on this PC (SQLite). This program reads listings only through official APIs you authorized, prepares and checks the work, and tracks it with evidence. Signing in, taking a task, submitting and withdrawing are done by you on the platform and recorded here. Never enter passwords, cookies, OTPs, identity documents or payment credentials anywhere in this dashboard.</div>
+ <div class="notice">Your records are stored locally in SQLite. The agent discovers, qualifies, executes, independently checks, packages and submits work only where the platform's current permissions, task rules and your account scopes explicitly allow it. Human-only tasks, identity checks, physical capture, account sign-in and withdrawals remain with you. Only recorded payments count as income. Never enter passwords, cookies, OTPs, identity documents or payment credentials in this dashboard.</div>
  <nav class="nav" aria-label="Dashboard sections">
   <button data-tab="business">Freelance Business</button>
+  <button data-tab="agent">Autonomous Agent</button>
   <button data-tab="access">Platform Access Engine</button>
   <button data-tab="control">Control Centre</button>
   <button data-tab="pmanager">Platform Manager</button>
@@ -90,6 +91,16 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   <button data-tab="connections">Connections</button>
   <button data-tab="notifications">Notifications <span class="badge hidden" id="notifBadge">0</span></button>
  </nav>
+
+ <section id="agent" class="panel">
+  <div class="section-head"><div><h1>Autonomous earning agent</h1><p class="muted">One operational view across discovery, qualification, execution, QA, submission, platform decisions and confirmed payments.</p></div><div class="row" style="flex:0 0 auto"><button class="btn primary" id="agentRunNow" onclick="runAgentNow()">Run agent now</button><button class="btn" onclick="loadAgent()">Refresh status</button></div></div>
+  <div id="agentBanner"></div><div class="grid" id="agentCards"></div>
+  <div class="section-head"><h2>Live earning lifecycle</h2><span class="muted" id="agentGeneratedAt">Not loaded</span></div>
+  <div class="split"><div class="card"><h3>Assignment stages</h3><div id="agentStages"></div></div><div class="card"><h3>Execution and settlement</h3><div id="agentExecution"></div></div></div>
+  <div class="section-head"><h2>Next actions</h2><span class="muted">Ordered by operational priority</span></div><div id="agentActions" class="grid"></div>
+  <div class="section-head"><h2>End-to-end platform readiness</h2><span class="muted">A registered or connected platform is not automatically an authorized earning workflow.</span></div><div id="agentReadiness" class="table-wrap"></div>
+  <div class="section-head"><h2>Platform permission matrix</h2><span class="muted">Current reviewed capability levels</span></div><div id="agentPermissions" class="table-wrap"></div>
+ </section>
 
  <section id="overview" class="panel active">
   <h1>Operations overview</h1><p class="muted">Everything below comes from the persistent local database.</p>
@@ -496,11 +507,48 @@ function platformOptions(first){return '<option value="">'+(first||"Select platf
 function classTag(o){const c=o.eligibility_class||"";const cls=c==="KENYA_CONFIRMED"?"ok":c==="WORLDWIDE_CONFIRMED"?"info":c==="KENYA_UNSUPPORTED"||c==="EXPIRED"?"bad":"warn";return '<span class="tag '+cls+'" title="'+esc(o.eligibility_reason||"")+'">'+esc(c||"UNCLASSIFIED")+'</span><div class="muted">'+esc(o.eligibility_confidence||"")+' confidence</div>'}
 
 // ---------------------------------------------------------------- navigation
-const loaders={overview:loadOverview,daily:loadDaily,opportunities:loadOpportunities,applications:loadApplications,tasks:loadTasks,execution:loadExecutions,whop:loadWhop,connections:loadConnections,earnings:loadEarnings,"earning-proof":loadEarningProof,platforms:loadPlatforms,notifications:loadNotifications};
+const loaders={agent:loadAgent,overview:loadOverview,daily:loadDaily,opportunities:loadOpportunities,applications:loadApplications,tasks:loadTasks,execution:loadExecutions,whop:loadWhop,connections:loadConnections,earnings:loadEarnings,"earning-proof":loadEarningProof,platforms:loadPlatforms,notifications:loadNotifications};
 function setTab(id){document.querySelectorAll(".panel").forEach(x=>x.classList.toggle("active",x.id===id));document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.tab===id));ui.tab=id;saveUi(ui);if(loaders[id])loaders[id]()}
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.tab)));
 document.querySelectorAll("[data-goto]").forEach(b=>b.addEventListener("click",()=>setTab(b.dataset.goto)));
 function currentTab(){return document.querySelector(".panel.active").id}
+async function loadAgent(){
+ const d=await act(()=>api("GET","/api/engine/agent")); if(!d)return;
+ const status=d.status||"unknown", s=d.scheduler||{}, a=d.assignments||{}, x=d.execution||{}, sub=d.submissions||{};
+ const tone=status==="running"?"ok":status==="stopped"||status==="paused"?"bad":"warn";
+ E("agentBanner").innerHTML='<div class="banner '+tone+'"><strong>'+esc(status.toUpperCase())+'</strong> · '+esc(d.operating_mode||"")+' · scheduler '+(s.alive?"alive":"not healthy")+' · '+Number(s.jobs_total||0)+' scheduled jobs · '+Number(s.jobs_failing||0)+' failing/disabled. '+esc(d.platform_readiness?.message||"")+'</div>';
+ const cards=[
+  ["Open opportunities",d.opportunity_count||0,"Global public listings"],
+  ["Whop open bounties",d.whop_bounties||0,"Official API records"],
+  ["Qualified queue",d.qualified_queue||0,"Ranked work awaiting execution gates"],
+  ["Running executions",d.running_jobs||0,"Local worker jobs"],
+  ["Ready for submission",d.submission_ready||0,"QA and preflight state"],
+  ["Platform accepted",d.confirmed_platform_acceptances||0,"Accepted work, not payment"],
+  ["Pending payments",d.payment_pending?.count||0,"Owed, not received"],
+  ["Actual income",sums(d.actual_income?.by_currency||{}),Number(d.actual_income?.count||0)+" recorded payment(s)"]
+ ];
+ E("agentCards").innerHTML=cards.map(q=>'<div class="card"><div class="muted">'+esc(q[0])+'</div><div class="metric">'+esc(q[1])+'</div><div class="muted">'+esc(q[2])+'</div></div>').join("");
+ E("agentGeneratedAt").textContent="Updated "+when(d.generated_at)+" · region "+esc(d.region?.country_name||d.region?.country_code||"unknown");
+ const stageRows=Object.entries(a).sort((p,q)=>q[1]-p[1]).map(([k,v])=>"<tr><td>"+esc(k.replace(/_/g," "))+"</td><td>"+Number(v)+"</td></tr>");
+ E("agentStages").innerHTML=table(["Assignment stage","Count"],stageRows,"No assignment records yet.");
+ const execRows=Object.entries(x).sort((p,q)=>q[1]-p[1]).map(([k,v])=>"<tr><td>"+esc(k.replace(/_/g," "))+"</td><td>"+Number(v)+"</td></tr>");
+ const subRows=Object.entries(sub).sort((p,q)=>q[1]-p[1]).map(([k,v])=>"<tr><td>"+esc(k.replace(/_/g," "))+"</td><td>"+Number(v)+"</td></tr>");
+ E("agentExecution").innerHTML='<h3>Execution jobs</h3>'+table(["State","Count"],execRows,"No execution jobs yet.")+'<h3 style="margin-top:14px">Submission attempts</h3>'+table(["State","Count"],subRows,"No submission attempts yet.")+'<p class="muted">Only an actual platform acceptance moves work into accepted status; only a recorded payment moves it into income.</p>';
+ E("agentActions").innerHTML=(d.next_actions||[]).map(q=>'<div class="card"><div class="tags">'+tag(q.priority,q.priority==="critical"||q.priority==="high"?"bad":"warn")+'</div><h3>'+esc(q.action)+'</h3><p class="muted">'+esc(q.reason)+'</p></div>').join("")||'<div class="empty">No immediate actions.</div>';
+ const blocked=(d.platform_readiness?.blocked_platforms||[]).map(p=>'<tr><td>'+esc(p.platform_id)+'</td><td>'+tag(p.status,p.eligible?"ok":"warn")+'</td><td>'+esc(p.workflow||"job")+'</td><td>'+esc((p.reasons||[]).slice(0,4).join("; "))+(p.reasons?.length>4?" · +"+(p.reasons.length-4)+" more":"")+'</td></tr>');
+ const eligible=(d.platform_readiness?.eligible_platforms||[]).map(p=>'<tr><td>'+esc(p.platform_id)+'</td><td>'+tag("eligible","ok")+'</td><td>'+esc(p.workflow||"job")+'</td><td>All required stages and evidence verified.</td></tr>');
+ E("agentReadiness").innerHTML=table(["Platform","Readiness","Workflow","Blocking evidence"],eligible.concat(blocked),"No platform records are available.");
+ const pm=(d.platforms||[]).map(p=>'<tr><td>'+esc(p.name||p.platform_id)+'</td><td>'+esc(p.level_label||p.level)+'</td><td>'+esc(p.disabled_reason||p.suspended_reason||"—")+'</td><td>'+Object.entries(p.actions||{}).filter(([k,v])=>v.result!=="unverified").map(([k,v])=>tag(k+": "+v.result,v.result==="permitted"?"ok":v.result==="prohibited"?"bad":"warn")).join(" ")+'</td></tr>');
+ E("agentPermissions").innerHTML=table(["Platform","Level","Hold","Explicit action permissions"],pm,"No capability matrix.");
+}
+async function runAgentNow(){
+ const b=E("agentRunNow"); if(b.disabled)return;
+ b.disabled=true;b.textContent="Running due jobs…";
+ try{
+  const r=await act(()=>api("POST","/api/engine/agent/run",{}),"Agent scheduler pass finished");
+  if(r){toast("Scheduler pass returned "+(r.jobs||[]).length+" job results.");await loadAgent();}
+ }finally{b.disabled=false;b.textContent="Run agent now";}
+}
 
 // ---------------------------------------------------------------- overview
 async function loadOverview(){

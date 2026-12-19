@@ -26,9 +26,9 @@ from datetime import date, datetime, timezone
 from typing import Any
 
 try:
-    from microtask_monitor import db, policy
+    from microtask_monitor import db, policy, regions
 except ImportError:  # pragma: no cover
-    import db, policy
+    import db, policy, regions
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -102,8 +102,10 @@ def derive(record: dict[str, Any], today: date | None = None) -> dict[str, Any]:
     url = api.get("url") or next((u for u in (record.get("policy_urls") or []) if _https(u)), None)
     clause = review.get("automation_clause")
     disabled = None
-    if (record.get("country_eligibility") or {}).get("kenya") == "unsupported":
-        disabled = "Kenya is listed as unsupported by this platform"
+    active = regions.active_region()
+    region_status = regions.platform_country_status(record, active["country_code"])
+    if region_status == "unsupported":
+        disabled = f"{active['country_name']} is listed as unsupported by this platform"
     a: dict[str, dict[str, Any]] = {}
 
     public_ok = "PUBLIC_DISCOVERY_ALLOWED" in levels and "opportunity_discovery" not in prohibited
@@ -145,9 +147,13 @@ def derive(record: dict[str, Any], today: date | None = None) -> dict[str, Any]:
         if ev["state"] == "prohibited":
             a[action] = _entry("prohibited", ev.get("source_url"), ev.get("notes") or "Recorded prohibition", ev.get("scope"), ev.get("verified_at"),
                                why=ev.get("notes") or "A prohibition is recorded for this capability")
-        elif action == "auto_submission" and a["task_execution"]["result"] != "permitted":
-            a[action] = {**a[action], "why": "Submission evidence exists, but automated execution is not permitted, so nothing can be submitted automatically"}
-        else:
+        elif ev["state"] == "allowed":
+            # A per-user evidence entry cannot broaden the platform's reviewed submission policy.
+            # The only exception is a platform record with its own explicit submission clause.
+            if action == "auto_submission" and (
+                record.get("evidence_submission") != "automation_permitted" or not sub_block
+            ):
+                continue
             a[action] = _entry("permitted", ev.get("source_url"), ev.get("clause"), ev.get("scope"), ev.get("verified_at"))
     if a["public_discovery"]["result"] == "permitted" or a["account_monitoring"]["result"] == "permitted":
         a["task_preparation"] = _entry("permitted", url or a["public_discovery"]["evidence_url"] or a["account_monitoring"]["evidence_url"],

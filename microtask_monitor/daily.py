@@ -19,9 +19,9 @@ from pathlib import Path
 from typing import Any
 
 try:
-    from microtask_monitor import db, intelligence as ig, notify, opportunity_common as oc, policy
+    from microtask_monitor import db, intelligence as ig, notify, opportunity_common as oc, policy, regions
 except ImportError:  # pragma: no cover
-    import db, intelligence as ig, notify, opportunity_common as oc, policy
+    import db, intelligence as ig, notify, opportunity_common as oc, policy, regions
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORMS_PATH = ROOT / "microtask_monitor" / "platforms.json"
@@ -42,7 +42,7 @@ MAX_NEW_ALERTS = 5          # individual "new opportunity" alerts per analysis; 
 PLATFORM_PRIORITY = ["opentrain_ai", "afterquery", "braintrust", "clickworker", "atlas_capture", "handshake_ai",
                      "microworkers", "rapidworkers", "sproutgigs", "gainworkers", "reworkio", "mindrift"]
 PRIORITY_BONUS = {pid: max(0, 10 - i) for i, pid in enumerate(PLATFORM_PRIORITY)}
-SUITABLE_CLASSES = (ig.KENYA_CONFIRMED, ig.WORLDWIDE_CONFIRMED)
+SUITABLE_CLASSES = (ig.KENYA_CONFIRMED, ig.COUNTRY_CONFIRMED, ig.WORLDWIDE_CONFIRMED)
 # Skill groups the user actually has (profile.json). The two generic AI-training groups are NOT enough on their own:
 # nearly every OpenTrain posting mentions "AI training" in boilerplate, so a role must match your skills in its TITLE/tags.
 CORE_GROUPS = {"python", "javascript", "backend_fullstack", "web_development", "ai_assisted_coding", "ai_automation",
@@ -108,6 +108,9 @@ def candidate_from_row(row: dict[str, Any]) -> dict[str, Any]:
         "unestablished_tools": sorted({m.lower() for m in UNESTABLISHED_TOOLS_RX.findall(str(row.get("title") or "") + " " + (row.get("summary") or "")[:300])}
                                       | {m.group(0).lower() for m in UNESTABLISHED_LANG_RX.finditer(str(row.get("title") or ""))}),
         "requirements": req, "gaps": breakdown.get("qualification_gaps") or [],
+        "trust_score": (breakdown.get("scores") or {}).get("trust", (breakdown.get("risk") or {}).get("trust_score")),
+        "eligibility_score": (breakdown.get("scores") or {}).get("eligibility"),
+        "region": breakdown.get("region") or regions.active_region(ig.load_profile()),
         "cost_flags": oc.find_cost_flags(text), "equipment": row.get("equipment"),
         "published": row.get("published"), "first_seen": row.get("first_seen_utc"), "last_verified": row.get("last_verified_utc"),
         "countries": raw.get("countries") or [], "base_score": row.get("relevance_score") or 0,
@@ -151,7 +154,7 @@ def exclusion_reasons(c: dict[str, Any], now: datetime) -> list[str]:
 
 def daily_score(c: dict[str, Any], caps: dict[str, dict[str, Any]], now: datetime) -> tuple[int, dict[str, Any]]:
     parts: dict[str, Any] = {}
-    parts["eligibility"] = 30 if c["eligibility_class"] == ig.KENYA_CONFIRMED else 18 if c["eligibility_class"] == ig.WORLDWIDE_CONFIRMED else 0
+    parts["eligibility"] = 30 if c["eligibility_class"] in (ig.KENYA_CONFIRMED, ig.COUNTRY_CONFIRMED) else 18 if c["eligibility_class"] == ig.WORLDWIDE_CONFIRMED else 0
     title_groups = set(c["title_skills"])
     summary_only = set(c["skills"]) - title_groups
     parts["skills"] = min(28, 10 * len(title_groups & CORE_GROUPS) + 4 * len(title_groups - CORE_GROUPS) + 2 * len(summary_only))
@@ -167,6 +170,8 @@ def daily_score(c: dict[str, Any], caps: dict[str, dict[str, Any]], now: datetim
         parts["compensation_note"] = "unusually high advertised pay: no credit, verify manually"
     pv = (caps.get(c.get("platform_id") or "", {}).get("payment_verification") or {}).get("status")
     parts["verified_payment_route"] = 6 if pv == "documented" else 0
+    # Trust remains a separate visible signal in each record; it does not distort the
+    # established relevance/fit ranking until the user explicitly configures a weight.
     gaps = len(c["gaps"])
     years = (c["requirements"] or {}).get("min_years_experience") or 0
     parts["realistic_entry"] = max(-10, 10 - 6 * gaps - (6 if years >= 3 else 0))
@@ -179,16 +184,25 @@ def daily_score(c: dict[str, Any], caps: dict[str, dict[str, Any]], now: datetim
 
 
 def _evidence(c: dict[str, Any]) -> str:
+    region = regions.active_region(ig.load_profile())
     base = f"{c['eligibility_class']} ({c.get('eligibility_confidence') or 'n/a'} confidence): {c.get('eligibility_reason') or ''}"
+    country_codes = regions.normalize_country_list(c["countries"])
     if c["countries"]:
-        base += f" Country list has {len(c['countries'])} entries" + (" including KE." if "KE" in c["countries"] else ".")
+        base += f" Country list has {len(c['countries'])} entries" + (
+            f" including {region['country_code']}." if region["country_code"] in country_codes else "."
+        )
     return base
 
 
 def snapshot(c: dict[str, Any], score: int, parts: dict[str, Any], caps, names) -> dict[str, Any]:
     pid = c.get("platform_id")
-    pv = (caps.get(pid or "", {}).get("payment_verification") or {})
+    platform_record = caps.get(pid or "", {})
+    pv = (platform_record.get("payment_verification") or {})
     req = c["requirements"] or {}
+    region = c.get("region") or regions.active_region(ig.load_profile())
+    payout_match = regions.payout_compatibility(
+        platform_record, regions.owner_payout_methods(), code=region.get("country_code")
+    )
     assessments = sorted(set(req.get("application_requirements") or []) & ASSESSMENT_LABELS)
     return {
         "url": c["url"], "apply_url": c["apply_url"], "title": c["title"], "summary": c["summary"][:300],
@@ -197,6 +211,10 @@ def snapshot(c: dict[str, Any], score: int, parts: dict[str, Any], caps, names) 
         "compensation": c.get("payment_text") or "Not disclosed", "payment_usd_per_hour": c.get("payment_usd_per_hour"),
         "payment_flagged": c["payment_flagged"],
         "payment_method": pv.get("note") if pv.get("status") == "documented" else "not verified",
+        "payout_compatibility": payout_match,
+        "region": region,
+        "trust_score": c.get("trust_score"),
+        "eligibility_score": c.get("eligibility_score"),
         "eligibility": {"class": c["eligibility_class"], "confidence": c.get("eligibility_confidence"),
                         "reason": c.get("eligibility_reason"), "evidence": _evidence(c)},
         "skills": c["skills"], "requirements": req, "assessments": assessments,
@@ -230,13 +248,15 @@ def build_sections(candidates: list[dict[str, Any]], caps, now: datetime, new_af
     ranked.sort(key=lambda t: (-t[0], t[1]["platform_priority_rank"] or 99, t[1]["title"].lower()))
     entries = [dict(s, is_new=n) for _, s, n in ranked]
     shortlist = entries[:SHORTLIST_SIZE]
+    country_confirmed = [e for e in entries if e["eligibility"]["class"] in (ig.KENYA_CONFIRMED, ig.COUNTRY_CONFIRMED)][:SHORTLIST_SIZE]
     return {
         "top5": shortlist[:TOP_N], "shortlist": shortlist,
+        "country_confirmed": country_confirmed,
         "kenya_confirmed": [e for e in entries if e["eligibility"]["class"] == ig.KENYA_CONFIRMED][:SHORTLIST_SIZE],
         "worldwide_confirmed": [e for e in entries if e["eligibility"]["class"] == ig.WORLDWIDE_CONFIRMED][:SHORTLIST_SIZE],
         "new": [e for e in entries if e["is_new"]][:SHORTLIST_SIZE],
         "suitable_count": len(entries), "candidate_count": len(candidates), "excluded": excluded,
-        "message": None if entries else "No suitable opportunities today: nothing open, Kenya- or worldwide-confirmed, fee-free and matching your skills.",
+        "message": None if entries else "No suitable opportunities today: none are open, country- or worldwide-confirmed, fee-free and skill-matched.",
     }
 
 
@@ -252,16 +272,18 @@ def platform_coverage(candidates: list[dict[str, Any]], sections: dict[str, Any]
         if e["platform_id"]:
             suit_by[e["platform_id"]] = suit_by.get(e["platform_id"], 0) + 1
     out = []
+    region = regions.active_region(ig.load_profile())
+    country_name = region["country_name"] or region["country_code"]
     for i, pid in enumerate(PLATFORM_PRIORITY, 1):
         cap = caps.get(pid, {})
         levels = cap.get("levels", ["UNVERIFIED"])
         automated = "DOCUMENTED_API_ALLOWED" in levels or "PUBLIC_DISCOVERY_ALLOWED" in levels
-        restricted = cap.get("country_eligibility", {}).get("kenya") == "unsupported"
+        restricted = regions.platform_country_status(cap, region["country_code"]) == "unsupported"
         out.append({"rank": i, "platform_id": pid, "name": names.get(pid, {}).get("name", pid),
                     "discovery": "automated public discovery" if automated else "none (manual review only)",
                     "open_listings": open_by.get(pid, 0), "in_shortlist": suit_by.get(pid, 0),
                     "manual_check_url": (cap.get("policy_urls") or [names.get(pid, {}).get("official_url")])[0],
-                    "action": ("Restricted for Kenya: do not apply" if restricted else
+                    "action": (f"Restricted for {country_name}: do not apply" if restricted else
                                "Shortlisted from automated discovery" if automated else
                                "No permitted automated discovery: check this platform yourself today")})
     return out
@@ -314,25 +336,26 @@ def run_analysis(conn, now: datetime | None = None, trigger: str = "sync", sourc
         coverage = platform_coverage(candidates, sections, caps)
         stats = {"candidates": sections["candidate_count"], "suitable": sections["suitable_count"], "excluded": sections["excluded"],
                  "top5": len(sections["top5"]), "shortlist": len(sections["shortlist"]), "new": len(sections["new"]),
-                 "kenya_confirmed": len(sections["kenya_confirmed"]), "worldwide_confirmed": len(sections["worldwide_confirmed"]),
+                 "kenya_confirmed": len(sections["kenya_confirmed"]), "country_confirmed": len(sections["country_confirmed"]), "active_country_code": regions.active_region(profile)["country_code"], "worldwide_confirmed": len(sections["worldwide_confirmed"]),
                  "message": sections["message"], "generated_at": now.isoformat()}
         with db.tx(conn):                                                  # all-or-nothing: entries + completion together
             conn.execute("DELETE FROM shortlist_entries WHERE analysis_id=?", (run_id,))
             by_url: dict[str, dict] = {}
-            for key, flag in (("shortlist", "in_shortlist"), ("kenya_confirmed", "in_kenya"), ("worldwide_confirmed", "in_worldwide"),
+            for key, flag in (("shortlist", "in_shortlist"), ("country_confirmed", "in_country"),
+                              ("kenya_confirmed", "in_kenya"), ("worldwide_confirmed", "in_worldwide"),
                               ("new", "is_new"), ("top5", "in_top5")):
                 for rank, e in enumerate(sections[key], 1):
-                    d = by_url.setdefault(e["url"], {"e": e, "rank": None, "in_top5": 0, "in_shortlist": 0, "in_kenya": 0,
-                                                     "in_worldwide": 0, "is_new": 0})
+                    d = by_url.setdefault(e["url"], {"e": e, "rank": None, "in_top5": 0, "in_shortlist": 0,
+                                                     "in_country": 0, "in_kenya": 0, "in_worldwide": 0, "is_new": 0})
                     d[flag] = 1
                     if key == "shortlist":
                         d["rank"] = rank
             for url, d in by_url.items():
                 e = d["e"]
                 conn.execute("INSERT INTO shortlist_entries(analysis_id,url,rank,daily_score,platform_id,eligibility_class,in_top5,in_shortlist,"
-                             "in_kenya,in_worldwide,is_new,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                             "in_country,in_kenya,in_worldwide,is_new,snapshot_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                              (run_id, url, d["rank"], e["daily_score"], e["platform_id"], e["eligibility"]["class"], d["in_top5"],
-                              d["in_shortlist"], d["in_kenya"], d["in_worldwide"], d["is_new"], json.dumps(e, ensure_ascii=False)))
+                              d["in_shortlist"], d["in_country"], d["in_kenya"], d["in_worldwide"], d["is_new"], json.dumps(e, ensure_ascii=False)))
             conn.execute("UPDATE analysis_runs SET status='completed', completed_at=?, stats_json=?, coverage_json=? WHERE id=?",
                          (now.isoformat(), json.dumps(stats), json.dumps(coverage), run_id))
             db.audit(conn, "daily.analysis", "analysis", run_id, {"trigger": trigger, **{k: stats[k] for k in ("suitable", "top5", "new")}}, actor="system")
@@ -489,15 +512,15 @@ def load_shortlist(conn, analysis_id: int | None = None) -> dict[str, Any]:
     for a in conn.execute("SELECT a.id,a.opportunity_url,a.status,(SELECT COUNT(*) FROM application_drafts d WHERE d.application_id=a.id) drafts "
                           "FROM applications a WHERE a.opportunity_url IS NOT NULL ORDER BY a.id"):
         apps[a["opportunity_url"]] = dict(a)
-    sections: dict[str, list] = {k: [] for k in ("top5", "shortlist", "kenya_confirmed", "worldwide_confirmed", "new")}
+    sections: dict[str, list] = {k: [] for k in ("top5", "shortlist", "country_confirmed", "kenya_confirmed", "worldwide_confirmed", "new")}
     for r in conn.execute("SELECT * FROM shortlist_entries WHERE analysis_id=? ORDER BY COALESCE(rank,999), daily_score DESC", (run["id"],)):
         e = json.loads(r["snapshot_json"])
         e["rank"], e["review_status"] = r["rank"], (reviews.get(r["url"]) or {}).get("status", "new")
         e["review_notes"] = (reviews.get(r["url"]) or {}).get("notes") or ""
         app = apps.get(r["url"])
         e["application"] = ({"id": app["id"], "status": app["status"], "has_draft": app["drafts"] > 0} if app else None)
-        for key, col in (("top5", "in_top5"), ("shortlist", "in_shortlist"), ("kenya_confirmed", "in_kenya"),
-                         ("worldwide_confirmed", "in_worldwide"), ("new", "is_new")):
+        for key, col in (("top5", "in_top5"), ("shortlist", "in_shortlist"), ("country_confirmed", "in_country"),
+                         ("kenya_confirmed", "in_kenya"), ("worldwide_confirmed", "in_worldwide"), ("new", "is_new")):
             if r[col]:
                 sections[key].append(e)
     sections["top5"].sort(key=lambda e: e["rank"] or 99)
@@ -534,4 +557,4 @@ def cloud_analysis(items: list[dict[str, Any]], now: datetime | None = None, sta
     return {"generated_at": now.isoformat(), "analysis_date": analysis_date(now), "trigger": trigger,
             "suitable_count": sections["suitable_count"], "candidate_count": sections["candidate_count"], "excluded": sections["excluded"],
             "message": sections["message"], "first_run_no_history": not seen,
-            **{k: sections[k] for k in ("top5", "shortlist", "kenya_confirmed", "worldwide_confirmed", "new")}, "coverage": coverage}
+            **{k: sections[k] for k in ("top5", "shortlist", "country_confirmed", "kenya_confirmed", "worldwide_confirmed", "new")}, "coverage": coverage}

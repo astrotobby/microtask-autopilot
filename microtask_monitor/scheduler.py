@@ -3,7 +3,7 @@
 One loop owns every periodic job, so jobs never overlap or compete for the same record:
 
     report_sync       every 15 min   download the cloud scan's report (existing sync)
-    discovery         every 15 min   all 27 registered adapters; account/API calls remain permission-gated
+    discovery         every 5 min    all registered adapters; API-capable adapters run in parallel with per-source cooldowns
     daily_analysis    08:00 Nairobi (05:00 UTC), once per Nairobi day; a missed run is recovered after a restart
     maintenance       every 10 min   reminders and today's action list
     stale_check       every 6 h      stale listings and passed deadlines
@@ -94,13 +94,13 @@ class Scheduler:
     def default_jobs(self) -> list[Job]:
         return [Job("report_sync", 900, lambda s, c, n: s.sync_fn() if s.sync_fn else "no sync function in this process"),
                 Job("maintenance", 600, _maintenance),
-                Job("discovery", 900, _discovery),
+                Job("discovery", 300, _discovery),
                 Job("daily_analysis", 600, _daily, due=lambda c, n: daily.due_today(c, n)),
                 Job("stale_check", 21600, lambda s, c, n: discovery.stale_check(c, n)),
                 Job("connection_health", 21600, _connection_health),
                 Job("policy_review", 86400, lambda s, c, n: permissions.sync(c)),
                 Job("orchestrator", 120, lambda s, c, n: orchestrator.tick(c, s.runner, s.db_path, s.exec_dir, background=True)),
-                Job("submissions", 300, lambda s, c, n: {"recovered": submission.recover(c, n), **submission.process_queue(c)}),
+                Job("submissions", 300, lambda s, c, n: {"recovered": submission.recover(c, n), "reconciled": submission.reconcile_queue(c, store=s.store), **submission.process_queue(c, store=s.store)}),
                 Job("payment_monitor", 3600, _payment_monitor),
                 Job("cleanup", 86400, lambda s, c, n: cleanup(c, n, s.exec_dir)),
                 Job("owner_shorts", 300, _owner_shorts),
@@ -186,7 +186,7 @@ class Scheduler:
             return {"job": job.name, "ran": True, "ok": False, "error": str(exc)[:300], "stopped": bool(disabled)}
 
     def run_pending(self, now: datetime | None = None) -> list[dict[str, Any]]:
-        """One scheduler pass: every due job, one after another (never in parallel with itself or each other)."""
+        """Run due scheduler jobs serially; discovery fans out per platform and execution fans out per task."""
         now = now or datetime.now(timezone.utc)
         out = []
         with closing(db.connect(self.db_path)) as conn:

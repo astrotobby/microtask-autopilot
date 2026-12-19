@@ -96,14 +96,32 @@ def assess(item: dict[str, Any], *, registry: dict[str, dict[str, Any]] | None =
         score += 12
 
     score = min(100, score)
+    official_match = bool(platform and official and host and _same_or_subdomain(host, official))
     if score >= 50:
         label = HIGH_RISK
     elif score >= 20:
         label = REQUIRES_REVIEW
-    elif platform and official and host and _same_or_subdomain(host, official) and not flags:
+    elif official_match and not flags:
         label = VERIFIED_SOURCE
-    elif platform and official and host and _same_or_subdomain(host, official):
+    elif official_match:
         label = REPUTABLE_SOURCE
     else:
         label = UNVERIFIED_SOURCE
-    return {"label": label, "score": score, "flags": sorted(set(flags)), "evidence": evidence}
+
+    # Trust is deliberately separate from opportunity relevance and eligibility.
+    # It reflects the provenance and completeness of the supplied public record;
+    # no domain-age, payout, legal or identity verification is invented.
+    trust_parts = {
+        "baseline": 40,
+        "https": 15 if url.startswith("https://") else -30,
+        "official_domain_match": 30 if official_match else (-25 if platform and official and host else 0),
+        "source_identity": 5 if item.get("source") else -10,
+        "payment_disclosed": 5 if item.get("payment_display") and str(item.get("payment_display")) != "Not disclosed" else -8,
+        "risk_penalty": -min(55, score),
+    }
+    trust_score = max(0, min(100, sum(trust_parts.values())))
+    return {
+        "label": label, "score": score, "trust_score": trust_score, "trust_parts": trust_parts,
+        "trust_note": "Evidence-based source confidence only; not a guarantee of legitimacy or payout.",
+        "flags": sorted(set(flags)), "evidence": evidence,
+    }

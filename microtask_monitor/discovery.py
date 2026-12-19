@@ -14,6 +14,7 @@ assignments. Failures degrade one adapter, never the engine; repeated failures o
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -80,6 +81,7 @@ class Adapter:
 
 class OpenTrainAdapter(Adapter):
     platform_id, mode, action = "opentrain_ai", "public_api", "public_discovery"
+    min_interval_seconds = 300  # five-minute watch; comfortably below the documented per-IP request ceiling
 
     def __init__(self, fetch: Callable | None = None, cache_path: Path | None = None):
         super().__init__()
@@ -242,59 +244,112 @@ def _save_health(conn, pid: str, **fields: Any) -> dict[str, Any]:
     return health[pid]
 
 
-def run(conn, adapters: list[Adapter] | None = None, now: datetime | None = None, force: bool = False) -> dict[str, Any]:
-    """One discovery pass over every adapter that may run. Returns per-adapter outcomes and whether anything meaningful changed."""
+def _run_adapter(conn, ad: Adapter, now: datetime, force: bool = False) -> dict[str, Any]:
+    """Run one adapter in isolation. The caller supplies a connection owned by this worker."""
+    pid, prev = ad.platform_id, ad.report_adapter_health(conn)
+    base = {"mode": ad.mode, "last_attempt": now.isoformat()}
+    if ad.mode == "manual_import":
+        outcome = _save_health(conn, pid, mode=ad.mode, status="manual_import_only",
+                               message="No platform page is polled. New tasks arrive through an official adapter, a read-only notification inbox, or your own import.")
+        return {"outcome": outcome, "changed": False}
+    identity = ad.verify_platform_identity()
+    if not identity["verified"]:
+        outcome = _save_health(conn, pid, **base, status="blocked", message=identity["reason"])
+        return {"outcome": outcome, "changed": False}
+    decision = ad.check_policy(conn)
+    if not decision["allowed"]:
+        outcome = _save_health(conn, pid, **base, status="blocked", message="; ".join(decision["reasons"]))
+        return {"outcome": outcome, "changed": False}
+    until = oc.parse_time(prev.get("circuit_open_until"))
+    if until and until > now and not force:
+        return {"outcome": {**prev, "status": "stopped_after_failures"}, "changed": False}
+    last = oc.parse_time(prev.get("last_run"))
+    if last and not force and (now - last).total_seconds() < ad.min_interval_seconds:
+        return {"outcome": {**prev, "skipped": "rate limit: too soon since the last run"}, "changed": False}
+    try:
+        fn = getattr(ad, "discover_public_opportunities", None) or getattr(ad, "discover_authorized_account_opportunities")
+        result = fn(conn, now)
+        stats = {"new": 0, "updated": 0, "changed": 0, "expired": 0, "duplicates": 0}
+        if result.get("items"):
+            with db.tx(conn):
+                stats = ig.ingest(conn, list(oc.dedupe(result["items"])), now=now,
+                                  complete_platforms={pid} if result.get("complete") else set())
+        changed = bool(stats["new"] or stats["changed"] or result.get("assignments_created"))
+        status = "needs_you" if result.get("needs_user") else ("ok_skipped" if result.get("skipped") else "ok")
+        outcome = _save_health(conn, pid, **base, status=status, last_run=now.isoformat(),
+                               last_success=prev.get("last_success") if result.get("needs_user") else now.isoformat(),
+                               consecutive_failures=0, circuit_open_until=None, error=None,
+                               message=result.get("skipped") or result.get("detail") or "", stats=stats)
+        return {"outcome": outcome, "changed": changed}
+    except (policy.PermissionDenied, cx.SessionRequired) as exc:
+        outcome = _save_health(conn, pid, **base, status="blocked", message=str(exc)[:300])
+        return {"outcome": outcome, "changed": False}
+    except Exception as exc:                                   # noqa: BLE001 - one adapter failing must not stop the others
+        fails = int(prev.get("consecutive_failures") or 0) + 1
+        fields = {"status": "error", "last_run": now.isoformat(), "consecutive_failures": fails, "error": str(exc)[:300]}
+        if fails >= BREAKER_FAILURES:
+            fields.update(status="stopped_after_failures", circuit_open_until=(now + timedelta(hours=BREAKER_HOURS)).isoformat(),
+                          message=f"Stopped automatically after {fails} failures in a row; it is retried after {BREAKER_HOURS} hours")
+            with db.tx(conn):
+                db.audit(conn, "discovery.circuit_open", "platform", pid, {"failures": fails}, actor="system")
+        outcome = _save_health(conn, pid, **base, **fields)
+        return {"outcome": outcome, "changed": False}
+
+
+def run(conn, adapters: list[Adapter] | None = None, now: datetime | None = None, force: bool = False,
+        max_workers: int = 8) -> dict[str, Any]:
+    """Survey every registered adapter concurrently, with independent DB sessions, cooldowns and circuit breakers.
+
+    SQLite connections are never shared between worker threads. In-memory test databases stay on the
+    sequential path because they cannot be reopened by path. Each adapter is isolated: one slow or
+    failing platform cannot hold up the others, and every adapter result is collected before returning.
+    """
     now = now or datetime.now(timezone.utc)
     adapters = default_adapters() if adapters is None else adapters
-    outcomes, changed = {}, False
-    for ad in adapters:
-        pid, prev = ad.platform_id, ad.report_adapter_health(conn)
-        base = {"mode": ad.mode, "last_attempt": now.isoformat()}
-        if ad.mode == "manual_import":
-            outcomes[pid] = _save_health(conn, pid, mode=ad.mode, status="manual_import_only",
-                                         message="Nothing is read automatically. Import task details you copied from your own account.")
-            continue
-        identity = ad.verify_platform_identity()
-        if not identity["verified"]:
-            outcomes[pid] = _save_health(conn, pid, **base, status="blocked", message=identity["reason"])
-            continue
-        decision = ad.check_policy(conn)
-        if not decision["allowed"]:
-            outcomes[pid] = _save_health(conn, pid, **base, status="blocked", message="; ".join(decision["reasons"]))
-            continue
-        until = oc.parse_time(prev.get("circuit_open_until"))
-        if until and until > now and not force:
-            outcomes[pid] = {**prev, "status": "stopped_after_failures"}
-            continue
-        last = oc.parse_time(prev.get("last_run"))
-        if last and not force and (now - last).total_seconds() < ad.min_interval_seconds:
-            outcomes[pid] = {**prev, "skipped": "rate limit: too soon since the last run"}
-            continue
-        try:
-            fn = getattr(ad, "discover_public_opportunities", None) or getattr(ad, "discover_authorized_account_opportunities")
-            result = fn(conn, now)
-            stats = {"new": 0, "updated": 0, "changed": 0, "expired": 0, "duplicates": 0}
-            if result.get("items"):
-                with db.tx(conn):
-                    stats = ig.ingest(conn, list(oc.dedupe(result["items"])), now=now, complete_platforms={pid} if result.get("complete") else set())
-            changed = changed or bool(stats["new"] or stats["changed"] or result.get("assignments_created"))
-            status = "needs_you" if result.get("needs_user") else ("ok_skipped" if result.get("skipped") else "ok")
-            outcomes[pid] = _save_health(conn, pid, **base, status=status, last_run=now.isoformat(),
-                                         last_success=prev.get("last_success") if result.get("needs_user") else now.isoformat(),
-                                         consecutive_failures=0, circuit_open_until=None, error=None,
-                                         message=result.get("skipped") or result.get("detail") or "", stats=stats)
-        except (policy.PermissionDenied, cx.SessionRequired) as exc:
-            outcomes[pid] = _save_health(conn, pid, **base, status="blocked", message=str(exc)[:300])
-        except Exception as exc:                                   # noqa: BLE001 - one adapter failing must not stop the others
-            fails = int(prev.get("consecutive_failures") or 0) + 1
-            fields = {"status": "error", "last_run": now.isoformat(), "consecutive_failures": fails, "error": str(exc)[:300]}
-            if fails >= BREAKER_FAILURES:
-                fields.update(status="stopped_after_failures", circuit_open_until=(now + timedelta(hours=BREAKER_HOURS)).isoformat(),
-                              message=f"Stopped automatically after {fails} failures in a row; it is retried after {BREAKER_HOURS} hours")
-                with db.tx(conn):
-                    db.audit(conn, "discovery.circuit_open", "platform", pid, {"failures": fails}, actor="system")
-            outcomes[pid] = _save_health(conn, pid, **base, **fields)
+    adapters = list(adapters)
+    if not adapters:
+        return {"ran_at": now.isoformat(), "changed": False, "adapters": {}}
+
+    # Extract the backing database path from the caller's connection. A blank filename indicates
+    # :memory:, where using a second connection would silently create a different database.
+    try:
+        database_path = str(conn.execute("PRAGMA database_list").fetchone()[2] or "").strip()
+    except Exception:
+        database_path = ""
+    outcomes: dict[str, Any] = {}
+    changed = False
+
+    if database_path and len(adapters) > 1 and max_workers > 1:
+        workers = max(1, min(int(max_workers), len(adapters), 12))
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="platform-discovery") as pool:
+            futures = {}
+            for ad in adapters:
+                future = pool.submit(_run_adapter_with_session, database_path, ad, now, force)
+                futures[future] = ad.platform_id
+            completed: dict[str, dict[str, Any]] = {}
+            for future in as_completed(futures):
+                pid = futures[future]
+                try:
+                    completed[pid] = future.result()
+                except Exception as exc:                         # noqa: BLE001 - preserve per-platform isolation
+                    completed[pid] = {"outcome": {"mode": "unknown", "status": "error",
+                                                  "last_attempt": now.isoformat(), "error": str(exc)[:300]}, "changed": False}
+            for ad in adapters:                                  # stable response order, independent of finish order
+                result = completed[ad.platform_id]
+                outcomes[ad.platform_id] = result["outcome"]
+                changed = changed or bool(result["changed"])
+    else:
+        for ad in adapters:
+            result = _run_adapter(conn, ad, now, force)
+            outcomes[ad.platform_id] = result["outcome"]
+            changed = changed or bool(result["changed"])
+
     return {"ran_at": now.isoformat(), "changed": changed, "adapters": outcomes}
+
+
+def _run_adapter_with_session(database_path: str, ad: Adapter, now: datetime, force: bool) -> dict[str, Any]:
+    with db.session(Path(database_path)) as worker_conn:
+        return _run_adapter(worker_conn, ad, now, force)
 
 
 def stale_check(conn, now: datetime | None = None, max_age_days: int = 14) -> dict[str, int]:

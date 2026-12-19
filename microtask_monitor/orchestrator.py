@@ -78,14 +78,48 @@ def intake(conn) -> dict[str, int]:
     return {"eligibility_checked": checked, "classified": classified, "expired": lifecycle.expire_due(conn)}
 
 
+def interleave_by_platform(rows: list[dict[str, Any]], limit: int = 50) -> list[dict[str, Any]]:
+    """Round-robin a score-ranked queue by platform so one source cannot consume every worker slot."""
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        grouped.setdefault(str(row.get("platform_id") or "unknown"), []).append(row)
+    order = sorted(grouped, key=lambda pid: (-float(grouped[pid][0].get('score') or 0), pid))
+    out: list[dict[str, Any]] = []
+    while len(out) < max(0, int(limit)) and order:
+        remaining = []
+        for pid in order:
+            bucket = grouped[pid]
+            if bucket and len(out) < limit:
+                out.append(bucket.pop(0))
+            if bucket:
+                remaining.append(pid)
+        order = remaining
+    return out
+
+
+def active_dispatch_count(conn) -> int:
+    """Conservative in-flight count across DB-visible jobs and not-yet-started dispatch threads."""
+    live_threads = sum(1 for thread in _threads.values() if thread.is_alive())
+    return max(running_count(conn), live_threads)
+
+
 def ranked_queue(conn, limit: int = 50) -> list[dict[str, Any]]:
-    """Executable work, best first. Only assignments that are ready (or already taken by you) and not held or claimed."""
+    """Score-ranked executable work, interleaved across platforms for fair parallel dispatch."""
     now = db.now_iso()
-    rows = conn.execute("""SELECT a.id FROM assignments a JOIN task_intel t ON t.assignment_id=a.id
-        WHERE a.stage IN ('ready','accepted') AND a.hold IS NULL AND a.execution_job_id IS NULL
+    rows = conn.execute("""SELECT a.id, a.platform_id, t.score FROM assignments a JOIN task_intel t ON t.assignment_id=a.id
+        WHERE a.stage IN (?,?) AND a.hold IS NULL AND a.execution_job_id IS NULL
           AND (a.claimed_by IS NULL OR a.claim_until < ?) AND t.automation_class IN (?,?,?)
-        ORDER BY t.score DESC, a.id ASC LIMIT ?""", (now, *task_intel.EXECUTABLE, limit)).fetchall()
-    return [lifecycle.view(conn, r["id"]) for r in rows]
+        ORDER BY t.score DESC, a.id ASC""", ("ready", "accepted", now, *task_intel.EXECUTABLE)).fetchall()
+    # Keep the top limit candidate rows per platform, then round-robin the grouped lists.
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        pid = str(row["platform_id"] or "unknown")
+        bucket = grouped.setdefault(pid, [])
+        if len(bucket) < limit:
+            bucket.append({"id": row["id"], "platform_id": pid, "score": row["score"]})
+    candidates = [row for bucket in grouped.values() for row in bucket]
+    selected = interleave_by_platform(candidates, limit)
+    return [lifecycle.view(conn, row["id"]) for row in selected]
 
 
 def minutes_used_today(conn, now: datetime | None = None) -> float:
@@ -261,7 +295,7 @@ def tick(conn, runner: Any = None, db_path: Path | str | None = None, exec_dir: 
         result["blocked"] = "Automatic execution is switched off in your automation settings"
         return result
     for a in ranked_queue(conn):
-        if running_count(conn) + sum(1 for t in _threads.values() if t.is_alive()) >= s["max_concurrency"]:
+        if active_dispatch_count(conn) >= s["max_concurrency"]:
             break
         if background:
             auth = authorize(conn, a, s, probe)
@@ -298,4 +332,5 @@ def overview(conn) -> dict[str, Any]:
              for a in ranked_queue(conn, 25)]
     return {"queue": queue, "running": running_count(conn), "max_concurrency": s["max_concurrency"], "minutes_used_today": round(minutes_used_today(conn), 1),
             "max_daily_execution_minutes": s["max_daily_execution_minutes"], "active_dispatch_threads": sum(1 for t in _threads.values() if t.is_alive()),
+            "inflight": active_dispatch_count(conn),
             "auto_execute": s["auto_execute"]}

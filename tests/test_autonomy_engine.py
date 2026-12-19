@@ -110,7 +110,7 @@ class RegistryTests(unittest.TestCase):
         self.assertFalse([p for p, n in levels.items() if n >= 4], "no real platform is verified for automated execution or submission")
         self.assertNotIn(permissions.DIRECT_LANE, levels)
         modes = {a.platform_id: a.mode for a in discovery.default_adapters()}
-        self.assertEqual(sum(1 for m in modes.values() if m == "manual_import"), 24)
+        self.assertEqual(sum(1 for m in modes.values() if m == "manual_import"), 26)
 
     def test_official_urls_are_https_and_unconfirmed_identity_is_not_guessed(self):
         for p in self.load("platforms.json")["platforms"]:
@@ -135,9 +135,12 @@ class PermissionTests(Base):
         for pid in ("microworkers", "sproutgigs", "gainworkers", "handshake_ai"):
             self.assertEqual(m[pid]["level"], 0)
             self.assertEqual(m[pid]["actions"]["task_execution"]["result"], "prohibited")
-        for row in m.values():
-            self.assertNotEqual(row["actions"]["task_execution"]["result"], "permitted")
-            self.assertNotEqual(row["actions"]["auto_submission"]["result"], "permitted")
+        for pid, row in m.items():
+            self.assertNotEqual(row["actions"]["task_execution"]["result"], "permitted", pid)
+            if pid == "whop_workforce":
+                self.assertEqual(row["actions"]["auto_submission"]["result"], "permitted")
+            else:
+                self.assertNotEqual(row["actions"]["auto_submission"]["result"], "permitted", pid)
 
     def test_unknown_platform_action_and_missing_evidence_fail_closed(self):
         self.assertFalse(permissions.decide(self.conn, "no_such_platform", "public_discovery")["allowed"])
@@ -322,7 +325,7 @@ class DiscoveryTests(Base):
         with mock.patch("urllib.request.urlopen", side_effect=AssertionError("network used")):
             out = discovery.run(self.conn, adapters)
         self.assertEqual(out["adapters"]["whop_workforce"]["status"], "needs_you")
-        self.assertEqual(sum(1 for v in out["adapters"].values() if v["status"] == "manual_import_only"), 24)
+        self.assertEqual(sum(1 for v in out["adapters"].values() if v["status"] == "manual_import_only"), 26)
 
     def test_stale_listings_expire(self):
         now = datetime.now(timezone.utc)
@@ -467,6 +470,7 @@ class StateMachineTests(Base):
 class OrchestratorTests(Base):
     def test_nothing_runs_without_standing_authorization(self):
         aid = self.direct_task()
+        control.update_settings(self.conn, {"auto_execute": False})
         out = orchestrator.tick(self.conn, None, self.dbp, self.execs, probe=self.probe)
         self.assertIn("switched off", out["blocked"])
         self.assertIsNone(asg.get(self.conn, aid)["execution_job_id"])
@@ -543,7 +547,7 @@ class OrchestratorTests(Base):
                "reward": 8, "currency": "USD", "ai_use": "allowed", "ai_source": "My client's brief says AI drafting is fine"}
         aid = discovery.ManualImportAdapter(permissions.DIRECT_LANE).import_records(self.conn, [row])["assignment_ids"][0]
         self.assertEqual(lifecycle.view(self.conn, aid)["intel"]["automation_class"], "AI_ASSISTED_WITH_PERMISSION")
-        self.allow(permitted_categories=["writing"])
+        self.allow(permitted_categories=["writing"], ai_runs_preauthorized=False)
         runner = Runner()
         self.assertIn("not pre-authorized", " ".join(orchestrator.dispatch(self.conn, aid, runner, self.dbp, self.execs, probe=self.probe)["reasons"]))
         self.assertEqual(runner.prompts, [])
@@ -637,7 +641,7 @@ class SubmissionTests(Base):
         return aid
 
     def test_real_platforms_have_no_automated_submission_and_direct_work_is_manual(self):
-        self.assertEqual(submission.REGISTRY, {})
+        self.assertEqual(sorted(submission.REGISTRY), ["whop_workforce"])
         aid, _ = self.run_direct()
         result = submission.submit(self.conn, aid)
         self.assertEqual((result["submitted"], result["manual_required"]), (False, True))
@@ -873,7 +877,7 @@ class SchedulerTests(Base):
         self.assertEqual(len(names), len(set(names)))
         for needed in ("report_sync", "discovery", "daily_analysis", "stale_check", "connection_health", "policy_review", "orchestrator", "submissions", "payment_monitor", "cleanup"):
             self.assertIn(needed, names)
-        self.assertEqual({j.name: j.interval for j in scheduler.Scheduler(self.dbp).jobs}["discovery"], 900)
+        self.assertEqual({j.name: j.interval for j in scheduler.Scheduler(self.dbp).jobs}["discovery"], 300)
 
     def test_cleanup_only_removes_temporary_folders_inside_the_executions_dir(self):
         aid, out = self.run_direct()
@@ -1025,7 +1029,7 @@ class SourceRuleTests(unittest.TestCase):
 
     def test_server_binds_to_loopback_only(self):
         src = (ROOT / "microtask_monitor" / "local_server.py").read_text(encoding="utf-8")
-        self.assertIn('HOST = "129.0.0.1"', src)
+        self.assertIn('HOST = "127.0.0.1"', src)
         self.assertNotIn("0.0.0.0", src)
 
 

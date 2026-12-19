@@ -5,8 +5,12 @@ import json
 import os
 import re
 import sys
-import urllib.request
 import xml.etree.ElementTree as ET
+
+try:
+    from microtask_monitor import source_registry
+except ImportError:  # pragma: no cover
+    import source_registry
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -123,15 +127,16 @@ def classify(item):
     return item
 
 def parse_feed(feed):
+    """Fetch one configured public source through the registry, then normalize its feed format."""
     url = feed.get("url", "")
-    parsed = urlparse(url)
-    if parsed.scheme != "https" or not parsed.netloc:
-        raise ValueError("Only valid HTTPS feed URLs are accepted")
-    request = urllib.request.Request(
-        url, headers={"User-Agent": "MicrotaskOpportunityMonitor/2.0 (+public RSS reader)"}
-    )
-    with urllib.request.urlopen(request, timeout=20) as response:
-        raw = response.read(2_000_000)
+    source_type = str(feed.get("source_type") or "rss_atom").lower()
+    raw = source_registry.fetch_source(feed)
+
+    if source_type in ("json", "json_api"):
+        return [classify(item) for item in source_registry.parse_json_entries(raw, feed)]
+    if source_type not in ("rss", "atom", "rss_atom"):
+        raise ValueError(f"Unsupported public source adapter: {source_type}")
+
     root = ET.fromstring(raw)
     nodes = [n for n in root.iter() if n.tag.rsplit("}", 1)[-1].lower() in ("item", "entry")]
     parsed_items = []

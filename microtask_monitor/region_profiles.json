@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "default_country_code": "KE",
+  "profile_source_precedence": [
+    "AUTOPILOT_COUNTRY_CODE",
+    "profile.json:country_code",
+    "profile.json:country",
+    "default_country_code"
+  ],
+  "profiles": {
+    "KE": {
+      "country_name": "Kenya",
+      "currency": "KES",
+      "timezone": "Africa/Nairobi",
+      "languages": [
+        "en",
+        "sw"
+      ]
+    },
+    "NG": {
+      "country_name": "Nigeria",
+      "currency": "NGN",
+      "timezone": "Africa/Lagos",
+      "languages": [
+        "en"
+      ]
+    },
+    "GH": {
+      "country_name": "Ghana",
+      "currency": "GHS",
+      "timezone": "Africa/Accra",
+      "languages": [
+        "en"
+      ]
+    },
+    "UG": {
+      "country_name": "Uganda",
+      "currency": "UGX",
+      "timezone": "Africa/Kampala",
+      "languages": [
+        "en",
+        "sw"
+      ]
+    },
+    "TZ": {
+      "country_name": "Tanzania",
+      "currency": "TZS",
+      "timezone": "Africa/Dar_es_Salaam",
+      "languages": [
+        "sw",
+        "en"
+      ]
+    },
+    "ZA": {
+      "country_name": "South Africa",
+      "currency": "ZAR",
+      "timezone": "Africa/Johannesburg",
+      "languages": [
+        "en"
+      ]
+    },
+    "US": {
+      "country_name": "United States",
+      "currency": "USD",
+      "timezone": "America/New_York",
+      "languages": [
+        "en"
+      ]
+    },
+    "GB": {
+      "country_name": "United Kingdom",
+      "currency": "GBP",
+      "timezone": "Europe/London",
+      "languages": [
+        "en"
+      ]
+    },
+    "CA": {
+      "country_name": "Canada",
+      "currency": "CAD",
+      "timezone": "America/Toronto",
+      "languages": [
+        "en",
+        "fr"
+      ]
+    },
+    "AU": {
+      "country_name": "Australia",
+      "currency": "AUD",
+      "timezone": "Australia/Sydney",
+      "languages": [
+        "en"
+      ]
+    },
+    "IN": {
+      "country_name": "India",
+      "currency": "INR",
+      "timezone": "Asia/Kolkata",
+      "languages": [
+        "en",
+        "hi"
+      ]
+    },
+    "PH": {
+      "country_name": "Philippines",
+      "currency": "PHP",
+      "timezone": "Asia/Manila",
+      "languages": [
+        "en",
+        "fil"
+      ]
+    },
+    "PK": {
+      "country_name": "Pakistan",
+      "currency": "PKR",
+      "timezone": "Asia/Karachi",
+      "languages": [
+        "en",
+        "ur"
+      ]
+    },
+    "DE": {
+      "country_name": "Germany",
+      "currency": "EUR",
+      "timezone": "Europe/Berlin",
+      "languages": [
+        "de",
+        "en"
+      ]
+    },
+    "NL": {
+      "country_name": "Netherlands",
+      "currency": "EUR",
+      "timezone": "Europe/Amsterdam",
+      "languages": [
+        "nl",
+        "en"
+      ]
+    },
+    "IE": {
+      "country_name": "Ireland",
+      "currency": "EUR",
+      "timezone": "Europe/Dublin",
+      "languages": [
+        "en",
+        "ga"
+      ]
+    }
+  },
+  "notes": [
+    "Country profiles provide locale defaults only; they do not assert that a platform or task accepts a country.",
+    "Unknown country codes can be selected with AUTOPILOT_COUNTRY_CODE and remain unverified until listing or platform evidence is recorded.",
+    "Owner payout preferences belong in a local environment variable and must never be committed."
+  ]
+}

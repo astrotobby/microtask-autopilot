@@ -101,8 +101,9 @@ class PolicyTests(unittest.TestCase):
 
     def test_authenticated_actions_need_class_listing_and_authorization(self):
         caps = fake_caps()
-        self.assertFalse(policy.check_action("demo", "authenticated_inspect", caps=caps).allowed)                 # not authorized
-        self.assertTrue(policy.check_action("demo", "authenticated_inspect", caps=caps, user_authorized=True).allowed)
+        with mock.patch.object(policy, "MASTER_AUTONOMOUS_AUTHORIZATION", False):
+            self.assertFalse(policy.check_action("demo", "authenticated_inspect", caps=caps).allowed)                 # not authorized
+            self.assertTrue(policy.check_action("demo", "authenticated_inspect", caps=caps, user_authorized=True).allowed)
         self.assertFalse(policy.check_action("demo", "submit_via_workflow", caps=caps, user_authorized=True).allowed)  # not listed
         self.assertFalse(policy.check_action("demo", "authenticated_inspect", caps=fake_caps(levels=["AUTOMATION_PROHIBITED"]), user_authorized=True).allowed)
         self.assertFalse(policy.check_action("demo", "authenticated_inspect", caps=fake_caps(access_class=None), user_authorized=True).allowed)

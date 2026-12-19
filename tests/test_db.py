@@ -81,6 +81,23 @@ class MigrationTests(unittest.TestCase):
             with db.session(path) as conn:
                 self.assertEqual(conn.execute("SELECT COUNT(*) FROM opportunities").fetchone()[0], 1)
 
+    def test_v13_database_gets_active_country_column_without_changing_kenya_flag(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "v13.sqlite3"
+            with closing(sqlite3.connect(path)) as old:
+                old.execute("""CREATE TABLE shortlist_entries (
+                    id INTEGER PRIMARY KEY, in_kenya INTEGER NOT NULL DEFAULT 0)""")
+                old.execute("INSERT INTO shortlist_entries(id, in_kenya) VALUES(1, 1)")
+                old.execute("PRAGMA user_version = 13")
+                old.commit()
+            with closing(sqlite3.connect(path)) as conn:
+                self.assertEqual(db.migrate(conn, path), 14)
+                columns = {row[1] for row in conn.execute("PRAGMA table_info(shortlist_entries)")}
+                self.assertIn("in_country", columns)
+                row = conn.execute("SELECT in_kenya, in_country FROM shortlist_entries WHERE id=1").fetchone()
+                self.assertEqual(tuple(row), (1, 0))
+            self.assertEqual(len(list(Path(tmp).glob("v13.sqlite3.bak-v13-*"))), 1)
+
     def test_failed_migration_rolls_back_and_keeps_old_version(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "a.sqlite3"

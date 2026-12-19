@@ -25,3 +25,7 @@ The GitHub Actions workflow **CI - test and build** runs these checks on pushes 
 ## Important boundaries
 
 Opportunity scores and risk flags are review aids, not guarantees of legitimacy, earnings, payment or country eligibility. The platform capability and policy checks are authoritative inside this application: unknown capabilities fail closed. Account access and every automated action remain subject to recorded platform permissions. User account secrets are stored in the local OS credential vault (or CI encrypted secrets), never in source control; see [account access](account_access/README.md).
+
+## Global region profiles and source safety
+
+The opportunity pipeline supports selectable country profiles, separate relevance/trust/eligibility scoring, evidence-based payout-method matching, and a bounded public RSS/Atom/JSON source registry. See [Region profiles and public-source registry](docs/REGION_PROFILES_AND_PUBLIC_SOURCE_REGISTRY.md) for configuration and security details.

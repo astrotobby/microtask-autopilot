@@ -64,10 +64,14 @@ class CapabilityTests(Base):
             self.assertTrue(all(p["reasons"][c] for c in capmod.CAPABILITIES), p["platform_id"])
             self.assertEqual(set(p["permission_evidence"]), {"source_url", "source_type", "verified_at", "expires_at", "notes"})
 
-    def test_automatic_submission_stays_human_required_on_all_29(self):
+    def test_only_whop_allows_api_submission_of_completed_deliverables(self):
         for p in capmod.all_profiles():
-            self.assertEqual(p["capabilities"]["automatic_submission"], "prohibited", p["platform_id"])
-            self.assertEqual(p["submission_mode"], "human_required", p["platform_id"])
+            if p["platform_id"] == "whop_workforce":
+                self.assertEqual(p["capabilities"]["automatic_submission"], "allowed")
+                self.assertEqual(p["submission_mode"], "automatic")
+            else:
+                self.assertEqual(p["capabilities"]["automatic_submission"], "prohibited", p["platform_id"])
+                self.assertEqual(p["submission_mode"], "human_required", p["platform_id"])
 
     def test_unverified_fails_closed_in_the_gate(self):
         g = capmod.check(self.conn, "clickworker", "ai_execution", {"title": "x", "instructions": "y" * 30, "category": "data_processing"})
@@ -143,7 +147,9 @@ class AdapterTests(Base):
     def test_control_centre_lists_29_from_real_records(self):
         rows = pa.control_centre(self.conn)
         self.assertEqual(len(rows), 29)
-        self.assertTrue(all(r["submission_mode"] == "human_required" for r in rows))
+        modes = {r["platform_id"]: r["submission_mode"] for r in rows}
+        self.assertEqual(modes["whop_workforce"], "automatic")
+        self.assertTrue(all(mode == "human_required" for pid, mode in modes.items() if pid != "whop_workforce"))
 
     def _import(self, pid, **row):
         from microtask_monitor import discovery

@@ -2048,7 +2048,7 @@
       "documented_api": {
         "available": true,
         "url": "https://docs.whop.com/api-reference/bounties/list-bounties",
-        "scope": "GET /bounties and GET /bounty_submissions with YOUR user OAuth token (scope bounty:basic:read)"
+        "scope": "GET /bounties and GET /bounty_submissions with user OAuth scope bounty:basic:read; POST /bounty_submissions with user OAuth scope bounty:submission:create"
       },
       "login_required": true,
       "manual_task_access": true,
@@ -2061,14 +2061,13 @@
         "automated_likes_follows_comments_views",
         "automated_task_acceptance",
         "automated_task_completion",
-        "automated_evidence_submission",
         "automated_withdrawal",
         "captcha_mfa_kyc_bypass",
         "vpn_or_proxy_location_spoofing",
         "fabricated_evidence_or_identity"
       ],
       "application_submission": "human_only",
-      "evidence_submission": "human_only",
+      "evidence_submission": "automation_permitted",
       "country_eligibility": {
         "kenya": "task_specific",
         "note": "Every bounty carries allowed_country_codes. KE must be listed, or the list must be empty (documented as worldwide). Opening a listing proves nothing."
@@ -2090,7 +2089,7 @@
         "https://whop.com/earnings-terms/",
         "https://whop.com/payout-terms/"
       ],
-      "notes": "Bounties are read through the documented API with your own OAuth authorization. Doing the task, posting, recording, submitting proof and withdrawing are done by you on Whop.",
+      "notes": "Bounties are read and completed through the official API where the action and scope are authorized. The platform's task instructions and the participant's real-world obligations still govern; the app never fabricates personal proof, accepts a task automatically, withdraws money, or bypasses identity checks.",
       "review": {
         "reviewed_on": "2026-11-10",
         "public_listing_interface": "documented API: GET https://api.whop.com/api/v1/bounties (user OAuth token; 403 without the bounty-read scope)",
@@ -2124,7 +2123,13 @@
         },
         "automated_discovery_of_task_instructions": true,
         "automated_task_execution_on_platform": false,
-        "automated_submission": false,
+        "automated_submission": {
+          "evidence_url": "https://docs.whop.com/api-reference/bounty-submissions/create-bounty-submission",
+          "clause": "The official Bounty Submission API supports worker-authored POST /bounty_submissions with a user OAuth credential and the bounty:submission:create scope. This permits submission of an existing completed deliverable; it does not authorize automated task acceptance, task execution, physical capture, account engagement, or withdrawal.",
+          "scope": "user OAuth: bounty:submission:create",
+          "verified_on": "2026-12-19",
+          "status": "permitted"
+        },
         "manual_steps": [
           "Open the bounty on Whop from your own account and start the attempt yourself.",
           "Do the real-world part yourself (post from your own account, record your own footage). Nothing is simulated.",
@@ -2141,9 +2146,10 @@
       "access_class": "official_api_permitted",
       "api_account_access": [
         "read open bounties",
-        "read your own submissions and their review status"
+        "read your own submissions and their review status",
+        "submit completed deliverables through POST /bounty_submissions with the user's explicit OAuth grant"
       ],
-      "access_note": "Documented API with your own OAuth authorization, read-only (bounty:basic:read). No website automation of any kind."
+      "access_note": "Official API discovery/monitoring plus user-authorized bounty submission. Task acceptance and task execution remain separately permission-gated; no browser automation."
     }
   ]
 }

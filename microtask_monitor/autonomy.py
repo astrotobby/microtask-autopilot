@@ -11,6 +11,11 @@ from datetime import date
 from typing import Any
 from urllib.parse import urlparse
 
+try:
+    from microtask_monitor import regions
+except ImportError:  # pragma: no cover
+    import regions
+
 REQUIRED_STAGES = (
     "public_discovery",
     "application_submission",
@@ -20,6 +25,13 @@ REQUIRED_STAGES = (
     "outcome_retrieval",
     "payout_confirmation",
 )
+WORKFLOW_STAGES = {
+    "job": REQUIRED_STAGES,
+    "bounty": ("public_discovery", "task_acceptance", "task_execution", "evidence_submission",
+               "outcome_retrieval", "payout_confirmation"),
+    "direct_client": ("lead_discovery", "client_acceptance", "task_execution", "deliverable_submission",
+                      "client_acceptance", "payout_confirmation"),
+}
 
 STAGE_STATES = {"permitted", "human_required", "prohibited", "unverified"}
 _PLACEHOLDER_DOMAINS = {"example.com", "example.org", "example.net", "example.test", "test", "localhost"}
@@ -82,6 +94,11 @@ def evaluate(platform_id: str, record: dict[str, Any]) -> dict[str, Any]:
         reasons.append("end-to-end automation is not verified")
     if auto.get("official_api") is not True:
         reasons.append("no verified official end-to-end API/integration")
+    workflow = str(auto.get("workflow") or "job")
+    required_stages = WORKFLOW_STAGES.get(workflow)
+    if required_stages is None:
+        reasons.append(f"unknown autonomous earning workflow: {workflow}")
+        required_stages = REQUIRED_STAGES
     domain = auto.get("official_domain")
     if not isinstance(domain, str) or not _url_host("https://" + domain):
         reasons.append("official platform domain is missing or invalid")
@@ -106,25 +123,31 @@ def evaluate(platform_id: str, record: dict[str, Any]) -> dict[str, Any]:
         value = auto.get(field)
         if value is None or value == "" or value == [] or value == {}:
             reasons.append(f"documented {field.replace('_', ' ')} is missing")
-    for stage in REQUIRED_STAGES:
+    for stage in required_stages:
         state = _stage(auto, stage)
         if state != "permitted":
             reasons.append(f"{stage} is {state}, not explicitly permitted for unattended operation")
+    active = regions.active_region()
     country = record.get("country_eligibility")
-    if not isinstance(country, dict) or country.get("kenya") not in ("confirmed", "eligible") or not country.get("evidence"):
-        reasons.append("Kenya eligibility is not directly evidenced and explicitly confirmed")
+    country_status = regions.platform_country_status(record, active["country_code"])
+    country_evidence = bool((country or {}).get("evidence")) if isinstance(country, dict) else False
+    if country_status != "supported" or not country_evidence:
+        reasons.append(f"{active['country_name']} eligibility is not directly evidenced and explicitly confirmed")
     payout = record.get("payment_verification")
-    if not isinstance(payout, dict) or payout.get("status") != "documented" or not payout.get("evidence"):
-        reasons.append("Kenya-compatible payout route is not directly evidenced")
+    payout_evidence = bool((payout or {}).get("evidence")) if isinstance(payout, dict) else False
+    if not isinstance(payout, dict) or payout.get("status") != "documented" or not payout_evidence:
+        reasons.append(f"{active['country_name']}-compatible payout route is not directly evidenced")
     eligible = not reasons
     return {
         "platform_id": platform_id,
+        "workflow": workflow,
+        "active_country": active["country_code"],
         "eligible": eligible,
         "status": "eligible" if eligible else "blocked",
         "reasons": reasons,
         "verified_on": auto.get("last_verified"),
         "terms_url": auto.get("terms_url"),
-        "stages": {stage: _stage(auto, stage) for stage in REQUIRED_STAGES},
+        "stages": {stage: _stage(auto, stage) for stage in required_stages},
     }
 
 

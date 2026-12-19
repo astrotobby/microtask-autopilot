@@ -16,7 +16,7 @@ os.environ.setdefault("AUTOPILOT_NO_SLEEP", "1")
 os.environ.setdefault("AUTOPILOT_NO_NOTIFY", "1")
 os.environ.setdefault("AUTOPILOT_SQLITE_SYNCHRONOUS", "OFF")
 
-from microtask_monitor import assignments as asg, connections as cx, db, policy, secret_store as ss, whop
+from microtask_monitor import assignments as asg, connections as cx, db, policy, permissions, secret_store as ss, whop
 from tests.test_api import ApiBase
 
 ACCESS = "eyJhbGciOiJSUzI1NiJ9.ACCESSTOKENpayloadpayloadpayload.sigsigsigsig"
@@ -45,6 +45,8 @@ class FakeWhop:
     def __init__(self, bounties=None, submissions=None, page=2, scope_ok=True, token_ok=True):
         self.bounties, self.submissions, self.page, self.scope_ok, self.token_ok = bounties or [], submissions or [], page, scope_ok, token_ok
         self.calls, self.valid, self.refreshes = [], {ACCESS}, 0
+        self.created_submissions = {}
+        self.files = {}
 
     def __call__(self, method, url, headers, body):
         self.calls.append((method, url, dict(headers), body))
@@ -59,10 +61,28 @@ class FakeWhop:
                 self.valid = {new}
                 return 200, {"access_token": new, "refresh_token": f"{REFRESH}_{self.refreshes}", "expires_in": 3600, "token_type": "Bearer"}
             return 200, {"access_token": ACCESS, "refresh_token": REFRESH, "expires_in": 3600, "token_type": "Bearer"}
-        if headers.get("Authorization", "").removeprefix("Bearer ") not in self.valid:
+        bearer = headers.get("Authorization", "").removeprefix("Bearer ")
+        api_path = u.path.removeprefix("/api/v1")
+        if api_path == "/files" or api_path.startswith("/files/"):
+            if bearer != "whop_test_account_key":
+                return 401, {"error": "invalid_account_key"}
+            if method == "POST" and api_path == "/files":
+                file_id = "file_TEST123"
+                self.files[file_id] = {"id": file_id, "upload_url": "https://storage.example/upload", "upload_headers": {}, "upload_status": "ready"}
+                return 201, {"data": self.files[file_id]}
+            if method == "GET" and api_path.startswith("/files/"):
+                return 200, {"data": self.files.get(api_path.rsplit("/", 1)[-1], {})}
+        if bearer not in self.valid:
             return 401, {"error": "invalid_token"}
         if not self.scope_ok:
             return 403, {"error": "insufficient_scope"}
+        if method == "POST" and u.path == "/api/v1/bounty_submissions":
+            key = headers.get("Idempotency-Key")
+            if not key:
+                return 400, {"error": "missing_idempotency_key"}
+            if key not in self.created_submissions:
+                self.created_submissions[key] = {"id": "btys_TEST123", "bounty_id": body.get("bounty_id"), "status": "submitted"}
+            return 201, {"data": self.created_submissions[key]}
         rows = self.bounties if u.path.endswith("/bounties") else self.submissions
         if u.path.endswith("/bounties"):
             rows = [b for b in rows if b["status"] == q.get("status", ["open"])[0]]
@@ -93,30 +113,36 @@ class Base(unittest.TestCase):
 
 
 class RegistrationTests(unittest.TestCase):
-    def test_whop_is_registered_with_read_only_api_access(self):
+    def test_whop_uses_scoped_official_api_without_granting_task_execution(self):
         caps = policy.load_capabilities()
         self.assertEqual(len(caps), 29)
         self.assertIn("whop_workforce", caps)
         rec = caps["whop_workforce"]
-        self.assertEqual((rec["access_class"], rec["permitted_automation"], rec["evidence_submission"]), ("official_api_permitted", ["api_read"], "human_only"))
+        self.assertEqual((rec["access_class"], rec["permitted_automation"], rec["evidence_submission"]), ("official_api_permitted", ["api_read"], "automation_permitted"))
+        self.assertNotIn("automated_execution", rec["execution"])
+        self.assertEqual(rec["execution"]["automated_submission"]["status"], "permitted")
+        self.assertEqual(whop.WRITE_SCOPES, ("bounty:basic:read", "bounty:submission:create"))
         self.assertTrue(policy.check_action("whop_workforce", "api_read").allowed)
 
-    def test_everything_beyond_reading_is_denied_even_when_you_authorize_it(self):
+    def test_browser_automation_and_unverified_task_actions_remain_denied(self):
         for action in ("public_discovery", "authenticated_inspect", "initiate_task", "browser_task_execution", "submit_via_workflow", "auto_submit_application",
                        "auto_accept_task", "auto_submit_evidence", "auto_payment", "scrape_logged_in", "probe_private_endpoints"):
             self.assertFalse(policy.check_action("whop_workforce", action, user_authorized=True).allowed, action)
+        prof = permissions.profile("whop_workforce")
+        self.assertNotEqual(prof["actions"]["task_execution"]["result"], "permitted")
+        self.assertEqual(prof["actions"]["auto_submission"]["result"], "permitted")
 
-    def test_adapter_only_talks_to_the_documented_api_host(self):
+    def test_only_official_whop_api_host_is_contacted(self):
         for url in ("https://whop.com/whop-workforce/", "http://api.whop.com/api/v1/bounties", "https://api.whop.com.evil.example/x"):
             with self.assertRaises(whop.WhopError):
                 whop.http_json("GET", url, {})
         src = Path(whop.__file__).read_text(encoding="utf-8")
-        for banned in ("selenium", "playwright", "webdriver", "subprocess", "bounty:submission:create", "/submit"):
+        for banned in ("selenium", "playwright", "webdriver", "subprocess"):
             self.assertNotIn(banned, src)
 
 
 class OAuthTests(Base):
-    def test_authorize_url_requests_only_the_read_scope_with_pkce(self):
+    def test_authorize_url_requests_read_and_submission_scopes_with_pkce(self):
         with self.assertRaises(whop.NotAuthorized) as e:
             whop.begin_oauth(self.conn)
         self.assertIn("Developer Dashboard", str(e.exception))
@@ -128,9 +154,57 @@ class OAuthTests(Base):
         q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
         self.assertEqual((url.scheme, url.netloc, url.path), ("https", "api.whop.com", "/oauth/authorize"))
         self.assertEqual((q["scope"], q["code_challenge_method"], q["response_type"], q["redirect_uri"]),
-                         ("bounty:basic:read", "S256", "code", "http://localhost:8765/api/whop/oauth/callback"))
+                         ("bounty:basic:read bounty:submission:create", "S256", "code", "http://localhost:8765/api/whop/oauth/callback"))
         self.assertGreaterEqual(len(q["state"]), 20)
         self.assertGreaterEqual(len(q["code_challenge"]), 40)
+
+    def test_bounty_submission_uses_user_scope_and_is_idempotent(self):
+        http = FakeWhop([bounty(1)])
+        self.authorize(http)
+        whop.sync(self.conn, self.store, http)
+        deliverable = {"type": "content_url", "urls": ["https://example.org/approved-output"], "file_ids": [], "caption": "QA-approved result"}
+        first = whop.create_bounty_submission(self.conn, self.store, "bnty_T0001", deliverable, "submission-idempotency-1", http)
+        second = whop.create_bounty_submission(self.conn, self.store, "bnty_T0001", deliverable, "submission-idempotency-1", http)
+        writes = [call for call in http.calls if call[0] == "POST" and call[1].endswith("/bounty_submissions")]
+        self.assertEqual((first["reference"], second["reference"]), ("btys_TEST123", "btys_TEST123"))
+        self.assertEqual(len(writes), 2)  # replay uses the same key and cannot create a second platform record
+        self.assertEqual(writes[0][2]["Idempotency-Key"], "submission-idempotency-1")
+        self.assertEqual(writes[0][2]["Authorization"], "Bearer " + ACCESS)
+        self.assertTrue(whop.oauth_status(self.conn, self.store)["can_submit"])
+
+    def test_submission_write_is_blocked_without_the_write_scope(self):
+        http = FakeWhop([bounty(1)])
+        self.authorize(http)
+        whop.sync(self.conn, self.store, http)
+        db.set_state(self.conn, "whop_oauth", {**whop.oauth_meta(self.conn), "scopes": list(whop.READ_SCOPES)})
+        self.assertFalse(whop.oauth_status(self.conn, self.store)["can_submit"])
+        with self.assertRaises(whop.NotAuthorized):
+            whop.create_bounty_submission(self.conn, self.store, "bnty_T0001",
+                {"type": "content_url", "urls": ["https://example.org/output"]}, "missing-write-scope", http)
+
+    def test_data_capture_bounties_remain_manual(self):
+        http = FakeWhop([bounty(2, accepted_deliverable_types=["data_capture"])])
+        self.authorize(http)
+        whop.sync(self.conn, self.store, http)
+        with self.assertRaises(whop.WhopError):
+            whop.create_bounty_submission(self.conn, self.store, "bnty_T0002",
+                {"type": "media", "urls": ["https://example.org/capture"]}, "data-capture-manual", http)
+
+    def test_private_output_upload_uses_separate_account_key_and_waits_for_ready(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "deliverable.txt"
+            output.write_text("QA passed", encoding="utf-8")
+            ss.put_long(self.store, "whop_workforce", "files_api_key", "whop_test_account_key")
+            http = FakeWhop()
+            uploaded = []
+            ids = whop.upload_output_files(self.conn, self.store, [output], http,
+                put=lambda url, headers, data: uploaded.append((url, headers, data)))
+            self.assertEqual(ids, ["file_TEST123"])
+            self.assertEqual(uploaded[0][0], "https://storage.example/upload")
+            self.assertEqual(uploaded[0][2], b"QA passed")
+            create = next(call for call in http.calls if call[0] == "POST" and call[1].endswith("/files"))
+            self.assertEqual(create[2]["Authorization"], "Bearer whop_test_account_key")
+            self.assertNotEqual(create[2]["Authorization"], "Bearer " + ACCESS)
 
     def test_every_api_read_pins_the_documented_api_version(self):
         # Without Api-Version-Date the live API answered 400 to the documented status filter (2026-11-16).
@@ -145,7 +219,7 @@ class OAuthTests(Base):
     def test_tokens_go_to_the_secret_store_and_nowhere_else(self):
         http = FakeWhop([bounty(1)])
         st = self.authorize(http)
-        self.assertEqual((st["status"], st["verified_by"], st["scopes"]), ("connected_verified", "api", ["bounty:basic:read"]))
+        self.assertEqual((st["status"], st["verified_by"], st["scopes"]), ("connected_verified", "api", list(whop.WRITE_SCOPES)))
         self.assertEqual(ss.get_long(self.store, "whop_workforce", "access"), ACCESS)
         exchange = http.calls[0][3]
         self.assertEqual((exchange["grant_type"], exchange["code"], exchange["client_id"]), ("authorization_code", "CODE123", "app_TESTCLIENT123"))
@@ -443,7 +517,7 @@ class WhopApiTests(ApiBase):
         q = urllib.parse.parse_qs(urllib.parse.urlparse(r["authorize_url"]).query)
         self.assertEqual(q["redirect_uri"][0], f"http://localhost:{self.port}/api/whop/oauth/callback")
         import http.client
-        c = http.client.HTTPConnection("129.0.0.1", self.port, timeout=20)
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
         c.request("GET", f"/api/whop/oauth/callback?code=CODE123&state={urllib.parse.quote(q['state'][0])}", headers={"Host": f"localhost:{self.port}"})
         resp = c.getresponse()
         body = resp.read()
@@ -463,8 +537,8 @@ class WhopApiTests(ApiBase):
         s, _ = self.call("GET", "/api/whop/oauth/callback?code=X&state=Y", host="evil.example")
         self.assertEqual(s, 403)
         import http.client
-        c = http.client.HTTPConnection("129.0.0.1", self.port, timeout=20)
-        c.request("GET", "/api/whop/oauth/callback?code=X&state=forged", headers={"Host": f"129.0.0.1:{self.port}"})
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+        c.request("GET", "/api/whop/oauth/callback?code=X&state=forged", headers={"Host": f"127.0.0.1:{self.port}"})
         resp = c.getresponse()
         resp.read()
         c.close()

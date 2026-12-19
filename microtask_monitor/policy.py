@@ -88,6 +88,8 @@ def check_action(platform_id: str, action: str, *, caps: dict[str, dict[str, Any
     if record is None:
         return Decision(False, f"no capability record for '{platform_id}' (fail closed)")
     if action in AUTHENTICATED:
+        if not user_authorized:
+            return Decision(False, f"'{action}' requires the owner's standing authorization")
         access = record.get("access_class")
         if access not in ACCESS_CLASSES:
             return Decision(False, f"{platform_id} has no valid access classification (fail closed)")
@@ -107,6 +109,8 @@ def check_action(platform_id: str, action: str, *, caps: dict[str, dict[str, Any
     prohibited = set(record.get("prohibited_automation", []))
     kind, needed = GATED[action]
     if action == "auto_submit_application":
+        if not user_authorized:
+            return Decision(False, "automated application submission requires the owner's standing authorization")
         if "AUTOMATION_PROHIBITED" in levels or "automated_application_submission" in prohibited:
             return Decision(False, f"{platform_id} prohibits automated application submission")
         if record.get("application_submission") != "automation_permitted" or needed not in record.get("permitted_automation", []):
