@@ -50,7 +50,7 @@ def load_profile(path: Path = PROFILE_PATH) -> dict[str, Any]:
 # ---------------------------------------------------------------- eligibility ----------------------
 def classify(item: dict[str, Any], caps: dict[str, dict[str, Any]] | None = None,
              now: datetime | None = None, profile: dict[str, Any] | None = None) -> tuple[str, str, str]:
-    """Return (class, confidence, reason) for the selected country; unsupported or unknown never becomes eligible."""
+    """Return the active-country eligibility state; preserve legacy Kenya evidence precedence."""
     now = now or datetime.now(timezone.utc)
     profile = profile if profile is not None else load_profile()
     region = regions.active_region(profile)
@@ -62,50 +62,58 @@ def classify(item: dict[str, Any], caps: dict[str, dict[str, Any]] | None = None
         return EXPIRED, "high", f"status '{status}'" if status in _UNAVAILABLE else "deadline has passed"
 
     platform_record = (caps or policy.load_capabilities()).get(pid or "", {})
-    if country_code != "KE":
-        return regions.classify_listing(item, country_code, platform_record)
+    if country_code == "KE":
+        # Keep the established Kenya classification authoritative for current records.
+        if pid and policy.kenya_status(pid, caps) == "unsupported":
+            return KENYA_UNSUPPORTED, "high", "the platform's official policy lists Kenya as unsupported"
 
-    # Keep the established Kenya classifications stable for current users and old reports.
-    if pid and policy.kenya_status(pid, caps) == "unsupported":
-        return KENYA_UNSUPPORTED, "high", "the platform's official policy lists Kenya as unsupported"
+        legacy_raw = str(item.get("kenya_eligibility") or "")
+        legacy_table = {
+            "kenya_explicitly_eligible": (KENYA_CONFIRMED, "high", "the listing's own country list includes Kenya"),
+            "worldwide_eligible": (WORLDWIDE_CONFIRMED, "medium", "the listing states it is open worldwide"),
+            "worldwide_confirmed": (WORLDWIDE_CONFIRMED, "medium", "the listing states it is open worldwide"),
+            "restricted_other_countries": (KENYA_UNSUPPORTED, "high", "the listing's country list does not include Kenya"),
+            "restricted_for_user_location": (KENYA_UNSUPPORTED, "high", "restricted for the user's location"),
+            "likely_restricted_check_listing": (MANUAL_REVIEW_REQUIRED, "low", "restriction wording found; read the listing"),
+            "kenya_mentioned_verify_requirements": (KENYA_UNVERIFIED, "low", "Kenya/Africa mentioned in text; no explicit eligibility"),
+            "kenya_eligibility_unspecified": (KENYA_UNVERIFIED, "low", "no country list or statement; not assumed eligible"),
+            "remote_scope_unclear_kenya_not_confirmed": (KENYA_UNVERIFIED, "low", "remote scope does not establish Kenya eligibility"),
+            "location_not_established": (KENYA_UNVERIFIED, "low", "location not established"),
+        }
+        if legacy_raw in legacy_table:
+            cls, confidence, reason = legacy_table[legacy_raw]
+            if cls == KENYA_UNVERIFIED and item.get("entry_method") == "manual_review":
+                return MANUAL_REVIEW_REQUIRED, "low", "manually recorded without a stated region"
+            return cls, confidence, reason
 
-    allowed = regions.normalize_country_list(
-        item.get("allowed_countries") or item.get("country_codes") or item.get("countries")
-    )
-    if allowed:
+        generic_raw = str(item.get("country_eligibility") or item.get("global_eligibility") or "")
+        if generic_raw in ("worldwide_eligible", "worldwide_confirmed", "global_confirmed"):
+            return WORLDWIDE_CONFIRMED, "medium", "the listing explicitly states worldwide eligibility"
+        declared_country = regions.normalize_country_code(item.get("eligibility_country_code") or item.get("country_code"))
+        if generic_raw in ("country_explicitly_eligible", "country_confirmed") and declared_country == "KE":
+            return KENYA_CONFIRMED, "high", "the listing explicitly confirms Kenya"
+        if generic_raw in ("country_restricted", "restricted_other_countries", "restricted_for_user_location"):
+            return KENYA_UNSUPPORTED, "high", "the listing explicitly restricts Kenya or excludes the selected country"
+
+        # Only unambiguous, explicitly named allowed-country fields qualify.
+        # A generic countries property may describe listing scope, not worker eligibility.
+        allowed = regions.normalize_country_list(item.get("allowed_countries") or item.get("country_codes"))
+        if allowed:
+            cls, confidence, reason = regions.classify_listing(item, "KE", platform_record)
+            mapped = {COUNTRY_CONFIRMED: KENYA_CONFIRMED, COUNTRY_UNVERIFIED: KENYA_UNVERIFIED,
+                      COUNTRY_UNSUPPORTED: KENYA_UNSUPPORTED}
+            return mapped.get(cls, cls), confidence, reason
+
         cls, confidence, reason = regions.classify_listing(item, "KE", platform_record)
         mapped = {COUNTRY_CONFIRMED: KENYA_CONFIRMED, COUNTRY_UNVERIFIED: KENYA_UNVERIFIED,
                   COUNTRY_UNSUPPORTED: KENYA_UNSUPPORTED}
-        return mapped.get(cls, cls), confidence, reason
+        if cls != COUNTRY_UNVERIFIED:
+            return mapped.get(cls, cls), confidence, reason
+        return MANUAL_REVIEW_REQUIRED, "low", "no usable eligibility data"
 
-    raw = str(item.get("kenya_eligibility") or item.get("country_eligibility") or item.get("global_eligibility") or "")
-    table = {
-        "kenya_explicitly_eligible": (KENYA_CONFIRMED, "high", "the listing's own country list includes Kenya"),
-        "worldwide_eligible": (WORLDWIDE_CONFIRMED, "medium", "the listing states it is open worldwide"),
-        "worldwide_confirmed": (WORLDWIDE_CONFIRMED, "medium", "the listing states it is open worldwide"),
-        "restricted_other_countries": (KENYA_UNSUPPORTED, "high", "the listing's country list does not include Kenya"),
-        "restricted_for_user_location": (KENYA_UNSUPPORTED, "high", "restricted for the user's location"),
-        "likely_restricted_check_listing": (MANUAL_REVIEW_REQUIRED, "low", "restriction wording found; read the listing"),
-        "kenya_mentioned_verify_requirements": (KENYA_UNVERIFIED, "low", "Kenya/Africa mentioned in text; no explicit eligibility"),
-        "kenya_eligibility_unspecified": (KENYA_UNVERIFIED, "low", "no country list or statement; not assumed eligible"),
-        "remote_scope_unclear_kenya_not_confirmed": (KENYA_UNVERIFIED, "low", "remote scope does not establish Kenya eligibility"),
-        "location_not_established": (KENYA_UNVERIFIED, "low", "location not established"),
-    }
-    if raw == "country_explicitly_eligible" and regions.normalize_country_code(item.get("eligibility_country_code") or item.get("country_code")) == "KE":
-        return KENYA_CONFIRMED, "high", "the listing explicitly confirms Kenya"
-    if raw in table:
-        cls, conf, reason = table[raw]
-        if cls in (KENYA_UNVERIFIED, COUNTRY_UNVERIFIED) and item.get("entry_method") == "manual_review":
-            return MANUAL_REVIEW_REQUIRED, "low", "manually recorded without a stated region"
-        return cls, conf, reason
-
-    # Structured global listings can explicitly confirm a region without using the legacy Kenya field.
-    cls, conf, reason = regions.classify_listing(item, "KE", platform_record)
-    mapped = {COUNTRY_CONFIRMED: KENYA_CONFIRMED, COUNTRY_UNVERIFIED: KENYA_UNVERIFIED,
-              COUNTRY_UNSUPPORTED: KENYA_UNSUPPORTED}
-    if cls != COUNTRY_UNVERIFIED or item.get("global_eligibility") == "worldwide_claim_requires_verification":
-        return mapped.get(cls, cls), conf, reason
-    return MANUAL_REVIEW_REQUIRED, "low", "no usable eligibility data"
+    # Non-Kenya profiles never inherit Kenya-only labels.
+    # Only globally neutral or explicit active-country evidence can establish eligibility.
+    return regions.classify_listing(item, country_code, platform_record)
 
 
 # ---------------------------------------------------------------- requirement extraction -----------
