@@ -36,7 +36,9 @@ AI_TERMS = [
     "ai evaluator", "ai evaluation"
 ]
 REMOTE_TERMS = ["remote", "work from home", "anywhere", "distributed", "telecommute"]
-KENYA_TERMS = ["kenya", "nairobi", "mombasa", "east africa", "africa"]
+KENYA_TERMS = ["kenya", "nairobi", "mombasa", "east africa"]
+WORLDWIDE_TERMS = ["worldwide", "global", "anywhere in the world", "open to all countries", "all countries"]
+WORK_TERMS = ["software developer", "python developer", "javascript", "typescript", "web developer", "automation", "workflow", "n8n", "zapier", "marketing", "social media", "content writer", "copywriter", "video editor", "graphic design", "virtual assistant", "customer support", "data analyst", "research assistant", "user testing", "bug bounty", "freelance"]
 RESTRICT_TERMS = [
     "us only", "usa only", "united states only", "must be based in the us",
     "must reside in the us", "uk only", "united kingdom only", "canada only",
@@ -63,11 +65,15 @@ def classify(item):
     ai_hits = [term for term in AI_TERMS if term in text]
     remote_hits = [term for term in REMOTE_TERMS if term in text]
     kenya_hits = [term for term in KENYA_TERMS if term in text]
+    worldwide_hits = [term for term in WORLDWIDE_TERMS if term in text]
+    work_hits = [term for term in WORK_TERMS if term in text]
     restrictions = [term for term in RESTRICT_TERMS if term in text]
 
-    score = min(50, len(micro_hits) * 18) + min(24, len(ai_hits) * 8)
+    # Global-first relevance: score useful work categories and remote scope, never Kenya mentions.
+    score = min(36, len(micro_hits) * 12) + min(20, len(ai_hits) * 5)
+    score += min(24, len(work_hits) * 4)
     score += 10 if remote_hits else 0
-    score += 12 if kenya_hits else 0
+    score += 8 if worldwide_hits else 0
     if restrictions:
         score -= 30
 
@@ -80,12 +86,16 @@ def classify(item):
 
     if restrictions:
         eligibility = "likely_restricted_check_listing"
-    elif kenya_hits:
-        eligibility = "kenya_mentioned_verify_requirements"
+        global_eligibility = "restricted_scope_detected"
+    elif worldwide_hits:
+        eligibility = "worldwide_eligible"
+        global_eligibility = "worldwide_claim_requires_verification"
     elif remote_hits:
         eligibility = "remote_scope_unclear_kenya_not_confirmed"
+        global_eligibility = "remote_scope_unverified"
     else:
         eligibility = "location_not_established"
+        global_eligibility = "location_unverified"
 
     if score >= 35 and not restrictions:
         priority = "high_review"
@@ -99,6 +109,10 @@ def classify(item):
         "relevance_score": score,
         "priority": priority,
         "kenya_eligibility": eligibility,
+        "global_eligibility": global_eligibility,
+        "global_scope_verified": False,
+        "matched_worldwide_terms": worldwide_hits,
+        "matched_work_terms": work_hits,
         "matched_microtask_terms": micro_hits,
         "matched_ai_terms": ai_hits,
         "matched_remote_terms": remote_hits,
@@ -247,7 +261,7 @@ def render_html(report):
             "<tr>"
             f"<td>{html.escape(item.get('priority', ''))}</td>"
             f"<td>{html.escape(str(item.get('relevance_score', '')))}</td>"
-            f"<td>{html.escape(item.get('kenya_eligibility', ''))}</td>"
+            f"<td>{html.escape(item.get('global_eligibility', item.get('kenya_eligibility', '')))}</td>"
             f"<td>{link}<br><small>{html.escape(item.get('source', ''))}"
             f" · {html.escape(str(item.get('payment_display', '')))}</small></td>"
             f"<td>{html.escape(item.get('summary', ''))}</td>"
@@ -296,7 +310,7 @@ th{background:#f7f9fb}a{color:#0759a5} .notice{background:#fff8e6;border-left:4p
 <section><h2>Reviewed role snapshots</h2><p class="muted">Third-party listings may be stale. Verify availability, pay and eligibility on the official platform.</p>
 <table><thead><tr><th>Role</th><th>Advertised rate</th><th>Fit assessment</th><th>Links</th></tr></thead><tbody>""" + ("".join(role_rows) or "<tr><td colspan='4'>No reviewed role snapshots.</td></tr>") + """</tbody></table></section>
 <section><h2>Public-feed opportunities</h2><p class="muted">Keyword scoring is a triage aid, not a guarantee.</p>
-<table><thead><tr><th>Priority</th><th>Score</th><th>Kenya status</th><th>Listing / payment</th><th>Summary</th></tr></thead><tbody>""" + ("".join(listing_rows) or "<tr><td colspan='5'>No listings found in the configured feeds.</td></tr>") + """</tbody></table></section>
+<table><thead><tr><th>Priority</th><th>Score</th><th>Global eligibility status</th><th>Listing / payment</th><th>Summary</th></tr></thead><tbody>""" + ("".join(listing_rows) or "<tr><td colspan='5'>No listings found in the configured feeds.</td></tr>") + """</tbody></table></section>
 </main></body></html>"""
 
 
@@ -347,11 +361,15 @@ def main():
         "platform_counts_by_type": {t: sum(p.get("platform_type") == t for p in platforms)
                                     for t in ("microtask", "ai_training", "professional_marketplace")},
         "active_kenya_eligible_sources": active_kenya_eligible_sources(platforms, eligibility),
+        "global_opportunity_counts": {
+            status: sum(item.get("global_eligibility") == status for item in items)
+            for status in ("worldwide_claim_requires_verification", "remote_scope_unverified", "restricted_scope_detected", "location_unverified")
+        },
         "integrations": integration_health,
         "eligibility_monitors": eligibility,
         "daily_shortlist": daily_shortlist,
         "daily_shortlist_error": daily_error,
-        "important_note": "Scores are keyword triage, not proof of legitimacy, pay, availability, or Kenya eligibility. Verify every listing at its source.",
+        "important_note": "Global-first discovery: listings remain visible regardless of country. Scores are keyword triage, not proof of legitimacy, pay, availability, worldwide access, or country eligibility. Verify each listing and payout route at its source.",
         "items": items
     }
     json_path = REPORTS / f"hourly-{stamp}.json"
