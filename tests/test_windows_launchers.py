@@ -23,18 +23,29 @@ class WindowsLauncherTests(unittest.TestCase):
         text = (ROOT / "dashboard" / "open-dashboard.bat").read_text(encoding="ascii")
         self.assertIn("%~dp0", text)
 
-    def test_autostart_replaces_instead_of_duplicating_task(self):
-        text = (ROOT / "dashboard" / "install-autostart.bat").read_text(encoding="ascii")
-        self.assertIn("-TaskName 'MicrotaskAutopilotLocalAgent'", text)
-        self.assertIn("-Force", text)
-        self.assertIn("-User $env:USERNAME", text)
+    def test_autostart_installs_agent_and_continuous_watchdog(self):
+        bat = (ROOT / "dashboard" / "install-autostart.bat").read_text(encoding="ascii")
+        self.assertIn("install-autopilot-24x7.ps1", bat)
+        script = (ROOT / "dashboard" / "install-autopilot-24x7.ps1").read_text(encoding="utf-8")
+        self.assertIn('TaskName "MicrotaskAutopilotLocalAgent"', script)
+        self.assertIn('TaskName "MicrotaskAutopilotWatchdog"', script)
+        self.assertIn("New-ScheduledTaskTrigger -AtLogOn", script)
+        self.assertIn("-RestartCount 999", script)
+        self.assertIn("-StartWhenAvailable", script)
+        self.assertIn("-AllowStartIfOnBatteries", script)
+        self.assertIn("-DontStopIfGoingOnBatteries", script)
 
-    def test_autostart_builds_balanced_task_argument_quotes(self):
-        # Regression: doubled quotes inside powershell -Command "..." were stripped,
-        # leaving an unbalanced quote in the scheduled task arguments.
-        text = (ROOT / "dashboard" / "install-autostart.bat").read_text(encoding="ascii")
-        self.assertNotIn('""', text)
-        self.assertIn("[char]34", text)
+
+    def test_watchdog_checks_scheduler_heartbeat_and_has_single_cycle_mode(self):
+        text = (ROOT / "watchdog-autopilot.ps1").read_text(encoding="utf-8")
+        self.assertIn("/api/health", text)
+        self.assertIn("/api/engine/agent", text)
+        self.assertIn("$agent.scheduler.alive -eq $true", text)
+        self.assertIn("Health check failed $failures consecutive times", text)
+        self.assertIn("local_server.py process", text)
+        self.assertIn("Port 8765 is owned by an unrecognized process", text)
+        self.assertIn("[switch]$Once", text)
+        self.assertIn("Start-Sleep -Seconds $IntervalSeconds", text)
 
     def test_batch_files_are_checked_out_with_crlf(self):
         attrs = (ROOT / ".gitattributes").read_text(encoding="ascii")

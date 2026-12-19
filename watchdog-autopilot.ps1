@@ -1,18 +1,41 @@
+[CmdletBinding()]
+param(
+    [switch]$Once,
+    [ValidateRange(30, 900)]
+    [int]$IntervalSeconds = 180
+)
+
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $target = Join-Path $root "microtask_monitor\local_server.py"
 $logDir = Join-Path $root "data\goodluck_sales"
 $logPath = Join-Path $logDir "watchdog.log"
+$failurePath = Join-Path $logDir "watchdog-health-failures.txt"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+
+# Give the logon-triggered agent task a head start before the watchdog probes it.
+if (-not $Once) {
+    Start-Sleep -Seconds 20
+}
 
 function Write-Log([string]$message) {
     Add-Content -LiteralPath $logPath -Value ("{0} {1}" -f (Get-Date -Format o), $message)
 }
 
-try {
-    # Check the real local HTTP service first. The launcher uses a relative
-    # script path, so comparing only the absolute target path caused false
-    # "process missing" results and repeated duplicate launch attempts.
+function Get-FailureCount {
+    try {
+        return [Math]::Max(0, [int](Get-Content -LiteralPath $failurePath -Raw -ErrorAction Stop))
+    } catch {
+        return 0
+    }
+}
+
+function Set-FailureCount([int]$value) {
+    Set-Content -LiteralPath $failurePath -Value ([string][Math]::Max(0, $value)) -Encoding ascii
+}
+
+function Invoke-WatchdogCycle {
+    # Only match the known local server command. Never terminate an unrelated Python process.
     $running = @(Get-CimInstance Win32_Process | Where-Object {
         ($_.Name -eq "python.exe" -or $_.Name -eq "py.exe") -and
         $_.CommandLine -and (
@@ -21,35 +44,69 @@ try {
         )
     })
 
+    # Check both the HTTP service and the independent scheduler heartbeat.
     $healthy = $false
     try {
-        $response = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8765/" -TimeoutSec 6
-        $healthy = ($response.StatusCode -eq 200)
+        $health = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/health" -TimeoutSec 6
+        $agent = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/engine/agent" -TimeoutSec 8
+        $healthy = ($health.ok -eq $true -and $agent.ok -eq $true -and $agent.scheduler.alive -eq $true)
     } catch {
         $healthy = $false
     }
 
     if ($healthy) {
-        if ($running.Count -gt 0) {
-            Write-Log "Agent healthy (HTTP 200); process count=$($running.Count)."
-        } else {
-            Write-Log "Agent healthy (HTTP 200); relative-path process not attributed. No duplicate started."
-        }
-        exit 0
+        Set-FailureCount 0
+        Write-Log "Agent and scheduler healthy; process count=$($running.Count)."
+        return
     }
 
+    $failures = (Get-FailureCount) + 1
+    Set-FailureCount $failures
+
+    if ($running.Count -gt 0 -and $failures -lt 2) {
+        Write-Log "Health check failed ($failures/2); known agent process retained for one recovery interval."
+        return
+    }
+
+    $knownIds = @($running | ForEach-Object { [int]$_.ProcessId })
     if ($running.Count -gt 0) {
-        Write-Log "Agent process exists but HTTP health check failed; leaving it intact for this pass."
-        exit 0
+        Write-Log "Health check failed $failures consecutive times; restarting only the known local_server.py process."
+        foreach ($process in $running) {
+            try {
+                Stop-Process -Id ([int]$process.ProcessId) -Force -ErrorAction Stop
+            } catch {
+                Write-Log "Could not stop known agent PID $($process.ProcessId): $($_.Exception.Message)"
+            }
+        }
+        Start-Sleep -Seconds 3
     }
 
-    Write-Log "Agent missing and HTTP health check failed; starting start-autopilot.ps1."
+    # Do not touch an unknown service that happens to own port 8765.
+    $listeners = @(Get-NetTCPConnection -State Listen -LocalPort 8765 -ErrorAction SilentlyContinue)
+    if ($listeners.Count -gt 0) {
+        $unknown = @($listeners | Where-Object { $knownIds -notcontains [int]$_.OwningProcess })
+        if ($unknown.Count -gt 0) {
+            Write-Log "Port 8765 is owned by an unrecognized process; no process was terminated and no duplicate was launched."
+            return
+        }
+    }
+
+    Write-Log "Agent unavailable; starting start-autopilot.ps1 hidden."
     $launcher = Join-Path $root "start-autopilot.ps1"
     Start-Process -FilePath "powershell.exe" -ArgumentList @(
-        "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", $launcher
+        "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", $launcher
     ) -WindowStyle Hidden | Out-Null
     Write-Log "Agent launcher started hidden."
-} catch {
-    Write-Log ("Watchdog error: " + $_.Exception.Message)
-    exit 1
+}
+
+while ($true) {
+    try {
+        Invoke-WatchdogCycle
+    } catch {
+        Write-Log ("Watchdog cycle error: " + $_.Exception.Message)
+    }
+    if ($Once) {
+        break
+    }
+    Start-Sleep -Seconds $IntervalSeconds
 }
