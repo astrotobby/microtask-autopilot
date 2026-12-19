@@ -1,6 +1,8 @@
+import os
 import unittest
+from unittest.mock import patch
 
-from microtask_monitor import regions
+from microtask_monitor import intelligence as ig, regions, task_intel
 
 
 class RegionProfileTests(unittest.TestCase):
@@ -68,6 +70,74 @@ class RegionProfileTests(unittest.TestCase):
     def test_unverified_platform_payout_stays_unknown(self):
         result = regions.payout_compatibility({"payment_verification": {"status": "unverified"}}, ["paypal"], "KE")
         self.assertEqual(result["status"], "unknown")
+
+    def test_intelligence_uses_the_selected_region_not_a_kenya_only_claim(self):
+        profile = {"country": "United Kingdom"}
+        cls, _, _ = ig.classify(
+            {"title": "Remote data task", "kenya_eligibility": "kenya_explicitly_eligible"},
+            caps={}, profile=profile,
+        )
+        self.assertEqual(cls, "COUNTRY_UNVERIFIED")
+        cls, _, _ = ig.classify(
+            {"title": "Remote data task", "allowed_countries": ["GB", "IE"]},
+            caps={}, profile=profile,
+        )
+        self.assertEqual(cls, "COUNTRY_CONFIRMED")
+        cls, _, _ = ig.classify(
+            {"title": "Remote data task", "allowed_countries": ["US"]},
+            caps={}, profile=profile,
+        )
+        self.assertEqual(cls, "COUNTRY_UNSUPPORTED")
+
+    def test_kenya_classification_is_backward_compatible(self):
+        cls, _, _ = ig.classify({"kenya_eligibility": "kenya_explicitly_eligible"}, caps={}, profile={"country": "Kenya"})
+        self.assertEqual(cls, ig.KENYA_CONFIRMED)
+
+    def test_small_positive_microtask_rewards_are_not_filtered(self):
+        history = {"accepted": 0, "rejected": 0, "paid": 0, "similar": 0}
+        for reward in (0.01, 0.05, 0.50):
+            with self.subTest(reward=reward):
+                extracted = {
+                    "compensation": reward, "currency": "USD", "estimated_minutes": 5,
+                    "payment_status": "documented", "payout_compatibility": {"status": "unknown"},
+                    "required_skills": [], "risks": [], "upfront_cost_flags": [],
+                    "hard_restrictions": [], "ai_policy": {"declared": "allowed", "detected": "allowed"},
+                    "country_restrictions": {"active_country_code": "KE", "active_country_name": "Kenya"},
+                }
+                eco = task_intel.economics({}, extracted, "DETERMINISTIC_LOCAL_PROCESSING", "data_processing", history)
+                self.assertGreater(eco["expected_compensation"], 0)
+                self.assertGreater(eco["risk_adjusted_value"], 0)
+                category, _ = task_intel.category8(
+                    {"platform_id": "opentrain_ai"}, "DETERMINISTIC_LOCAL_PROCESSING", extracted, eco,
+                    {"min_reward_usd": 0, "min_hourly_rate_usd": 0}, caps={},
+                )
+                self.assertNotEqual(category, 8)
+
+    def test_task_intel_marks_other_country_only_tasks_ineligible(self):
+        assignment = {
+            "platform_id": "opentrain_ai", "title": "Python data processing",
+            "instructions": "Process the provided public CSV dataset with Python and return a cleaned CSV file.",
+            "requirements": {"allowed_countries": ["US"]}, "stage": "discovered",
+            "ai_use": "allowed",
+        }
+        with patch.dict(os.environ, {"AUTOPILOT_COUNTRY_CODE": "KE"}):
+            info = task_intel.extract(assignment)
+            cls, reasons = task_intel.classify_automation(assignment, "data_processing", info)
+        self.assertEqual(cls, "NOT_FEASIBLE")
+        self.assertIn("Kenya", " ".join(reasons))
+
+    def test_trust_score_is_separate_and_bounded(self):
+        result = ig.enrich({
+            "platform_id": "opentrain_ai", "external_id": "trust-test", "source": "OpenTrain AI",
+            "title": "Python backend task", "summary": "Python automation work.",
+            "url": "https://www.opentrain.ai/jobs/trust-test", "kenya_eligibility": "kenya_explicitly_eligible",
+            "payment_display": "USD 10", "payment_amount": 10, "payment_currency": "USD",
+        }, caps={}, profile={"country": "Kenya"})
+        self.assertIn("scores", result["breakdown"])
+        self.assertIn("trust", result["breakdown"]["scores"])
+        self.assertTrue(0 <= result["breakdown"]["scores"]["trust"] <= 100)
+        self.assertTrue(0 <= result["breakdown"]["scores"]["eligibility"] <= 100)
+
 
 
 if __name__ == "__main__":
