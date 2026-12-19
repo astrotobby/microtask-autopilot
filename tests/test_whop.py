@@ -62,15 +62,16 @@ class FakeWhop:
                 return 200, {"access_token": new, "refresh_token": f"{REFRESH}_{self.refreshes}", "expires_in": 3600, "token_type": "Bearer"}
             return 200, {"access_token": ACCESS, "refresh_token": REFRESH, "expires_in": 3600, "token_type": "Bearer"}
         bearer = headers.get("Authorization", "").removeprefix("Bearer ")
-        if u.path == "/files" or u.path.startswith("/files/"):
+        api_path = u.path.removeprefix("/api/v1")
+        if api_path == "/files" or api_path.startswith("/files/"):
             if bearer != "whop_test_account_key":
                 return 401, {"error": "invalid_account_key"}
-            if method == "POST" and u.path == "/files":
+            if method == "POST" and api_path == "/files":
                 file_id = "file_TEST123"
                 self.files[file_id] = {"id": file_id, "upload_url": "https://storage.example/upload", "upload_headers": {}, "upload_status": "ready"}
                 return 201, {"data": self.files[file_id]}
-            if method == "GET" and u.path.startswith("/files/"):
-                return 200, {"data": self.files.get(u.path.rsplit("/", 1)[-1], {})}
+            if method == "GET" and api_path.startswith("/files/"):
+                return 200, {"data": self.files.get(api_path.rsplit("/", 1)[-1], {})}
         if bearer not in self.valid:
             return 401, {"error": "invalid_token"}
         if not self.scope_ok:
@@ -117,7 +118,9 @@ class RegistrationTests(unittest.TestCase):
         self.assertEqual(len(caps), 29)
         self.assertIn("whop_workforce", caps)
         rec = caps["whop_workforce"]
-        self.assertEqual((rec["access_class"], rec["permitted_automation"], rec["evidence_submission"]), ("official_api_permitted", ["api_read"], "human_only"))
+        self.assertEqual((rec["access_class"], rec["permitted_automation"], rec["evidence_submission"]), ("official_api_permitted", ["api_read"], "automation_permitted"))
+        self.assertNotIn("automated_execution", rec["execution"])
+        self.assertEqual(rec["execution"]["automated_submission"]["status"], "permitted")
         self.assertEqual(whop.WRITE_SCOPES, ("bounty:basic:read", "bounty:submission:create"))
         self.assertTrue(policy.check_action("whop_workforce", "api_read").allowed)
 
