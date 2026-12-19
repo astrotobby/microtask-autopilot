@@ -38,7 +38,7 @@ PERMIT = {"status": "permitted", "evidence_url": "https://app.opentrain.ai/terms
 
 
 def permissive_caps(pid="opentrain_ai"):
-    """The real 27 records with ONE platform given explicit (simulated) evidence for execution and submission."""
+    """The real 29 records with ONE platform given explicit (simulated) evidence for execution and submission."""
     caps = copy.deepcopy(policy.load_capabilities())
     rec = caps[pid]
     rec["execution"] = {**(rec.get("execution") or {}), "automated_execution": PERMIT, "automated_submission": PERMIT}
@@ -94,14 +94,14 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(len(set(platforms)), 29)
         self.assertEqual(set(platforms), EXPECTED_29)
         self.assertEqual(len(caps), 29)
-        self.assertEqual(set(caps), EXPECTED_27)
-        self.assertEqual(set(self.load("integrations.json")["platforms"]), EXPECTED_27)
-        self.assertEqual({s["platform_id"] for s in self.load("discovery_sources.json")["sources"]}, EXPECTED_27)
+        self.assertEqual(set(caps), EXPECTED_29)
+        self.assertEqual(set(self.load("integrations.json")["platforms"]), EXPECTED_29)
+        self.assertEqual({s["platform_id"] for s in self.load("discovery_sources.json")["sources"]}, EXPECTED_29)
         dash = (ROOT / "dashboard" / "index.html").read_text(encoding="utf-8")
         block = dash[dash.index("const PLATFORMS = ["):dash.index("const GROUPS=")]
-        self.assertEqual(set(re.findall(r'\{id:"([a-z0-9_]+)"', block)), EXPECTED_27)
-        self.assertEqual({a.platform_id for a in discovery.default_adapters()}, EXPECTED_27)
-        self.assertEqual({m["platform_id"] for m in permissions.matrix()}, EXPECTED_27)
+        self.assertEqual(set(re.findall(r'\{id:"([a-z0-9_]+)"', block)), EXPECTED_29)
+        self.assertEqual({a.platform_id for a in discovery.default_adapters()}, EXPECTED_29)
+        self.assertEqual({m["platform_id"] for m in permissions.matrix()}, EXPECTED_29)
 
     def test_registered_platforms_are_not_presented_as_automated_integrations(self):
         levels = {m["platform_id"]: m["level"] for m in permissions.matrix()}
@@ -231,7 +231,7 @@ class ConnectionStateTests(Base):
         self.assertEqual(cx.connection_state(self.conn, "clickworker")["state"], "LOGIN_REQUIRED")
         self.assertEqual(cx.connection_state(self.conn, "mindrift")["state"], "DISABLED")
         self.assertEqual(cx.connection_state(self.conn, "microworkers")["automation"], "AUTOMATION_NOT_PERMITTED")
-        self.assertEqual(len(cx.list_states(self.conn)), 27)
+        self.assertEqual(len(cx.list_states(self.conn)), 29)
         for st in cx.list_states(self.conn):
             self.assertIn(st["state"], cx.CONNECTION_STATES)
 
@@ -777,7 +777,7 @@ class LedgerTests(Base):
 
     def test_payout_compatibility_separates_platform_from_your_account(self):
         rows = {p["platform_id"]: p for p in ledger.payout_compatibility(self.conn)}
-        self.assertEqual(len(rows), 27)
+        self.assertEqual(len(rows), 29)
         self.assertFalse(any(p["account_verified"] for p in rows.values()))
         with self.assertRaises(ledger.LedgerError):
             ledger.set_route(self.conn, "clickworker", "paypal", True, "", True)
@@ -952,19 +952,19 @@ class EngineApiTests(Base):
 
     def test_every_view_answers_from_real_records(self):
         s, r = self.call("GET", "")
-        self.assertEqual((s, r["registered_platforms"], r["tasks_executing"], r["verified_earnings"]["by_currency"]), (200, 27, 0, {}))
+        self.assertEqual((s, r["registered_platforms"], r["tasks_executing"], r["verified_earnings"]["by_currency"]), (200, 29, 0, {}))
         self.assertIn("not the same as automated integrations", r["note"])
         for path in ("/platforms", "/permissions", "/connections", "/onboarding", "/pipeline", "/execution", "/submissions", "/ledger", "/control", "/scheduler", "/discovery"):
             s, r = self.call("GET", path)
             self.assertEqual((s, r["ok"]), (200, True), path)
         s, r = self.call("GET", "/platforms")
-        self.assertEqual(len(r["platforms"]), 27)
+        self.assertEqual(len(r["platforms"]), 29)
         row = {p["platform_id"]: p for p in r["platforms"]}
         for key in ("official_url", "connection", "eligibility", "payment", "automation", "discovery", "opportunities", "required_manual_action"):
             self.assertIn(key, row["clickworker"])
         self.assertEqual(row["opentrain_ai"]["discovery"]["mode"], "public_api")
         s, r = self.call("GET", "/onboarding")
-        self.assertEqual(len(r["platforms"]), 27)
+        self.assertEqual(len(r["platforms"]), 29)
         self.assertIn("Do not sign up", " ".join({p["platform_id"]: p for p in r["platforms"]}["prolific"]["steps"]))
         self.assertEqual(self.call("GET", "/nope")[0], 404)
 
@@ -1025,7 +1025,7 @@ class SourceRuleTests(unittest.TestCase):
 
     def test_server_binds_to_loopback_only(self):
         src = (ROOT / "microtask_monitor" / "local_server.py").read_text(encoding="utf-8")
-        self.assertIn('HOST = "127.0.0.1"', src)
+        self.assertIn('HOST = "129.0.0.1"', src)
         self.assertNotIn("0.0.0.0", src)
 
 
