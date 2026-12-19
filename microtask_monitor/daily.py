@@ -19,9 +19,9 @@ from pathlib import Path
 from typing import Any
 
 try:
-    from microtask_monitor import db, intelligence as ig, notify, opportunity_common as oc, policy
+    from microtask_monitor import db, intelligence as ig, notify, opportunity_common as oc, policy, regions
 except ImportError:  # pragma: no cover
-    import db, intelligence as ig, notify, opportunity_common as oc, policy
+    import db, intelligence as ig, notify, opportunity_common as oc, policy, regions
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORMS_PATH = ROOT / "microtask_monitor" / "platforms.json"
@@ -42,7 +42,7 @@ MAX_NEW_ALERTS = 5          # individual "new opportunity" alerts per analysis; 
 PLATFORM_PRIORITY = ["opentrain_ai", "afterquery", "braintrust", "clickworker", "atlas_capture", "handshake_ai",
                      "microworkers", "rapidworkers", "sproutgigs", "gainworkers", "reworkio", "mindrift"]
 PRIORITY_BONUS = {pid: max(0, 10 - i) for i, pid in enumerate(PLATFORM_PRIORITY)}
-SUITABLE_CLASSES = (ig.KENYA_CONFIRMED, ig.WORLDWIDE_CONFIRMED)
+SUITABLE_CLASSES = (ig.KENYA_CONFIRMED, ig.COUNTRY_CONFIRMED, ig.WORLDWIDE_CONFIRMED)
 # Skill groups the user actually has (profile.json). The two generic AI-training groups are NOT enough on their own:
 # nearly every OpenTrain posting mentions "AI training" in boilerplate, so a role must match your skills in its TITLE/tags.
 CORE_GROUPS = {"python", "javascript", "backend_fullstack", "web_development", "ai_assisted_coding", "ai_automation",
@@ -108,6 +108,9 @@ def candidate_from_row(row: dict[str, Any]) -> dict[str, Any]:
         "unestablished_tools": sorted({m.lower() for m in UNESTABLISHED_TOOLS_RX.findall(str(row.get("title") or "") + " " + (row.get("summary") or "")[:300])}
                                       | {m.group(0).lower() for m in UNESTABLISHED_LANG_RX.finditer(str(row.get("title") or ""))}),
         "requirements": req, "gaps": breakdown.get("qualification_gaps") or [],
+        "trust_score": (breakdown.get("scores") or {}).get("trust", (breakdown.get("risk") or {}).get("trust_score")),
+        "eligibility_score": (breakdown.get("scores") or {}).get("eligibility"),
+        "region": breakdown.get("region") or regions.active_region(ig.load_profile()),
         "cost_flags": oc.find_cost_flags(text), "equipment": row.get("equipment"),
         "published": row.get("published"), "first_seen": row.get("first_seen_utc"), "last_verified": row.get("last_verified_utc"),
         "countries": raw.get("countries") or [], "base_score": row.get("relevance_score") or 0,
@@ -151,7 +154,7 @@ def exclusion_reasons(c: dict[str, Any], now: datetime) -> list[str]:
 
 def daily_score(c: dict[str, Any], caps: dict[str, dict[str, Any]], now: datetime) -> tuple[int, dict[str, Any]]:
     parts: dict[str, Any] = {}
-    parts["eligibility"] = 30 if c["eligibility_class"] == ig.KENYA_CONFIRMED else 18 if c["eligibility_class"] == ig.WORLDWIDE_CONFIRMED else 0
+    parts["eligibility"] = 30 if c["eligibility_class"] in (ig.KENYA_CONFIRMED, ig.COUNTRY_CONFIRMED) else 18 if c["eligibility_class"] == ig.WORLDWIDE_CONFIRMED else 0
     title_groups = set(c["title_skills"])
     summary_only = set(c["skills"]) - title_groups
     parts["skills"] = min(28, 10 * len(title_groups & CORE_GROUPS) + 4 * len(title_groups - CORE_GROUPS) + 2 * len(summary_only))
@@ -179,16 +182,25 @@ def daily_score(c: dict[str, Any], caps: dict[str, dict[str, Any]], now: datetim
 
 
 def _evidence(c: dict[str, Any]) -> str:
+    region = regions.active_region(ig.load_profile())
     base = f"{c['eligibility_class']} ({c.get('eligibility_confidence') or 'n/a'} confidence): {c.get('eligibility_reason') or ''}"
+    country_codes = regions.normalize_country_list(c["countries"])
     if c["countries"]:
-        base += f" Country list has {len(c['countries'])} entries" + (" including KE." if "KE" in c["countries"] else ".")
+        base += f" Country list has {len(c['countries'])} entries" + (
+            f" including {region['country_code']}." if region["country_code"] in country_codes else "."
+        )
     return base
 
 
 def snapshot(c: dict[str, Any], score: int, parts: dict[str, Any], caps, names) -> dict[str, Any]:
     pid = c.get("platform_id")
-    pv = (caps.get(pid or "", {}).get("payment_verification") or {})
+    platform_record = caps.get(pid or "", {})
+    pv = (platform_record.get("payment_verification") or {})
     req = c["requirements"] or {}
+    region = c.get("region") or regions.active_region(ig.load_profile())
+    payout_match = regions.payout_compatibility(
+        platform_record, regions.owner_payout_methods(), code=region.get("country_code")
+    )
     assessments = sorted(set(req.get("application_requirements") or []) & ASSESSMENT_LABELS)
     return {
         "url": c["url"], "apply_url": c["apply_url"], "title": c["title"], "summary": c["summary"][:300],
@@ -197,6 +209,10 @@ def snapshot(c: dict[str, Any], score: int, parts: dict[str, Any], caps, names) 
         "compensation": c.get("payment_text") or "Not disclosed", "payment_usd_per_hour": c.get("payment_usd_per_hour"),
         "payment_flagged": c["payment_flagged"],
         "payment_method": pv.get("note") if pv.get("status") == "documented" else "not verified",
+        "payout_compatibility": payout_match,
+        "region": region,
+        "trust_score": c.get("trust_score"),
+        "eligibility_score": c.get("eligibility_score"),
         "eligibility": {"class": c["eligibility_class"], "confidence": c.get("eligibility_confidence"),
                         "reason": c.get("eligibility_reason"), "evidence": _evidence(c)},
         "skills": c["skills"], "requirements": req, "assessments": assessments,
@@ -230,13 +246,16 @@ def build_sections(candidates: list[dict[str, Any]], caps, now: datetime, new_af
     ranked.sort(key=lambda t: (-t[0], t[1]["platform_priority_rank"] or 99, t[1]["title"].lower()))
     entries = [dict(s, is_new=n) for _, s, n in ranked]
     shortlist = entries[:SHORTLIST_SIZE]
+    country_confirmed = [e for e in entries if e["eligibility"]["class"] in (ig.KENYA_CONFIRMED, ig.COUNTRY_CONFIRMED)][:SHORTLIST_SIZE]
     return {
         "top5": shortlist[:TOP_N], "shortlist": shortlist,
-        "kenya_confirmed": [e for e in entries if e["eligibility"]["class"] == ig.KENYA_CONFIRMED][:SHORTLIST_SIZE],
+        "country_confirmed": country_confirmed,
+        # Keep the legacy key for the existing dashboard/API clients; it now means the active country.
+        "kenya_confirmed": country_confirmed,
         "worldwide_confirmed": [e for e in entries if e["eligibility"]["class"] == ig.WORLDWIDE_CONFIRMED][:SHORTLIST_SIZE],
         "new": [e for e in entries if e["is_new"]][:SHORTLIST_SIZE],
         "suitable_count": len(entries), "candidate_count": len(candidates), "excluded": excluded,
-        "message": None if entries else "No suitable opportunities today: nothing open, Kenya- or worldwide-confirmed, fee-free and matching your skills.",
+        "message": None if entries else "No suitable opportunities today: none are open, country- or worldwide-confirmed, fee-free and skill-matched.",
     }
 
 
@@ -252,16 +271,18 @@ def platform_coverage(candidates: list[dict[str, Any]], sections: dict[str, Any]
         if e["platform_id"]:
             suit_by[e["platform_id"]] = suit_by.get(e["platform_id"], 0) + 1
     out = []
+    region = regions.active_region(ig.load_profile())
+    country_name = region["country_name"] or region["country_code"]
     for i, pid in enumerate(PLATFORM_PRIORITY, 1):
         cap = caps.get(pid, {})
         levels = cap.get("levels", ["UNVERIFIED"])
         automated = "DOCUMENTED_API_ALLOWED" in levels or "PUBLIC_DISCOVERY_ALLOWED" in levels
-        restricted = cap.get("country_eligibility", {}).get("kenya") == "unsupported"
+        restricted = regions.platform_country_status(cap, region["country_code"]) == "unsupported"
         out.append({"rank": i, "platform_id": pid, "name": names.get(pid, {}).get("name", pid),
                     "discovery": "automated public discovery" if automated else "none (manual review only)",
                     "open_listings": open_by.get(pid, 0), "in_shortlist": suit_by.get(pid, 0),
                     "manual_check_url": (cap.get("policy_urls") or [names.get(pid, {}).get("official_url")])[0],
-                    "action": ("Restricted for Kenya: do not apply" if restricted else
+                    "action": (f"Restricted for {country_name}: do not apply" if restricted else
                                "Shortlisted from automated discovery" if automated else
                                "No permitted automated discovery: check this platform yourself today")})
     return out
