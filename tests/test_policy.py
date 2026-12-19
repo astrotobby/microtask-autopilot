@@ -107,6 +107,17 @@ class EnforcementTests(unittest.TestCase):
         for pid in ALL_IDS:
             self.assertFalse(policy.check_action(pid, "auto_submit_application", user_authorized=True).allowed, pid)
 
+    def test_standing_authorization_does_not_override_platform_scope(self):
+        permitted = {"x": {"platform_id": "x", "levels": [],
+                           "access_class": "human_assisted_only",
+                           "permitted_automation": ["auto_accept_task", "auto_complete_task", "auto_submit_evidence"]}}
+        self.assertTrue(policy.check_action("x", "auto_accept_task", caps=permitted).allowed)
+        self.assertTrue(policy.check_action("x", "auto_complete_task", caps=permitted).allowed)
+        self.assertTrue(policy.check_action("x", "auto_submit_evidence", caps=permitted).allowed)
+        self.assertFalse(policy.check_action("x", "auto_accept_contract", caps=permitted).allowed)
+        self.assertFalse(policy.check_action("x", "auto_payment", caps=permitted).allowed)
+        self.assertFalse(policy.check_action("x", "bypass_kyc", caps=permitted).allowed)
+
     def test_automated_submission_needs_platform_permission_and_user_authorization(self):
         permissive = {"x": {"platform_id": "x", "levels": ["HUMAN_APPROVAL_REQUIRED"],
                             "permitted_automation": ["application_submission"],
