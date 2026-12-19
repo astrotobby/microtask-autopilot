@@ -234,7 +234,7 @@ def score(a: dict[str, Any], x: dict[str, Any], automation_class: str, eco: dict
     parts["automation"] = {"DETERMINISTIC_LOCAL_PROCESSING": 30, "FULLY_AUTOMATABLE_WITH_PERMISSION": 30, "AI_ASSISTED_WITH_PERMISSION": 24,
                            "HUMAN_REQUIRED": 8, "MANUAL_REVIEW_REQUIRED": 6, "ELIGIBILITY_UNVERIFIED": 3}.get(automation_class, 0)
     req = a.get("requirements") or {}
-    parts["eligibility"] = 20 if a.get("eligibility_checked_at") and a.get("stage") != "discovered" else (6 if req.get("eligibility_class") in ("KENYA_CONFIRMED", "WORLDWIDE_CONFIRMED") else 0)
+    parts["eligibility"] = 20 if a.get("eligibility_checked_at") and a.get("stage") != "discovered" else (6 if req.get("eligibility_class") in ("KENYA_CONFIRMED", "COUNTRY_CONFIRMED", "WORLDWIDE_CONFIRMED") else 0)
     hourly = eco["hourly_comparable_usd"]
     parts["value"] = round(min(20.0, hourly), 2) if hourly else (4.0 if eco["advertised"] else 0.0)
     parts["acceptance"] = round(10 * eco["acceptance_probability"], 2)
