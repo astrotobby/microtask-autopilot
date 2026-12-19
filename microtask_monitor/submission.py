@@ -93,6 +93,9 @@ class WhopSubmissionAdapter(SubmissionAdapter):
 
     @staticmethod
     def _requirements(assignment):
+        raw = assignment.get("requirements")
+        if isinstance(raw, dict):
+            return dict(raw)
         raw = assignment.get("requirements_json") or "{}"
         try:
             value = json.loads(raw) if isinstance(raw, str) else raw
@@ -142,6 +145,7 @@ class WhopSubmissionAdapter(SubmissionAdapter):
         with db.tx(self.conn):
             self.conn.execute("UPDATE assignments SET requirements_json=?, updated_at=? WHERE id=?",
                               (json.dumps(requirements, ensure_ascii=False), db.now_iso(), assignment["id"]))
+        assignment["requirements"] = requirements
         assignment["requirements_json"] = json.dumps(requirements, ensure_ascii=False)
 
     def _deliverable(self, package, manifest, assignment):
@@ -227,7 +231,7 @@ def idempotency_key(platform_id: str, external_id: str, package_sha256: str) -> 
 
 
 def preflight(conn, aid: int, adapter: SubmissionAdapter | None = None, settings: dict[str, Any] | None = None,
-              now: datetime | None = None) -> dict[str, Any]:
+              now: datetime | None = None, store=None) -> dict[str, Any]:
     """The eleven checks. Every one is evaluated and reported; automatic submission needs all of them."""
     now = now or datetime.now(timezone.utc)
     s = settings or control.settings(conn)
@@ -235,7 +239,7 @@ def preflight(conn, aid: int, adapter: SubmissionAdapter | None = None, settings
     pid = a["platform_id"]
     adapter = adapter if adapter is not None else REGISTRY.get(pid)
     if adapter and hasattr(adapter, "bind"):
-        adapter.bind(conn)
+        adapter.bind(conn, store)
     pkg = _package(conn, a)
     job, manifest = pkg["job"], pkg.get("manifest")
     prof = permissions.profile(pid) or {"actions": {}, "name": pid, "level": 0}
@@ -321,7 +325,7 @@ def _confirm(conn, attempt_id: int, aid: int, reference: str, response: Any, act
 
 def submit(conn, aid: int, adapter: SubmissionAdapter | None = None, settings: dict[str, Any] | None = None, store=None) -> dict[str, Any]:
     """Submit once, if and only if every check passes. Returns what happened; it never raises for a blocked submission."""
-    pre = preflight(conn, aid, adapter, settings)
+    pre = preflight(conn, aid, adapter, settings, store=store)
     if not pre["ok"]:
         return {"submitted": False, "manual_required": True, "blocked_by": pre["blocked_by"], "checks": pre["checks"], "manual_route": pre["manual_route"]}
     a = asg.get(conn, aid)
@@ -417,7 +421,7 @@ def process_queue(conn, settings: dict[str, Any] | None = None, store=None) -> d
     return out
 
 
-def manager(conn) -> dict[str, Any]:
+def manager(conn, store=None) -> dict[str, Any]:
     """Everything the Submission Manager shows, from real records only."""
     def items(*stages: str) -> list[dict[str, Any]]:
         rows = conn.execute(f"SELECT id FROM assignments WHERE stage IN ({','.join('?' * len(stages))}) ORDER BY updated_at DESC LIMIT 200", stages).fetchall()
@@ -425,7 +429,7 @@ def manager(conn) -> dict[str, Any]:
                 for a in (lifecycle.view(conn, r["id"]) for r in rows)]
     ready = []
     for a in items("ready_for_delivery"):
-        pre = preflight(conn, a["id"])
+        pre = preflight(conn, a["id"], store=store)
         ready.append({**a, "auto_submit": pre["ok"], "blocked_by": pre["blocked_by"], "checks": pre["checks"], "manual_route": pre["manual_route"]})
     attempts = db.rows(conn.execute("SELECT id,assignment_id,platform_id,destination,status,platform_reference,error,created_at,updated_at FROM submission_attempts ORDER BY id DESC LIMIT 200"))
     return {"ready_for_submission": ready, "automatically_submitted": [t for t in attempts if t["status"] == "confirmed"],
