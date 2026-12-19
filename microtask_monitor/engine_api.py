@@ -375,7 +375,7 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
         if head == "submissions" and n == 3 and rest[2] == "submit":
             return {"ok": True, **submission.submit(conn, _int(rest[1]), store=api.store)}
         if head == "attempts" and n == 3 and rest[2] == "reconcile":
-            return {"ok": True, "attempt": submission.reconcile(conn, _int(rest[1]), None, yes, str(body.get("reference", "")), body.get("not_submitted") is True)}
+            return {"ok": True, "attempt": submission.reconcile(conn, _int(rest[1]), None, yes, str(body.get("reference", "")), body.get("not_submitted") is True, store=api.store)}
         if rest == ["owner", "run"]:
             from microtask_monitor import clip_worker, seller, shorts_service
             try:
