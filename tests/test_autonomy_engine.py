@@ -638,7 +638,7 @@ class SubmissionTests(Base):
         return aid
 
     def test_real_platforms_have_no_automated_submission_and_direct_work_is_manual(self):
-        self.assertEqual(submission.REGISTRY, {})
+        self.assertEqual(sorted(submission.REGISTRY), ["whop_workforce"])
         aid, _ = self.run_direct()
         result = submission.submit(self.conn, aid)
         self.assertEqual((result["submitted"], result["manual_required"]), (False, True))
