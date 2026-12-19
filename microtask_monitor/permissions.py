@@ -147,7 +147,7 @@ def derive(record: dict[str, Any], today: date | None = None) -> dict[str, Any]:
         if ev["state"] == "prohibited":
             a[action] = _entry("prohibited", ev.get("source_url"), ev.get("notes") or "Recorded prohibition", ev.get("scope"), ev.get("verified_at"),
                                why=ev.get("notes") or "A prohibition is recorded for this capability")
-        elif ev["state"] == "permitted":
+        elif ev["state"] == "allowed":
             a[action] = _entry("permitted", ev.get("source_url"), ev.get("clause"), ev.get("scope"), ev.get("verified_at"))
     if a["public_discovery"]["result"] == "permitted" or a["account_monitoring"]["result"] == "permitted":
         a["task_preparation"] = _entry("permitted", url or a["public_discovery"]["evidence_url"] or a["account_monitoring"]["evidence_url"],
