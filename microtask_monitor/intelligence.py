@@ -81,7 +81,6 @@ def classify(item: dict[str, Any], caps: dict[str, dict[str, Any]] | None = None
     raw = str(item.get("kenya_eligibility") or item.get("country_eligibility") or item.get("global_eligibility") or "")
     table = {
         "kenya_explicitly_eligible": (KENYA_CONFIRMED, "high", "the listing's own country list includes Kenya"),
-        "country_explicitly_eligible": (COUNTRY_CONFIRMED, "high", "the listing explicitly names an eligible country"),
         "worldwide_eligible": (WORLDWIDE_CONFIRMED, "medium", "the listing states it is open worldwide"),
         "worldwide_confirmed": (WORLDWIDE_CONFIRMED, "medium", "the listing states it is open worldwide"),
         "restricted_other_countries": (KENYA_UNSUPPORTED, "high", "the listing's country list does not include Kenya"),
@@ -92,6 +91,8 @@ def classify(item: dict[str, Any], caps: dict[str, dict[str, Any]] | None = None
         "remote_scope_unclear_kenya_not_confirmed": (KENYA_UNVERIFIED, "low", "remote scope does not establish Kenya eligibility"),
         "location_not_established": (KENYA_UNVERIFIED, "low", "location not established"),
     }
+    if raw == "country_explicitly_eligible" and regions.normalize_country_code(item.get("eligibility_country_code") or item.get("country_code")) == "KE":
+        return KENYA_CONFIRMED, "high", "the listing explicitly confirms Kenya"
     if raw in table:
         cls, conf, reason = table[raw]
         if cls in (KENYA_UNVERIFIED, COUNTRY_UNVERIFIED) and item.get("entry_method") == "manual_review":
