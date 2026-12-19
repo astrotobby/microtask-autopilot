@@ -37,12 +37,16 @@ except ImportError:  # pragma: no cover
 PLATFORM = "whop_workforce"
 API_BASE = "https://api.whop.com/api/v1"
 # Pinned as documented (header Api-Version-Date). Without it the API rejects the documented status/country filters (seen 2026-11-16).
-API_VERSION = "2026-11-14-1"
+API_VERSION = "2026-12-16-2"
 AUTHORIZE_URL = "https://api.whop.com/oauth/authorize"
 TOKEN_URL = "https://api.whop.com/oauth/token"
 COMMUNITY_URL = "https://whop.com/whop-workforce/"
 REDIRECT_PATH = "/api/whop/oauth/callback"
-READ_SCOPES = ("bounty:basic:read",)                 # the minimum: listing bounties and reading your own submissions
+READ_SCOPES = ("bounty:basic:read",)
+SUBMISSION_SCOPE = "bounty:submission:create"
+WRITE_SCOPES = READ_SCOPES + (SUBMISSION_SCOPE,)
+MAX_UPLOAD_FILES = 10
+MAX_UPLOAD_FILE_BYTES = 100 * 1024 * 1024
 GOAL_TYPES = ("clipping", "post_engagement", "owned_account_growth", "ugc_content", "local_activation", "data_capture", "other")
 DELIVERABLE_TYPES = ("content_url", "media", "data_capture")
 UNAVAILABLE = ("scheduled", "closed", "completed", "canceled", "cancelled", "unavailable")
@@ -86,7 +90,7 @@ def http_json(method: str, url: str, headers: dict, body: dict | None = None, ti
 
 
 # ------------------------------------------------------------------------------------------- OAuth (PKCE, public client)
-_pending: dict[str, tuple[str, float]] = {}          # state -> (code_verifier, created); memory only, never written to disk
+_pending: dict[str, tuple[str, float, tuple[str, ...]]] = {}  # state -> (verifier, created, requested scopes), memory only
 
 
 def redirect_uri(port: int = 8765) -> str:
@@ -117,17 +121,17 @@ def set_client_id(conn, client_id: str) -> dict[str, Any]:
     return oauth_status(conn, None)
 
 
-def begin_oauth(conn, port: int = 8765, scopes: tuple[str, ...] = READ_SCOPES) -> dict[str, Any]:
+def begin_oauth(conn, port: int = 8765, scopes: tuple[str, ...] = WRITE_SCOPES) -> dict[str, Any]:
     """Build the authorize URL. You open it in your own browser and approve on whop.com; no password passes through here."""
     meta = oauth_meta(conn)
     if not meta.get("client_id"):
         raise NotAuthorized("Missing prerequisite: create a free OAuth app in Whop's Developer Dashboard, add the redirect URL "
-                            f"{redirect_uri(port)}, enable the scope bounty:basic:read, then save its client id here.")
+                            f"{redirect_uri(port)}, enable the scopes bounty:basic:read and bounty:submission:create, then save its client id here.")
     now = time.time()
     for k in [k for k, v in _pending.items() if now - v[1] > PKCE_TTL]:
         _pending.pop(k, None)
     verifier, state = _b64(secrets.token_bytes(48)), _b64(secrets.token_bytes(24))
-    _pending[state] = (verifier, now)
+    _pending[state] = (verifier, now, tuple(scopes))
     query = urllib.parse.urlencode({"response_type": "code", "client_id": meta["client_id"], "redirect_uri": redirect_uri(port),
                                     "scope": " ".join(scopes), "state": state, "nonce": _b64(secrets.token_bytes(16)),
                                     "code_challenge": _b64(hashlib.sha256(verifier.encode()).digest()), "code_challenge_method": "S256"})
@@ -156,12 +160,13 @@ def complete_oauth(conn, store, code: str, state: str, port: int = 8765, http: H
     pending = _pending.pop(str(state or ""), None)
     if not pending or time.time() - pending[1] > PKCE_TTL:
         raise NotAuthorized("This authorization was not started from this program or has expired. Start again from the Whop tab.")
+    verifier, _created, requested_scopes = pending
     meta = oauth_meta(conn)
     status, body = http("POST", TOKEN_URL, {}, {"grant_type": "authorization_code", "code": str(code or ""), "redirect_uri": redirect_uri(port),
-                                              "client_id": meta.get("client_id"), "code_verifier": pending[0]})
+                                              "client_id": meta.get("client_id"), "code_verifier": verifier})
     if status != 200:
         raise NotAuthorized(f"Token exchange failed ({status}): {ss.redact(str(body.get('error_description') or body.get('error') or ''))[:200]}")
-    _store_tokens(conn, store, body)
+    _store_tokens(conn, store, body, scopes=list(requested_scopes))
     with db.tx(conn):
         db.audit(conn, "whop.oauth.authorized", "platform", PLATFORM, {"scopes": oauth_meta(conn).get("scopes")})
     return verify_connection(conn, store, http)
@@ -198,15 +203,25 @@ def disconnect(conn, store, reason: str = "Disconnected by you.") -> dict[str, A
 def oauth_status(conn, store, port: int = 8765) -> dict[str, Any]:
     meta = oauth_meta(conn)
     has_token = bool(store and (ss.get_long(store, PLATFORM, "access") or ss.get_long(store, PLATFORM, "refresh")))
+    scopes = meta.get("scopes") or []
+    has_read = READ_SCOPES[0] in scopes
+    has_submission = SUBMISSION_SCOPE in scopes
+    file_api_key = bool(os.environ.get("AUTOPILOT_WHOP_ACCOUNT_API_KEY") or _account_api_key(store))
     if not meta.get("client_id"):
-        missing = ("Create an OAuth app (free) at https://whop.com/dashboard/developer, add the redirect URL below, enable only the "
-                   "scope bounty:basic:read, then paste the app's client id (app_...) here.")
+        missing = ("Create a Whop OAuth app at https://whop.com/dashboard/developer, add the redirect URL below, enable "
+                   "bounty:basic:read and bounty:submission:create, then save its client id (app_...).")
     elif not has_token:
         missing = "Press Authorize and approve the app on whop.com in your own browser."
+    elif not has_read:
+        missing = "The current authorization has no bounty:basic:read scope. Reauthorize the app."
+    elif not has_submission:
+        missing = "Your current connection is read-only. Press Authorize again and approve bounty:submission:create to enable official submissions."
     else:
         missing = None
-    return {"client_id_saved": bool(meta.get("client_id")), "authorized": has_token, "scopes": meta.get("scopes") or [],
-            "required_scopes": list(READ_SCOPES), "has_read_scope": READ_SCOPES[0] in (meta.get("scopes") or []),
+    return {"client_id_saved": bool(meta.get("client_id")), "authorized": has_token, "scopes": scopes,
+            "required_scopes": list(WRITE_SCOPES), "has_read_scope": has_read, "has_submission_scope": has_submission,
+            "can_submit": has_token and has_read and has_submission, "file_upload_configured": file_api_key,
+            "file_upload_note": None if file_api_key else "Set AUTOPILOT_WHOP_ACCOUNT_API_KEY in the local secret environment to enable private output uploads; an existing Whop file id or HTTPS deliverable link can be used without it.",
             "obtained_at": meta.get("obtained_at"), "redirect_uri": redirect_uri(port), "missing_prerequisite": missing,
             "developer_dashboard": "https://whop.com/dashboard/developer", "token_storage": ("encrypted cloud secret file on the persistent disk" if os.environ.get("AUTOPILOT_RUNTIME", "").lower() == "cloud" else "Windows Credential Manager (never SQLite, logs or this page)")}
 
@@ -226,6 +241,153 @@ def _get(conn, store, path: str, params: dict[str, Any], http: Http) -> dict:
     if status != 200:
         raise WhopError(f"Whop API error {status}: {ss.redact(str(body.get('message') or body.get('error') or ''))[:200]}")
     return body
+
+
+def _post(conn, store, path: str, body: dict[str, Any], idempotency_key: str, http: Http) -> dict:
+    """POST to the official API using the worker's user OAuth token and stable idempotency key."""
+    scopes = set(oauth_meta(conn).get("scopes") or [])
+    if not {READ_SCOPES[0], SUBMISSION_SCOPE}.issubset(scopes):
+        raise NotAuthorized("Whop submission requires user OAuth scopes bounty:basic:read and bounty:submission:create. Reauthorize the app.")
+    if not idempotency_key or len(idempotency_key) > 255:
+        raise WhopError("A stable idempotency key (max 255 characters) is required")
+    url = f"{API_BASE}{path}"
+    token = access_token(conn, store, http)
+    headers = {"Authorization": f"Bearer {token}", "Api-Version-Date": API_VERSION,
+               "Idempotency-Key": idempotency_key}
+    status, response = http("POST", url, headers, body)
+    if status == 401:
+        token = access_token(conn, store, http, force_refresh=True)
+        headers["Authorization"] = f"Bearer {token}"
+        status, response = http("POST", url, headers, body)
+    if status == 403:
+        raise NotAuthorized("Whop refused the write: check that the user OAuth grant includes bounty:submission:create.")
+    if status == 429:
+        raise WhopError("Whop rate limit reached; retry later")
+    if status not in (200, 201):
+        message = response.get("message") or (response.get("error") or {}).get("message") or response.get("error") or "request rejected"
+        raise WhopError(f"Whop API error {status}: {ss.redact(str(message))[:240]}")
+    return response
+
+
+def _account_api_key(store=None) -> str | None:
+    """Optional account key used only for file records; it never authors worker submissions."""
+    env = os.environ.get("AUTOPILOT_WHOP_ACCOUNT_API_KEY")
+    if env:
+        return env.strip() or None
+    try:
+        return ss.get_long(store, PLATFORM, "files_api_key") if store else None
+    except Exception:
+        return None
+
+
+def _put_presigned(upload_url: str, headers: dict[str, Any], data: bytes) -> None:
+    parsed = urllib.parse.urlparse(upload_url)
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        raise WhopError("Whop returned an invalid presigned upload URL")
+    req = urllib.request.Request(upload_url, data=data, method="PUT",
+                                 headers={str(k): str(v) for k, v in (headers or {}).items()})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as response:
+            if not 200 <= int(response.status) < 300:
+                raise WhopError(f"Whop file storage returned HTTP {response.status}")
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise WhopError(f"Whop file upload failed: {ss.redact(str(exc))[:200]}") from exc
+
+
+def upload_output_files(conn, store, paths: list[Path], http: Http = http_json,
+                        put: Callable[[str, dict[str, Any], bytes], None] = _put_presigned) -> list[str]:
+    """Upload QA-approved output files using the documented private file flow."""
+    api_key = _account_api_key(store)
+    if not api_key:
+        raise NotAuthorized("Private Whop file upload needs AUTOPILOT_WHOP_ACCOUNT_API_KEY or a file-upload key in Credential Manager")
+    selected = [Path(p) for p in paths if Path(p).is_file()]
+    if not selected or len(selected) > MAX_UPLOAD_FILES:
+        raise WhopError(f"Whop upload accepts 1-{MAX_UPLOAD_FILES} output files per submission")
+    output_ids: list[str] = []
+    for path in selected:
+        size = path.stat().st_size
+        if size <= 0 or size > MAX_UPLOAD_FILE_BYTES:
+            raise WhopError(f"Output file {path.name} has an unsupported size (max {MAX_UPLOAD_FILE_BYTES} bytes)")
+        status, record = http("POST", f"{API_BASE}/files",
+                              {"Authorization": f"Bearer {api_key}", "Api-Version-Date": API_VERSION},
+                              {"filename": path.name, "visibility": "private"})
+        if status not in (200, 201):
+            msg = record.get("message") or (record.get("error") or {}).get("message") or record.get("error") or "file creation rejected"
+            raise WhopError(f"Whop file record could not be created ({status}): {ss.redact(str(msg))[:180]}")
+        file = record.get("data") if isinstance(record.get("data"), dict) else record
+        file_id, upload_url, upload_headers = file.get("id"), file.get("upload_url"), file.get("upload_headers") or {}
+        if not re.fullmatch(r"file_[A-Za-z0-9]+", str(file_id or "")) or not isinstance(upload_url, str):
+            raise WhopError("Whop file creation returned no usable file id or upload URL")
+        put(upload_url, upload_headers, path.read_bytes())
+        ready = False
+        for _ in range(15):
+            status, fresh = http("GET", f"{API_BASE}/files/{file_id}",
+                                 {"Authorization": f"Bearer {api_key}", "Api-Version-Date": API_VERSION}, None)
+            if status != 200:
+                raise WhopError(f"Whop could not verify uploaded file {file_id} ({status})")
+            fresh = fresh.get("data") if isinstance(fresh.get("data"), dict) else fresh
+            state = str(fresh.get("upload_status") or "")
+            if state == "ready":
+                ready = True
+                break
+            if state == "failed":
+                raise WhopError(f"Whop processing failed for output file {path.name}")
+            time.sleep(1)
+        if not ready:
+            raise WhopError(f"Whop is still processing output file {path.name}; submission stays queued")
+        output_ids.append(file_id)
+    return output_ids
+
+
+def validate_submission_deliverable(conn, bounty_id: str, deliverable: dict[str, Any]) -> dict[str, Any]:
+    """Canonicalize HTTPS links or ready Whop file ids for a non-data-capture bounty."""
+    if not re.fullmatch(r"bnty_[A-Za-z0-9]+", str(bounty_id or "")):
+        raise WhopError("A valid Whop bounty id is required")
+    row = conn.execute("SELECT status, deliverable_types_json FROM whop_bounties WHERE id=?", (bounty_id,)).fetchone()
+    if not row:
+        raise WhopError("Sync the official bounty record before preparing its deliverable")
+    if row["status"] != "open":
+        raise WhopError("This bounty is no longer open")
+    accepted = json.loads(row["deliverable_types_json"] or "[]")
+    if "data_capture" in accepted and "media" not in accepted and "content_url" not in accepted:
+        raise WhopError("Data-capture bounties require in-app physical capture proof and stay manual")
+    dtype = str(deliverable.get("type") or ("media" if deliverable.get("file_ids") else "content_url"))
+    if dtype not in ("media", "content_url") or dtype not in accepted:
+        raise WhopError("This bounty does not accept the selected deliverable type")
+    urls = deliverable.get("urls") or []
+    file_ids = deliverable.get("file_ids") or []
+    if not isinstance(urls, list) or not isinstance(file_ids, list):
+        raise WhopError("urls and file_ids must be arrays")
+    normalized_urls = []
+    for url in urls[:10]:
+        parsed = urllib.parse.urlparse(str(url))
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise WhopError("Every deliverable URL must be a public HTTPS URL")
+        normalized_urls.append(str(url)[:2000])
+    normalized_files = []
+    for file_id in file_ids[:MAX_UPLOAD_FILES]:
+        if not re.fullmatch(r"file_[A-Za-z0-9]+", str(file_id or "")):
+            raise WhopError("A deliverable file id is invalid")
+        normalized_files.append(str(file_id))
+    if not normalized_urls and not normalized_files:
+        raise WhopError("At least one HTTPS URL or ready Whop file id is required")
+    caption = str(deliverable.get("caption") or "")[:3000]
+    return {"type": dtype, "urls": normalized_urls, "file_ids": normalized_files, "caption": caption}
+
+
+def create_bounty_submission(conn, store, bounty_id: str, deliverable: dict[str, Any],
+                             idempotency_key: str, http: Http = http_json) -> dict[str, Any]:
+    """Create one reviewed bounty submission using the worker's own OAuth credential."""
+    payload_deliverable = validate_submission_deliverable(conn, bounty_id, deliverable)
+    response = _post(conn, store, "/bounty_submissions",
+                     {"bounty_id": bounty_id, "deliverable": payload_deliverable},
+                     idempotency_key, http)
+    result = response.get("data") if isinstance(response.get("data"), dict) else response
+    submission_id = str(result.get("id") or "")
+    if not re.fullmatch(r"btys_[A-Za-z0-9]+", submission_id):
+        raise WhopError("Whop accepted the request but returned no recognizable bounty-submission id")
+    return {"id": submission_id, "reference": submission_id, "status": result.get("status"),
+            "bounty_id": bounty_id, "raw": result}
 
 
 def _paged(conn, store, path: str, params: dict[str, Any], http: Http, max_pages: int) -> tuple[list[dict], bool]:
