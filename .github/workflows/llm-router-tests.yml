@@ -1,0 +1,28 @@
+name: LLM router tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "microtask_monitor/llm_router.py"
+      - "microtask_monitor/llm_providers.json"
+      - "microtask_monitor/workers.py"
+      - "tests/test_llm_router.py"
+      - ".github/workflows/llm-router-tests.yml"
+  pull_request:
+    paths:
+      - "microtask_monitor/llm_router.py"
+      - "microtask_monitor/llm_providers.json"
+      - "microtask_monitor/workers.py"
+      - "tests/test_llm_router.py"
+
+jobs:
+  router:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run router tests
+        run: python -m unittest discover -s tests -p "test_llm_router.py" -v
