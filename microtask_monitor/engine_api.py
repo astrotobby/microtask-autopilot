@@ -231,7 +231,7 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
             from microtask_monitor.llm_router import LLMRouter
             db_file = conn.execute("PRAGMA database_list").fetchone()[2]
             router = LLMRouter(db_path=db_file, secret_store=api.store)
-            return {"ok": True, **router.health_status()}
+            return {"ok": True, "router_enabled": bool(db.get_state(conn, "llm_router_enabled", False)), **router.health_status()}
         if n == 0:
             return {"ok": True, **executive(conn)}
         if head == "agent":
@@ -337,8 +337,13 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
                     raise EngineApiError(400, "Local providers must use loopback URLs")
                 base["base_url"] = url
             updated.append(base)
+        if "enabled" in body:
+            if not isinstance(body["enabled"], bool):
+                raise EngineApiError(400, "enabled must be boolean")
+            db.set_state(conn, "llm_router_enabled", body["enabled"])
         db.set_state(conn, "llm_providers_config", {"version": 1, "providers": updated})
-        return {"ok": True, "providers_saved": len(updated), "note": "API keys are configured only through the secret vault or environment."}
+        return {"ok": True, "router_enabled": bool(db.get_state(conn, "llm_router_enabled", False)),
+                "providers_saved": len(updated), "note": "API keys are configured only through the secret vault or environment."}
     if method == "POST" and rest == ["email", "import"]:
         from microtask_monitor import email_discovery as ed
         return {"ok": True, "result": ed.import_messages(conn, ed.EmlFolder().fetch(), "eml_folder")}
