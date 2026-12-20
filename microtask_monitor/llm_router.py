@@ -7,6 +7,7 @@ from environment variables or the existing secret store and are never persisted 
 from __future__ import annotations
 
 import asyncio
+from contextlib import closing
 import json
 import logging
 import os
@@ -90,12 +91,12 @@ class LLMRouter:
         raw: dict[str, Any] = {}
         if self.db_path and self.db_path.exists():
             try:
-                with sqlite3.connect(self.db_path) as conn:
+                with closing(sqlite3.connect(self.db_path)) as conn:
                     row = conn.execute("SELECT value FROM sync_state WHERE key='llm_providers_config'").fetchone()
                     if row:
                         raw = json.loads(row[0])
             except (sqlite3.Error, ValueError):
-                log.warning("Could not load LLM provider settings from SQLite; using JSON")
+                log.debug("SQLite provider settings unavailable; using JSON defaults")
         if not raw:
             raw = json.loads(self.config_path.read_text(encoding="utf-8"))
         items = raw.get("providers", [])
