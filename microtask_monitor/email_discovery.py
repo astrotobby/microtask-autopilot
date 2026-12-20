@@ -48,6 +48,13 @@ APPLICATION_NOTICE_RX = re.compile(
     r"interview\s+(?:invitation|schedule|availability)|recruiter|recruitment|shortlisted|screening call|offer letter)\b",
     re.I,
 )
+NON_TASK_NOTICE_RX = re.compile(
+    r"\b(?:new job|new role|job alert|role for you|remote (?:software|engineering|developer) role|new opportunity for you)\b|"
+    r"\b(?:interview invite|invite to interview|finish your application|complete your application|two steps to apply|"
+    r"pay and schedule for .{1,100} role|what the .{1,100} work involves|you can now apply to multiple opportunities)\b|"
+    r"\b(?:scheduled downtime|platform down for upgrade|happy birthday|happy (?:first|second|third|fourth|fifth|sixth) anniversary)\b",
+    re.I,
+)
 SECURITY_MESSAGE_RX = re.compile(r"\b(?:security|verification|one[- ]time|sign[- ]in|login|authentication)\s+(?:code|passcode|password|token)\b|\b(?:one[- ]time password|passcode|OTP|2FA|two[- ]factor code)\b", re.I)
 COUNTRY_CODES = {"kenya": "KE", "united states": "US", "usa": "US", "us": "US", "canada": "CA", "united kingdom": "GB", "uk": "GB", "australia": "AU",
                  "new zealand": "NZ", "india": "IN", "nigeria": "NG", "south africa": "ZA", "germany": "DE", "france": "FR", "philippines": "PH", "ireland": "IE"}
@@ -90,10 +97,12 @@ def parse(raw: bytes) -> dict[str, Any] | None:
     subject = re.sub(r"\s+", " ", str(msg.get("Subject") or "")).strip()
     body = _text(msg)
     # Never persist authentication notices or security codes as task instructions.
-    if SECURITY_MESSAGE_RX.search(subject + "\n" + body):
+    notice_text = subject + "\n" + body
+    if SECURITY_MESSAGE_RX.search(notice_text):
         return None
-    # Hiring status/interview notices belong in the employer CRM, not the paid-task queue.
-    if APPLICATION_NOTICE_RX.search(subject + "\\n" + body):
+    # Job applications, interviews, platform announcements and account greetings are not paid tasks.
+    # Keep genuine "new task" alerts eligible for the normal task/policy checks.
+    if APPLICATION_NOTICE_RX.search(notice_text) or NON_TASK_NOTICE_RX.search(notice_text):
         return None
     domains = platform_domains()
     host = (re.search(r"@([A-Za-z0-9.-]+)", sender) or [None, ""])[1].lower()

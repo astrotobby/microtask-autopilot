@@ -34,3 +34,24 @@ class EmailDiscoverySafetyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_job_recruitment_and_account_notices_are_not_paid_tasks(self):
+        for subject in (
+            "New job: AI Video Editor - Video Quality Evaluation",
+            "micro1 interview invite",
+            "Finish your application for Full-Stack Software Engineer",
+            "Scheduled downtime Sat: upgrading to our new marketplace",
+            "Happy Birthday!",
+            "You can now apply to multiple opportunities",
+        ):
+            with self.subTest(subject=subject):
+                self.assertIsNone(email_discovery.parse(message(subject)))
+
+    def test_new_task_alert_is_still_importable(self):
+        parsed = email_discovery.parse(message(
+            "New task available: label product images",
+            "Complete this paid task: https://www.clickworker.com/task/123"
+        ))
+        self.assertIsNotNone(parsed)
+        self.assertEqual(parsed["platform_id"], "clickworker")
