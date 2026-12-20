@@ -27,9 +27,9 @@ class RouterTests(unittest.TestCase):
             def set(self, platform_id, name, value):
                 self.saved = (platform_id, name, value)
         store = FakeStore()
-        target = store_provider_key("deepseek_v41_flash_uncensored", "test-secret-value", store=store)
-        self.assertEqual(store.saved, ("llm_deepseek_v41_flash_uncensored", "api_key", "test-secret-value"))
-        self.assertEqual(target, "MicrotaskAutopilot/llm_deepseek_v41_flash_uncensored/api_key")
+        target = store_provider_key("deepseek_v41_uncensored_chainless", "test-secret-value", store=store)
+        self.assertEqual(store.saved, ("llm_chainless_uncensored", "api_key", "test-secret-value"))
+        self.assertEqual(target, "MicrotaskAutopilot/llm_chainless_uncensored/api_key")
 
     def test_local_or_unknown_provider_key_is_refused(self):
         with self.assertRaises(ValueError):
@@ -40,10 +40,14 @@ class RouterTests(unittest.TestCase):
     def test_default_provider_order_matches_requested_priority(self):
         router = LLMRouter()
         self.assertEqual([p.priority for p in router.providers], sorted(p.priority for p in router.providers))
-        self.assertEqual([p.id for p in router.providers[:4]], [
-            "deepseek_v41_flash_uncensored", "glm53_flash_uncensored",
-            "glm53_uncensored", "kimi_k31_pro_abliterated"])
-        self.assertEqual(router.providers[-1].id, "qwen3_local_llamacpp")
+        self.assertEqual([p.id for p in router.providers[:6]], [
+            "openai_direct_gpt6_2_sol", "openai_via_openrouter",
+            "deepseek_v41_uncensored_chainless", "glm53_fast_uncensored_chainless",
+            "glm53_uncensored_chainless", "kimi_k31_pro_uncensored_chainless"])
+        self.assertEqual(router.providers[-1].id, "openrouter_free_gateway")
+        shared = [p for p in router.providers if p.id.endswith("_chainless")]
+        self.assertEqual(len(shared), 4)
+        self.assertEqual({p.secret_platform for p in shared}, {"llm_chainless_uncensored"})
 
     def test_first_fails_second_succeeds(self):
         with tempfile.TemporaryDirectory() as d:
