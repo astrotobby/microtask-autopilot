@@ -170,7 +170,7 @@ class CredentialVaultApp:
             ttk.Label(form, text=label).grid(row=row, column=0, sticky="w", padx=(0, 10), pady=6)
             ttk.Entry(form, textvariable=variable, show=mask).grid(row=row, column=1, sticky="ew", pady=6)
 
-        buttons = ttk.Frame(right)
+        buttons = ttk.Frame(form)
         buttons.grid(row=5, column=1, sticky="e", pady=(12, 4))
         ttk.Button(buttons, text="Clear fields", command=self._clear_fields).pack(side="left", padx=4)
         ttk.Button(buttons, text="Save securely", command=self._save).pack(side="left", padx=4)
