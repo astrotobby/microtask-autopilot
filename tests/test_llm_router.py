@@ -19,6 +19,14 @@ def config(path: Path, count: int = 2) -> None:
 
 
 class RouterTests(unittest.TestCase):
+    def test_default_provider_order_matches_requested_priority(self):
+        router = LLMRouter()
+        self.assertEqual([p.priority for p in router.providers], sorted(p.priority for p in router.providers))
+        self.assertEqual([p.id for p in router.providers[:4]], [
+            "deepseek_v41_flash_uncensored", "glm53_flash_uncensored",
+            "glm53_uncensored", "kimi_k31_pro_abliterated"])
+        self.assertEqual(router.providers[-1].id, "qwen3_local_llamacpp")
+
     def test_first_fails_second_succeeds(self):
         with tempfile.TemporaryDirectory() as d:
             cfg = Path(d) / "providers.json"; config(cfg)
@@ -118,7 +126,7 @@ class RouterTests(unittest.TestCase):
                 transport=lambda *a: {"choices": [{"message": {"content": "ok"}}]})
             asyncio.run(router.chat_completion([{"role": "user", "content": "hi"}]))
             restored = LLMRouter(db_path=db, config_path=cfg)
-            self.assertEqual(restored.health["p0"].success_count, 1)
+            self.assertEqual(restored.health["p0"].success_count, 1)\n            self.assertEqual(restored.health_status()["active_provider"], "p0")\n            self.assertEqual(restored.health_status()["providers"][0]["success_rate"], 100.0)
 
 
 if __name__ == "__main__":
