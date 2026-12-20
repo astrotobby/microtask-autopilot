@@ -8,6 +8,7 @@ from pathlib import Path
 
 from microtask_monitor.llm_router import LLMRouter, AllProvidersUnavailable
 from microtask_monitor.workers import MultiModelRouterRunner
+from microtask_monitor.llm_connect import store_provider_key
 
 
 def config(path: Path, count: int = 2) -> None:
@@ -19,6 +20,23 @@ def config(path: Path, count: int = 2) -> None:
 
 
 class RouterTests(unittest.TestCase):
+    def test_hosted_provider_key_uses_existing_secret_vault(self):
+        class FakeStore:
+            def __init__(self):
+                self.saved = None
+            def set(self, platform_id, name, value):
+                self.saved = (platform_id, name, value)
+        store = FakeStore()
+        target = store_provider_key("deepseek_v41_flash_uncensored", "test-secret-value", store=store)
+        self.assertEqual(store.saved, ("llm_deepseek_v41_flash_uncensored", "api_key", "test-secret-value"))
+        self.assertEqual(target, "MicrotaskAutopilot/llm_deepseek_v41_flash_uncensored/api_key")
+
+    def test_local_or_unknown_provider_key_is_refused(self):
+        with self.assertRaises(ValueError):
+            store_provider_key("qwen3_local_llamacpp", "unused", store=object())
+        with self.assertRaises(ValueError):
+            store_provider_key("not_a_provider", "unused", store=object())
+
     def test_default_provider_order_matches_requested_priority(self):
         router = LLMRouter()
         self.assertEqual([p.priority for p in router.providers], sorted(p.priority for p in router.providers))
