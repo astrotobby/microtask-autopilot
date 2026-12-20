@@ -564,7 +564,10 @@ class ComplianceTests(unittest.TestCase):
 
     def test_unavailable_runner_returns_none_when_no_tool_is_installed(self):
         from unittest import mock
-        with mock.patch("shutil.which", return_value=None), mock.patch("microtask_monitor.workers.opencode_executable", return_value=None):
+        with mock.patch("microtask_monitor.workers.MultiModelRouterRunner.from_environment", return_value=None), \
+             mock.patch("microtask_monitor.workers.LocalQwenRunner.from_environment", return_value=None), \
+             mock.patch("shutil.which", return_value=None), \
+             mock.patch("microtask_monitor.workers.opencode_executable", return_value=None):
             self.assertIsNone(workers.available_runner())
 
     def test_child_tool_does_not_inherit_a_parent_claude_session_or_secrets(self):

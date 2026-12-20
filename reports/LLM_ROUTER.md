@@ -32,3 +32,7 @@ When enabled, `available_runner()` adds `MultiModelRouterRunner` ahead of the ex
 
 ## Tests
 Run `python -m unittest tests.test_llm_router`. The tests cover ordered fallback, circuit opening, all-provider failure and SQLite health persistence.
+
+### Verified hosted fallback configured on the owner PC
+
+The current owner-PC setup has a working OpenRouter-compatible gateway in the existing LLM7_BASE_URL / LLM7_API_KEY environment. The router now includes openrouter_free_gateway using https://openrouter.ai/api/v1 and recursive/flint-v1.1:free. This exact model returned a successful live chat completion through LLMRouter; the existing legacy model poolside/laguna-m.1:free is retired and is not used. The four requested vendor-specific uncensored model IDs remain placeholders because no matching official endpoint/key pair was found on the machine. The Ollama and llama.cpp local provider entries are disabled until their services respond and the configured model tags are confirmed. Router activation is persisted in the local SQLite setting llm_router_enabled.
