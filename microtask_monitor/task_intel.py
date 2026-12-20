@@ -254,7 +254,10 @@ def score(a: dict[str, Any], x: dict[str, Any], automation_class: str, eco: dict
 def category8(a: dict[str, Any], cls: str, x: dict[str, Any], eco: dict[str, Any], settings: dict[str, Any],
               caps: dict[str, dict[str, Any]] | None = None) -> tuple[int, str]:
     """Map the automation decision onto the eight categories, with the one-line reason. Economics can only demote."""
-    prof = permissions.profile(a.get("platform_id") or "", caps) or {}
+    platform_id = a.get("platform_id") or ""
+    if platform_id in policy.RETIRED_PLATFORM_IDS:
+        return 6, f"{platform_id} is retired and excluded from the active earning pipeline"
+    prof = permissions.profile(platform_id, caps) or {}
     cr = x["country_restrictions"]
     if cls == "NOT_FEASIBLE":
         if prof.get("disabled_reason") or (isinstance(cr["allowed_countries"], list) and cr["allowed_countries"]) or cr["stated_in_task"]:

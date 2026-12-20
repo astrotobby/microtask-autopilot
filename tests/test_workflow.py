@@ -194,8 +194,9 @@ class ApplicationTests(WorkflowBase):
         with self.assertRaises(wf.Blocked):
             wf.create_application(self.conn, URL)
         self.add_opp(url="https://x.example/mind", external_id="m1", platform_id="mindrift")
-        with self.assertRaises(wf.Blocked):
+        with self.assertRaises(wf.Blocked) as blocked:
             wf.create_application(self.conn, "https://x.example/mind")
+        self.assertIn("retired", str(blocked.exception).lower())
         self.add_opp(url="https://x.example/old", external_id="o1", status="expired")
         with self.assertRaises(wf.Blocked):
             wf.create_application(self.conn, "https://x.example/old")

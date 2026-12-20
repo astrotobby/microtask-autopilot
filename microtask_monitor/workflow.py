@@ -58,7 +58,10 @@ def _day(value: str | None, field: str) -> str:
 # ---------------------------------------------------------------- applications -----------------------
 def create_application(conn, opportunity_url: str, provider=None, profile: dict | None = None) -> dict[str, Any]:
     opp = _require(_one(conn, "SELECT * FROM opportunities WHERE url=?", (ig.canonical_url(opportunity_url),)), "Opportunity")
-    policy.require(opp.get("platform_id") or "", "assist_application")
+    try:
+        policy.require(opp.get("platform_id") or "", "assist_application")
+    except policy.PermissionDenied as exc:
+        raise Blocked(str(exc)) from exc
     if opp["eligibility_class"] in (ig.KENYA_UNSUPPORTED, ig.EXPIRED):
         raise Blocked(f"Not applying: {opp['eligibility_reason'] or opp['eligibility_class']}")
     open_app = _one(conn, "SELECT id FROM applications WHERE opportunity_url=? AND status NOT IN ('rejected','withdrawn')", (opp["url"],))
