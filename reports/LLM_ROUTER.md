@@ -4,6 +4,8 @@
 `microtask_monitor.llm_router.LLMRouter` provides an OpenAI-compatible chat-completions boundary. It orders providers by configured priority, validates responses, records latency and failures, and falls through on timeouts, transport errors, invalid JSON, empty choices and malformed tool calls.
 
 ## Configuration
+
+The owner dashboard exposes the router activation switch, provider enablement, priority and OpenAI-compatible base URL under **Automation Settings → Multi-model LLM Router**. The router is off until the owner enables it there (or sets `AUTOPILOT_LLM_ROUTER_ENABLED=1`). The switch is stored in SQLite and the agent worker checks it when selecting its runner.
 Edit `microtask_monitor/llm_providers.json`. Hosted endpoint URLs are deliberately blank until the owner configures the vendor's documented OpenAI-compatible base URL and confirms the exact model identifier. Credentials are read from the provider-specific environment variable first, then the existing secret store under platform `llm_<provider_id>`, name `api_key`. Secrets are never stored in SQLite or the JSON file.
 
 The local Ollama endpoint is `http://127.0.0.1:11434/v1`. The configured local model tags are examples and must exist locally (`ollama list`) before they can answer requests.
@@ -21,6 +23,10 @@ The router returns standard OpenAI chat-completion objects. With `stream=True`, 
 
 ## Integration boundary
 The existing execution engine currently launches configured external coding-agent runners (rather than issuing raw OpenAI HTTP calls). Those runners manage their own model selection. Route direct chat-completions consumers through this module; to route CLI agents, configure their documented OpenAI-compatible endpoint/base URL to the router service or adapt their runner. Do not replace permission, QA, approval or submission gates with model output.
+
+## Agent integration
+
+When enabled, `available_runner()` adds `MultiModelRouterRunner` ahead of the existing OpenCode/local/paid fallback workers. It reuses the existing workspace-confined file tools and conversation history; the router can select a different provider on each model turn without losing earlier tool results. The optional assistant polish provider can also be selected with `AUTOPILOT_AI_PROVIDER=router`. The router does not grant new task permissions or bypass the execution approval, workspace, QA or submission gates.
 
 ## Tests
 Run `python -m unittest tests.test_llm_router`. The tests cover ordered fallback, circuit opening, all-provider failure and SQLite health persistence.
