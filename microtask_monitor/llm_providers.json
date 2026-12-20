@@ -72,7 +72,19 @@
       "secret_name": "api_key",
       "local": true,
       "timeout": 120
+    },
+    {
+      "id": "qwen3_local_llamacpp",
+      "name": "Qwen3 0.6B (existing local llama.cpp server)",
+      "model": "qwen3-0.6b",
+      "base_url": "http://127.0.0.1:9931/v1",
+      "priority": 7,
+      "enabled": true,
+      "api_key_env": "QWEN_LOCAL_API_KEY",
+      "secret_name": "api_key",
+      "local": true,
+      "timeout": 60
     }
   ],
   "notes": "Hosted base_url/model identifiers are configurable placeholders. Confirm exact provider-supported model IDs and endpoint before enabling live traffic. Local model tags must exist in Ollama."
-}\n
+}
