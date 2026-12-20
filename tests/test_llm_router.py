@@ -126,7 +126,8 @@ class RouterTests(unittest.TestCase):
                 transport=lambda *a: {"choices": [{"message": {"content": "ok"}}]})
             asyncio.run(router.chat_completion([{"role": "user", "content": "hi"}]))
             restored = LLMRouter(db_path=db, config_path=cfg)
-            self.assertEqual(restored.health["p0"].success_count, 1)\n            self.assertEqual(restored.health_status()["active_provider"], "p0")\n            self.assertEqual(restored.health_status()["providers"][0]["success_rate"], 100.0)
+            self.assertEqual(restored.health["p0"].success_count, 1)
+            self.assertEqual(restored.health_status()["active_provider"], "p0")\n            self.assertEqual(restored.health_status()["providers"][0]["success_rate"], 100.0)
 
 
 if __name__ == "__main__":
