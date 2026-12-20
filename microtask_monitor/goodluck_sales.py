@@ -24,6 +24,7 @@ LOG = logging.getLogger("microtask_autopilot.goodluck_sales")
 DATA = db.DATA_DIR / "goodluck_sales"
 CONFIG = DATA / "config.json"
 IMPORT_FILE = DATA / "prospects.jsonl"
+OSM_IMPORT_FILE = DATA / "osm_prospects.jsonl"
 TZ = ZoneInfo("Africa/Nairobi")
 OPT_OUT = re.compile(r"\b(no thanks|no thank you|unsubscribe|stop emailing|stop contacting|remove me|do not contact|don't contact|opt.?out)\b", re.I)
 BOUNCE = re.compile(r"\b(undeliverable|delivery status notification|delivery failed|mail delivery subsystem|address not found|user unknown)\b", re.I)
@@ -39,7 +40,11 @@ def config():
         "imap_address": "chanzeratobias@gmail.com", "imap_credential_platform_id": "owner_gmail",
         "imap_credential_name": "app_password", "daily_cap": 2, "min_gap_seconds": 90,
         "followup_days": 4, "followups_enabled": False, "demo_url": "https://goodluck-spa-booking-demo.vercel.app/",
-        "postal_address": "P.O. Box 12-80100, Mombasa, Kenya", "max_import_lines": 1000
+        "postal_address": "P.O. Box 12-80100, Mombasa, Kenya", "max_import_lines": 1000,
+        "public_lead_discovery_enabled": True, "public_lead_discovery_interval_hours": 24,
+        "public_lead_discovery_max_results": 60, "public_lead_discovery_max_site_checks": 8,
+        "public_lead_discovery_retry_hours": 6,
+        "public_lead_discovery_countries": ["United Kingdom", "United States"]
     }
     if CONFIG.exists():
         user = json.loads(CONFIG.read_text(encoding="utf-8"))
@@ -130,56 +135,59 @@ def _valid(p):
     return True, "qualified"
 
 def import_prospects(conn):
-    stats = {"read":0,"added":0,"duplicate":0,"rejected":0}
-    if not IMPORT_FILE.exists():
-        return stats
-    for line in IMPORT_FILE.read_text(encoding="utf-8").splitlines()[:1000]:
-        if not line.strip():
+    stats = {"read": 0, "added": 0, "duplicate": 0, "rejected": 0}
+    max_lines = max(1, min(2000, int(config().get("max_import_lines", 1000))))
+    source_files = (IMPORT_FILE, OSM_IMPORT_FILE)
+    source_tables = {r["name"] for r in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('outreach_suppression','outreach_leads')"
+    ).fetchall()}
+    for source_file in source_files:
+        if not source_file.exists():
             continue
-        stats["read"] += 1
-        try:
-            p = json.loads(line)
-        except ValueError:
-            stats["rejected"] += 1
-            continue
-        ok, reason = _valid(p)
-        if not ok:
-            stats["rejected"] += 1
-            _event(conn, None, "prospect_rejected", f"{p.get('business_name','?')}: {reason}")
-            continue
-        addr = _email(p["public_email"])
-        if conn.execute("SELECT 1 FROM goodluck_sales_suppression WHERE lower(address)=?",(addr,)).fetchone():
-            stats["duplicate"] += 1
-            continue
-        # Cross-check historical campaign records. Missing optional tables are tolerated;
-        # if an existing suppression ledger is malformed or unreadable, fail closed.
-        source_tables = {r["name"] for r in conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('outreach_suppression','outreach_leads')"
-        ).fetchall()}
-        shared_duplicate = False
-        for table, column in (("outreach_suppression", "email"), ("outreach_leads", "email")):
-            if table in source_tables and conn.execute(
-                f"SELECT 1 FROM {table} WHERE lower({column})=? LIMIT 1", (addr,)
-            ).fetchone():
-                shared_duplicate = True
-                break
-        if shared_duplicate:
-            stats["duplicate"] += 1
-            continue
-        key = _dedupe(p)
-        if conn.execute("SELECT 1 FROM goodluck_sales_prospects WHERE dedupe_key=?",(key,)).fetchone():
-            stats["duplicate"] += 1
-            continue
-        now = _iso()
-        conn.execute("""INSERT INTO goodluck_sales_prospects(dedupe_key,business_name,country,subscriber_type,category,
-          website,source_url,public_email,evidence,opportunity,offer,price_usd,status,created_at,updated_at)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-          (key,str(p["business_name"])[:160],str(p["country"])[:60],str(p["subscriber_type"]),str(p["category"])[:80],
-           str(p["website"]),str(p["source_url"]),addr,str(p["evidence"])[:1400],str(p["opportunity"])[:1000],
-           str(p["offer"])[:1000],float(p["price_usd"]),"qualified",now,now))
-        pid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
-        _event(conn,pid,"qualified",str(p["source_url"]))
-        stats["added"] += 1
+        for line in source_file.read_text(encoding="utf-8").splitlines()[-max_lines:]:
+            if not line.strip():
+                continue
+            stats["read"] += 1
+            try:
+                p = json.loads(line)
+            except ValueError:
+                stats["rejected"] += 1
+                continue
+            ok, reason = _valid(p)
+            if not ok:
+                stats["rejected"] += 1
+                _event(conn, None, "prospect_rejected", f"{p.get('business_name', '?')}: {reason}")
+                continue
+            addr = _email(p["public_email"])
+            if conn.execute("SELECT 1 FROM goodluck_sales_suppression WHERE lower(address)=?", (addr,)).fetchone():
+                stats["duplicate"] += 1
+                continue
+            # Cross-check historical campaigns; existing tables must be readable or import fails closed.
+            shared_duplicate = False
+            for table, column in (("outreach_suppression", "email"), ("outreach_leads", "email")):
+                if table in source_tables and conn.execute(
+                    f"SELECT 1 FROM {table} WHERE lower({column})=? LIMIT 1", (addr,)
+                ).fetchone():
+                    shared_duplicate = True
+                    break
+            if shared_duplicate:
+                stats["duplicate"] += 1
+                continue
+            key = _dedupe(p)
+            if conn.execute("SELECT 1 FROM goodluck_sales_prospects WHERE dedupe_key=?", (key,)).fetchone():
+                stats["duplicate"] += 1
+                continue
+            now = _iso()
+            conn.execute("""INSERT INTO goodluck_sales_prospects(dedupe_key,business_name,country,subscriber_type,category,
+              website,source_url,public_email,evidence,opportunity,offer,price_usd,status,created_at,updated_at)
+              VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+              (key, str(p["business_name"])[:160], str(p["country"])[:60], str(p["subscriber_type"]),
+               str(p["category"])[:80], str(p["website"]), str(p["source_url"]), addr,
+               str(p["evidence"])[:1400], str(p["opportunity"])[:1000], str(p["offer"])[:1000],
+               float(p["price_usd"]), "qualified", now, now))
+            pid = conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+            _event(conn, pid, "qualified", str(p["source_url"]))
+            stats["added"] += 1
     conn.commit()
     return stats
 
@@ -407,6 +415,14 @@ def run_cycle(conn, store=None, now=None):
         return {"status":"disabled"}
     store = store or secret_store.default_store()
     now = now or _now()
+    public_discovery = {"status": "disabled", "qualified": 0}
+    try:
+        from microtask_monitor import goodluck_discovery
+        public_discovery = goodluck_discovery.discover_if_due(cfg, now=now)
+    except Exception as exc:  # noqa: BLE001 - prospect discovery must not take down the sales/reply cycle
+        LOG.exception("Public business discovery failed")
+        public_discovery = {"status": "error", "qualified": 0, "reason": f"{type(exc).__name__}: {str(exc)[:180]}"}
+        _event(conn, None, "public_discovery_error", public_discovery["reason"])
     imported = import_prospects(conn)
     replies = _sync_replies(conn, cfg, store)
     local = now.astimezone(TZ)
@@ -433,7 +449,7 @@ def run_cycle(conn, store=None, now=None):
             continue
         followups.append(_send_one(conn, cfg, store, dict(row), "followup"))
     counts = {r["status"]:r["n"] for r in conn.execute("SELECT status,COUNT(*) n FROM goodluck_sales_prospects GROUP BY status")}
-    return {"status":"ok","import":imported,"reply_sync":replies,"initials":initials,"followups":followups,
+    return {"status":"ok","public_discovery":public_discovery,"import":imported,"reply_sync":replies,"initials":initials,"followups":followups,
             "sent_today":int(sent_today)+sum(1 for x in initials if x.get("status")=="sent"),
             "daily_cap":int(cfg["daily_cap"]),"prospect_status_counts":counts,
             "note":"Replies are logged; scope, contract acceptance and project start are kept for approval."}
