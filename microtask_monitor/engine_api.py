@@ -227,6 +227,11 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
     head = rest[0] if rest else ""
     yes = body.get("confirmed_by_user") is True
     if method == "GET":
+        if head == "llm":
+            from microtask_monitor.llm_router import LLMRouter
+            db_file = conn.execute("PRAGMA database_list").fetchone()[2]
+            router = LLMRouter(db_path=db_file, secret_store=api.store)
+            return {"ok": True, **router.health_status()}
         if n == 0:
             return {"ok": True, **executive(conn)}
         if head == "agent":
@@ -300,6 +305,40 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
             return {"ok": True, **shorts_service.view(conn, cfg, api.store), "config_error": err}
     if method == "PUT" and rest == ["settings"]:
         return {"ok": True, "settings": control.update_settings(conn, body)}
+    if method == "PUT" and rest == ["llm", "providers"]:
+        from microtask_monitor import llm_router
+        raw = body.get("providers")
+        if not isinstance(raw, list) or len(raw) > 20:
+            raise EngineApiError(400, "providers must be a list of at most 20 entries")
+        current = json.loads(llm_router.DEFAULT_CONFIG.read_text(encoding="utf-8"))
+        known = {p["id"]: p for p in current["providers"]}
+        updated = []
+        for item in raw:
+            if not isinstance(item, dict) or item.get("id") not in known:
+                raise EngineApiError(400, "Unknown LLM provider")
+            base = dict(known[item["id"]])
+            if "enabled" in item:
+                if not isinstance(item["enabled"], bool):
+                    raise EngineApiError(400, "enabled must be boolean")
+                base["enabled"] = item["enabled"]
+            if "priority" in item:
+                if isinstance(item["priority"], bool) or not isinstance(item["priority"], int) or not 1 <= item["priority"] <= 100:
+                    raise EngineApiError(400, "priority must be an integer from 1 to 100")
+                base["priority"] = item["priority"]
+            if "base_url" in item:
+                from urllib.parse import urlparse
+                url = str(item["base_url"]).strip().rstrip("/")
+                parsed = urlparse(url)
+                if parsed.scheme not in ("http", "https") or not parsed.hostname:
+                    raise EngineApiError(400, "Provider URL must be a valid HTTP(S) URL")
+                if not base.get("local") and parsed.scheme != "https":
+                    raise EngineApiError(400, "Hosted provider URLs must use HTTPS")
+                if base.get("local") and parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
+                    raise EngineApiError(400, "Local providers must use loopback URLs")
+                base["base_url"] = url
+            updated.append(base)
+        db.set_state(conn, "llm_providers_config", {"version": 1, "providers": updated})
+        return {"ok": True, "providers_saved": len(updated), "note": "API keys are configured only through the secret vault or environment."}
     if method == "POST" and rest == ["email", "import"]:
         from microtask_monitor import email_discovery as ed
         return {"ok": True, "result": ed.import_messages(conn, ed.EmlFolder().fetch(), "eml_folder")}
