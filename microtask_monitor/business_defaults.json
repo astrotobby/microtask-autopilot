@@ -18,6 +18,7 @@
   "capacity": {"max_active_projects": 2, "hours_per_week": 25},
   "autonomy": {
     "prepare_proposals": true,
+    "send_inbound_proposals": false,
     "send_proposals_where_permitted": false,
     "send_routine_client_messages": false,
     "deliver_by_email": true,

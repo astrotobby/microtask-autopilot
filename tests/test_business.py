@@ -654,3 +654,43 @@ class PreservationTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InboundProposalAutonomyTests(Base):
+    def test_client_initiated_proposal_send_is_opt_in_and_idempotent(self):
+        lead = self.lead()
+        proposal = bp.propose(self.conn, lead["id"])
+        self.assertEqual(proposal["mode"], "C")
+
+        mailer = Mailer()
+        cfg = bc.load()
+        self.assertEqual(be.send_ready_proposals(self.conn, cfg, mailer), [])
+        self.assertEqual(mailer.sent, [])
+
+        cfg["autonomy"]["send_inbound_proposals"] = True
+        result = be.send_ready_proposals(self.conn, cfg, mailer)
+        self.assertEqual(len(result), 1)
+        self.assertTrue(result[0]["sent"])
+        self.assertEqual(len(mailer.sent), 1)
+        self.assertEqual(mailer.sent[0]["To"], lead["contact"])
+
+        row = self.conn.execute("SELECT status, sent_evidence FROM biz_proposals WHERE id=?",
+                                (proposal["proposal_id"],)).fetchone()
+        self.assertEqual(row["status"], "sent")
+        self.assertIn("Message-ID", row["sent_evidence"])
+        self.assertEqual(be.send_ready_proposals(self.conn, cfg, mailer), [])
+        self.assertEqual(len(mailer.sent), 1)
+
+    def test_marketplace_mode_b_proposals_are_never_sent_by_inbound_sender(self):
+        lead = self.lead()
+        with db.tx(self.conn):
+            self.conn.execute("UPDATE biz_leads SET source_id='hn_seeking_freelancer' WHERE id=?",
+                              (lead["id"],))
+        proposal = bp.propose(self.conn, lead["id"])
+        self.assertEqual(proposal["mode"], "B")
+        mailer = Mailer()
+        cfg = bc.load()
+        cfg["autonomy"]["send_inbound_proposals"] = True
+        cfg["autonomy"]["send_proposals_where_permitted"] = True
+        self.assertEqual(be.send_ready_proposals(self.conn, cfg, mailer), [])
+        self.assertEqual(mailer.sent, [])

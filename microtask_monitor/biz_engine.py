@@ -104,6 +104,132 @@ def auto_propose(conn, cfg: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+def send_ready_proposals(conn, cfg: dict[str, Any], mailer: Any = None) -> list[dict[str, Any]]:
+    """Send only client-initiated proposals or proposals whose source explicitly permits automation.
+
+    Marketplace/application proposals in mode B are never sent here. A communication is
+    recorded before SMTP transmission; an uncertain send is not retried automatically.
+    """
+    autonomy = cfg.get("autonomy") or {}
+    inbound_enabled = bool(autonomy.get("send_inbound_proposals"))
+    permitted_enabled = bool(autonomy.get("send_proposals_where_permitted"))
+    if not (inbound_enabled or permitted_enabled):
+        return []
+    if mailer is None or not callable(getattr(mailer, "send", None)):
+        return [{"sent": False, "reason": "Email transport is not configured; prepared proposals remain queued."}]
+    pw_check = getattr(mailer, "_pw", None)
+    if callable(pw_check):
+        try:
+            pw_check()
+        except Exception as exc:  # noqa: BLE001 - fail before creating a send attempt
+            return [{"sent": False, "reason": f"SMTP preflight failed: {type(exc).__name__}: {str(exc)[:160]}"}]
+
+    from email.message import EmailMessage
+    from email.utils import make_msgid, parseaddr
+    import re
+
+    today = date.today().isoformat()
+    sent_today = conn.execute(
+        """SELECT COUNT(*) FROM biz_communications
+           WHERE direction='out' AND kind='proposal' AND status IN ('sent','sending','send_unknown')
+             AND substr(at,1,10)=?""", (today,)
+    ).fetchone()[0]
+    remaining = max(0, MAX_PROPOSALS_PER_DAY - int(sent_today))
+    if not remaining:
+        return []
+
+    rows = conn.execute(
+        """SELECT p.id AS proposal_id,p.mode,p.body,p.price,p.currency,p.status,
+                  l.id AS lead_id,l.source_id,l.title,l.contact,l.client_id,
+                  c.email AS client_email,c.do_not_contact
+           FROM biz_proposals p
+           JOIN biz_leads l ON l.id=p.lead_id
+           LEFT JOIN biz_clients c ON c.id=l.client_id
+           WHERE p.status='prepared' AND p.mode IN ('A','C')
+           ORDER BY p.created_at,p.id LIMIT 100"""
+    ).fetchall()
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        if len([x for x in out if x.get("sent")]) >= remaining:
+            break
+        r = dict(row)
+        if r["mode"] == "C":
+            if not inbound_enabled or r["source_id"] not in {"website_enquiry", "email_enquiry"}:
+                continue
+        elif r["mode"] == "A":
+            if not permitted_enabled:
+                continue
+            try:
+                src = bc.source(r["source_id"])
+            except bc.BizError:
+                continue
+            if src.get("policy", {}).get("automated_proposals") != "allowed":
+                continue
+        else:
+            continue
+
+        address = parseaddr(r.get("contact") or r.get("client_email") or "")[1].strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", address):
+            out.append({"proposal": r["proposal_id"], "sent": False, "reason": "No valid public client email is recorded."})
+            continue
+        if r.get("do_not_contact"):
+            continue
+
+        # Honour global suppression lists shared with the other outreach lanes.
+        suppressed = False
+        for table, column in (("goodluck_sales_suppression", "address"), ("outreach_suppression", "email")):
+            try:
+                if conn.execute(f"SELECT 1 FROM {table} WHERE lower({column})=? LIMIT 1", (address,)).fetchone():
+                    suppressed = True
+                    break
+            except Exception:
+                pass
+        if suppressed:
+            out.append({"proposal": r["proposal_id"], "sent": False, "reason": "Address is on a shared do-not-contact list."})
+            continue
+
+        idem = f"biz-proposal:{r['proposal_id']}"
+        prior = conn.execute("SELECT status FROM biz_communications WHERE idem_key=?", (idem,)).fetchone()
+        if prior:
+            # 'sending' and 'send_unknown' are deliberately not retried: SMTP may have accepted the message.
+            continue
+
+        msgid = make_msgid(domain="astrotobby.site")
+        subject = f"Proposal: {r['title']}"[:180]
+        msg = EmailMessage()
+        msg["From"] = getattr(mailer, "address", None) or getattr(mailer, "smtp_address", "")
+        msg["To"] = address
+        msg["Reply-To"] = getattr(mailer, "address", None) or getattr(mailer, "smtp_address", "")
+        msg["Subject"] = subject
+        msg["Message-ID"] = msgid
+        msg["X-Microtask-Autopilot"] = "business-proposal"
+        msg.set_content(r["body"])
+
+        with db.tx(conn):
+            conn.execute(
+                """INSERT INTO biz_communications(client_id,lead_id,direction,kind,channel,subject,body,status,idem_key,at)
+                   VALUES(?,?, 'out','proposal','email',?,?,'sending',?,?)""",
+                (r["client_id"], r["lead_id"], subject, r["body"], idem, db.now_iso())
+            )
+        try:
+            mailer.send(msg)
+        except Exception as exc:  # noqa: BLE001 - transmission outcome can be ambiguous; never blindly retry
+            reason = f"{type(exc).__name__}: {str(exc)[:200]}"
+            with db.tx(conn):
+                conn.execute("UPDATE biz_communications SET status='send_unknown',body=? WHERE idem_key=?",
+                             (r["body"] + "\n\n[TRANSMISSION OUTCOME UNKNOWN: " + reason + "]", idem))
+                bc.audit(conn, "proposal.send_unknown", "proposal", r["proposal_id"], {"error": reason}, actor="engine")
+            out.append({"proposal": r["proposal_id"], "sent": False, "status": "send_unknown", "reason": reason})
+            continue
+
+        evidence = f"Email sent to {address}; Message-ID {msgid}"
+        bp.mark_sent(conn, r["proposal_id"], evidence, by_user=False)
+        with db.tx(conn):
+            conn.execute("UPDATE biz_communications SET status='sent' WHERE idem_key=?", (idem,))
+        out.append({"proposal": r["proposal_id"], "sent": True, "recipient": address, "message_id": msgid})
+    return out
+
+
 def deliver_cycle(conn, cfg: dict[str, Any], runner: Any = None, db_path: Any = None,
                  exec_dir: Any = None, mailer: Any = None) -> list[dict[str, Any]]:
     """Execute awarded direct-client work, then hand off only clean, ready packages through the chosen channel."""
@@ -170,6 +296,7 @@ def tick(conn, http: Callable[[str], bytes] = bl.http_get, online: bool = True, 
     out["discover"] = bl.discover(conn, http) if online else "offline: discovery skipped"
     out["inbound"] = inbound(conn, imap=imap)
     out["proposals"] = auto_propose(conn, cfg)
+    out["proposal_sends"] = send_ready_proposals(conn, cfg, mailer=mailer)
     out["projects"] = deliver_cycle(conn, cfg, runner, db_path, exec_dir, mailer)
     out["recurring"] = recurring(conn)
     with db.tx(conn):
