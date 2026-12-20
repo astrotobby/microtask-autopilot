@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from microtask_monitor.llm_router import LLMRouter, AllProvidersUnavailable
+from microtask_monitor.llm_router import LLMRouter, AllProvidersUnavailable\nfrom microtask_monitor.workers import MultiModelRouterRunner
 
 
 def config(path: Path, count: int = 2) -> None:
@@ -53,6 +53,60 @@ class RouterTests(unittest.TestCase):
             router = LLMRouter(config_path=cfg, transport=lambda *a: {"choices": []}, jitter_seconds=(0, 0))
             with self.assertRaises(AllProvidersUnavailable):
                 asyncio.run(router.chat_completion([{"role": "user", "content": "hi"}]))
+
+    def test_malformed_tool_call_falls_back(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / "providers.json"; config(cfg)
+            import os; os.environ["KEY0"] = os.environ["KEY1"] = "test"
+            calls = []
+            def transport(p, payload, headers, timeout):
+                calls.append(p.id)
+                if p.id == "p0":
+                    return {"choices": [{"message": {"tool_calls": [
+                        {"id": "bad", "function": {"name": "write_output", "arguments": "{not-json"}}]}}]}
+                return {"choices": [{"message": {"content": "fallback"}}]}
+            router = LLMRouter(config_path=cfg, transport=transport, jitter_seconds=(0, 0))
+            result = asyncio.run(router.chat_completion([{"role": "user", "content": "write"}], tools=[]))
+            self.assertEqual(calls, ["p0", "p1"])
+            self.assertEqual(result["choices"][0]["message"]["content"], "fallback")
+
+    def test_streaming_returns_openai_compatible_chunks(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / "providers.json"; config(cfg, 1)
+            import os; os.environ["KEY0"] = "test"
+            router = LLMRouter(config_path=cfg, transport=lambda *a: {
+                "choices": [{"message": {"role": "assistant", "content": "streamed"}, "finish_reason": "stop"}]})
+            chunks = asyncio.run(router.chat_completion(
+                [{"role": "user", "content": "hi"}], stream=True))
+            async def collect():
+                return [chunk async for chunk in chunks]
+            values = asyncio.run(collect())
+            self.assertEqual(values[0]["object"], "chat.completion.chunk")
+            self.assertEqual(values[0]["choices"][0]["delta"]["content"], "streamed")
+
+    def test_agent_tool_loop_keeps_conversation_when_router_changes_provider(self):
+        class FakeRouter:
+            def __init__(self):
+                self.calls = []
+            async def chat_completion(self, messages, tools=None, **kwargs):
+                self.calls.append(messages)
+                if len(self.calls) == 1:
+                    return {"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [
+                        {"id": "call-1", "type": "function", "function": {
+                            "name": "write_output", "arguments": json.dumps({"path": "answer.txt", "content": "verified output"})}}
+                    ]}, "finish_reason": "tool_calls"}]}
+                return {"choices": [{"message": {"role": "assistant", "content": "Deliverable written."},
+                                     "finish_reason": "stop"}]}
+        with tempfile.TemporaryDirectory() as d:
+            router = FakeRouter()
+            runner = MultiModelRouterRunner(router)
+            result = runner.run("Create answer.txt", Path(d), 30, lambda: None, lambda _: None)
+            output = Path(d) / "output" / "answer.txt"
+            self.assertEqual(result.returncode, 0)
+            self.assertEqual(output.read_text(encoding="utf-8"), "verified output")
+            self.assertEqual(len(router.calls), 2)
+            self.assertEqual(router.calls[1][-1]["role"], "tool")
+            self.assertIn("verified output", router.calls[1][-1]["content"])
 
     def test_health_persists(self):
         with tempfile.TemporaryDirectory() as d:
