@@ -39,6 +39,7 @@ class Provider:
     enabled: bool = True
     api_key_env: str = ""
     secret_name: str = "api_key"
+    secret_platform: str = ""
     local: bool = False
     timeout: float = 45.0
 
@@ -147,7 +148,7 @@ class LLMRouter:
             return os.environ[provider.api_key_env]
         if self.secret_store:
             try:
-                return self.secret_store.get("llm_" + provider.id, provider.secret_name) or ""
+                return self.secret_store.get(provider.secret_platform or ("llm_" + provider.id), provider.secret_name) or ""
             except Exception as exc:  # secret-store outage must not prevent local fallback
                 log.warning("Credential lookup failed for %s: %s", provider.id, type(exc).__name__)
         return ""
