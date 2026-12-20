@@ -11,6 +11,7 @@ Nothing here contacts a work platform. The Qwen adapter only connects to a valid
 from __future__ import annotations
 
 import csv
+import asyncio
 import hashlib
 import io
 import json
@@ -506,6 +507,11 @@ def available_runner(preferred: str | None = None) -> CliRunner | HybridRunner |
     strategy = os.environ.get("AUTOPILOT_AI_STRATEGY", "hybrid").strip().lower()
     if strategy == "hybrid":
         runners: list[Any] = []
+        # The multi-provider router is first when explicitly enabled; its own ordered
+        # provider list handles hosted -> local fallback while retaining workspace tools.
+        routed = MultiModelRouterRunner.from_environment()
+        if routed is not None:
+            runners.append(routed)
         opencode = opencode_executable()
         if opencode:
             models = [opencode_model()]
@@ -548,6 +554,44 @@ def available_runner(preferred: str | None = None) -> CliRunner | HybridRunner |
         if executable:
             return CliRunner(kind, executable, model=opencode_model()) if kind == "opencode" else CliRunner(kind, executable)
     return None
+
+
+class MultiModelRouterRunner(LocalQwenRunner):
+    """Workspace-scoped tool runner backed by the ordered multi-provider LLM router."""
+
+    name = "multi-model-router"
+    kind = "llm_router"
+
+    def __init__(self, router: Any, max_tokens: int = 768):
+        self.router = router
+        self.max_tokens = max(128, min(int(max_tokens), 2048))
+        self.api_key = "local-router"
+        self.model = "multi-provider"
+        self.endpoint = ""
+
+    @classmethod
+    def from_environment(cls):
+        if os.environ.get("AUTOPILOT_LLM_ROUTER_ENABLED", "").lower() not in {"1", "true", "yes", "on"}:
+            return None
+        try:
+            from microtask_monitor import db
+            from microtask_monitor.llm_router import LLMRouter
+            router = LLMRouter(db_path=db.DB_PATH)
+            # Do not activate a router with no configured hosted endpoint and no available local model.
+            if not any(p.enabled and p.base_url and p.model and (p.local or router._api_key(p)) for p in router.providers):
+                return None
+            return cls(router, int(os.environ.get("AUTOPILOT_LOCAL_QWEN_MAX_TOKENS", "768")))
+        except Exception as exc:
+            logging.getLogger(__name__).warning("Multi-model router unavailable: %s", type(exc).__name__)
+            return None
+
+    def _chat(self, messages: list[dict[str, Any]], timeout: float) -> dict[str, Any]:
+        try:
+            return asyncio.run(self.router.chat_completion(
+                messages, tools=self.TOOL_DEFINITIONS, tool_choice="auto",
+                temperature=0.2, max_tokens=self.max_tokens, overall_timeout=timeout))
+        except Exception as exc:
+            raise WorkerError(f"Multi-model router failed: {type(exc).__name__}: {str(exc)[:300]}") from exc
 
 
 # ------------------------------------------------------------------------------------------- workers
