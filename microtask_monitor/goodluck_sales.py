@@ -416,13 +416,15 @@ def run_cycle(conn, store=None, now=None):
     store = store or secret_store.default_store()
     now = now or _now()
     public_discovery = {"status": "disabled", "qualified": 0}
-    try:
-        from microtask_monitor import goodluck_discovery
-        public_discovery = goodluck_discovery.discover_if_due(cfg, now=now)
-    except Exception as exc:  # noqa: BLE001 - prospect discovery must not take down the sales/reply cycle
-        LOG.exception("Public business discovery failed")
-        public_discovery = {"status": "error", "qualified": 0, "reason": f"{type(exc).__name__}: {str(exc)[:180]}"}
-        _event(conn, None, "public_discovery_error", public_discovery["reason"])
+    if cfg.get("public_lead_discovery_enabled", False):
+        try:
+            from microtask_monitor import goodluck_discovery
+            public_discovery = goodluck_discovery.discover_if_due(cfg, now=now)
+        except Exception as exc:  # noqa: BLE001 - prospect discovery must not take down the sales/reply cycle
+            LOG.exception("Public business discovery failed")
+            public_discovery = {"status": "error", "qualified": 0,
+                                "reason": f"{type(exc).__name__}: {str(exc)[:180]}"}
+            _event(conn, None, "public_discovery_error", public_discovery["reason"])
     imported = import_prospects(conn)
     replies = _sync_replies(conn, cfg, store)
     local = now.astimezone(TZ)

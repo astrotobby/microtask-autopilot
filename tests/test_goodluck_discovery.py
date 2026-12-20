@@ -192,6 +192,7 @@ class GoodluckCycleIntegrationTests(unittest.TestCase):
                 "daily_cap": 2,
                 "min_gap_seconds": 0,
                 "followups_enabled": False,
+                "public_lead_discovery_enabled": True,
                 "followup_days": 4,
             }
             discovery_result = {"status": "ok", "qualified": 1, "market": "London"}
