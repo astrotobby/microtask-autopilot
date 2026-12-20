@@ -15,7 +15,7 @@ One loop owns every periodic job, so jobs never overlap or compete for the same 
     cleanup           daily          temporary execution files past your retention period
 
 Each job takes a database lease first (only one process can hold it), runs under the global stop and pause rules,
-backs off after failures and is stopped automatically after repeated failures until you re-enable it.
+backs off after failures, auto-probes after repeated transient provider failures, and leaves persistent or configuration failures stopped until corrected.
 GitHub's own schedule for the cloud scan is best-effort; nothing here promises exact times while the PC is off.
 """
 from __future__ import annotations
@@ -42,6 +42,8 @@ TICK_SECONDS = 30
 LEASE_SECONDS = 900
 MAX_FAILURES = 5                 # consecutive failures before a job is stopped automatically
 BACKOFF_CAP_SECONDS = 3600
+CIRCUIT_PROBE_SECONDS = 6 * 60 * 60
+TRANSIENT_CIRCUIT_PREFIX = "Transient failure circuit open; automatic probe scheduled"
 ALWAYS = frozenset({"report_sync", "maintenance", "connection_health", "policy_review", "payment_monitor", "stale_check"})   # read-only upkeep keeps running while paused
 
 
@@ -60,6 +62,22 @@ def owner() -> str:
 OFFLINE_SIGNS = ("getaddrinfo", "not reachable", "could not reach", "name or service not known", "network is unreachable",
                  "no route to host", "temporary failure in name resolution", "connection timed out", "timed out", "connection reset")
 OFFLINE_RETRY_SECONDS = 300
+TRANSIENT_RETRY_SIGNS = (
+    "http 408", "http 425", "http 429", "http 500", "http 502", "http 503", "http 504",
+    "too many requests", "rate limit", "rate-limit", "temporarily unavailable",
+    "service unavailable", "bad gateway", "gateway timeout", "upstream timed out",
+    "read timed out", "request timed out", "connection reset", "remote end closed connection",
+)
+
+
+def retryable_error(exc: BaseException | str) -> bool:
+    """Only transient transport/provider failures enter the auto-probe circuit.
+
+    Authentication, permission, policy, malformed-request and configuration errors stay
+    stopped for explicit correction; only known retryable signals are eligible.
+    """
+    message = str(exc).lower()
+    return any(signal in message for signal in TRANSIENT_RETRY_SIGNS)
 
 
 def online(probe=None) -> bool:
@@ -135,13 +153,28 @@ class Scheduler:
 
     def is_due(self, conn, job: Job, now: datetime) -> tuple[bool, str]:
         st = self._state(conn, job.name)
-        if st["disabled_reason"] and any(s in st["disabled_reason"].lower() for s in OFFLINE_SIGNS) and online(self.probe):
+        if (st["disabled_reason"] and not st["disabled_reason"].startswith(TRANSIENT_CIRCUIT_PREFIX)
+                and any(s in st["disabled_reason"].lower() for s in OFFLINE_SIGNS) and online(self.probe)):
             with db.tx(conn):                                       # stopped only because the PC was offline: resume by itself
                 conn.execute("UPDATE scheduler_jobs SET disabled_reason=NULL, consecutive_failures=0, next_due=NULL WHERE name=?", (job.name,))
                 db.audit(conn, "scheduler.job_resumed_online", "scheduler_job", job.name, actor="system")
             st = self._state(conn, job.name)
         if st["disabled_reason"]:
-            return False, st["disabled_reason"]
+            if st["disabled_reason"].startswith(TRANSIENT_CIRCUIT_PREFIX):
+                due_at = st.get("next_due")
+                if due_at and due_at <= now.isoformat():
+                    with db.tx(conn):
+                        conn.execute(
+                            "UPDATE scheduler_jobs SET disabled_reason=NULL, consecutive_failures=0, next_due=NULL WHERE name=?",
+                            (job.name,),
+                        )
+                        db.audit(conn, "scheduler.job_auto_probe", "scheduler_job", job.name,
+                                 {"previous_reason": st["disabled_reason"][:240]}, actor="system")
+                    st = self._state(conn, job.name)
+                else:
+                    return False, st["disabled_reason"]
+            else:
+                return False, st["disabled_reason"]
         if job.name not in ALWAYS:
             ok, why = control.may_run(conn)
             if not ok:
@@ -175,16 +208,30 @@ class Scheduler:
                 LOG.info("Scheduled job %s waiting for the internet: %s", job.name, str(exc)[:160])
                 return {"job": job.name, "ran": True, "ok": False, "offline": True, "error": str(exc)[:300]}
             fails = st["consecutive_failures"] + 1
-            disabled = f"Stopped automatically after {fails} failures in a row: {str(exc)[:160]}" if fails >= MAX_FAILURES else None
+            circuit_open = fails >= MAX_FAILURES and retryable_error(exc)
+            disabled = None
+            if circuit_open:
+                disabled = f"{TRANSIENT_CIRCUIT_PREFIX} in {CIRCUIT_PROBE_SECONDS // 3600} hours: {str(exc)[:140]}"
+                next_due = now + timedelta(seconds=CIRCUIT_PROBE_SECONDS)
+            else:
+                disabled = f"Stopped automatically after {fails} failures in a row: {str(exc)[:160]}" if fails >= MAX_FAILURES else None
+                next_due = now + timedelta(seconds=backoff(fails, job.interval))
             with db.tx(conn):
                 conn.execute("""UPDATE scheduler_jobs SET last_finished=?, last_status='error', last_error=?, next_due=?, lease_owner=NULL, lease_until=NULL,
                                 runs=runs+1, consecutive_failures=?, disabled_reason=? WHERE name=?""",
-                             (db.now_iso(), str(exc)[:500], (now + timedelta(seconds=backoff(fails, job.interval))).isoformat(), fails, disabled, job.name))
-                if disabled:
+                             (db.now_iso(), str(exc)[:500], next_due.isoformat(), fails, disabled, job.name))
+                if circuit_open:
+                    db.audit(conn, "scheduler.circuit_opened", "scheduler_job", job.name,
+                             {"failures": fails, "probe_after_seconds": CIRCUIT_PROBE_SECONDS}, actor="system")
+                    notify.create(conn, "task_attention", f"Automation temporarily paused: {job.name}", disabled,
+                                  severity="urgent", key=f"scheduler_circuit:{job.name}:{now.date().isoformat()}")
+                elif disabled:
                     db.audit(conn, "scheduler.job_stopped", "scheduler_job", job.name, {"failures": fails}, actor="system")
-                    notify.create(conn, "task_attention", f"Automation stopped: {job.name}", disabled, severity="urgent", key=f"scheduler_stopped:{job.name}:{now.date().isoformat()}")
+                    notify.create(conn, "task_attention", f"Automation stopped: {job.name}", disabled,
+                                  severity="urgent", key=f"scheduler_stopped:{job.name}:{now.date().isoformat()}")
             LOG.exception("Scheduled job %s failed (%s in a row)", job.name, fails)
-            return {"job": job.name, "ran": True, "ok": False, "error": str(exc)[:300], "stopped": bool(disabled)}
+            return {"job": job.name, "ran": True, "ok": False, "error": str(exc)[:300],
+                    "stopped": bool(disabled and not circuit_open), "circuit_open": circuit_open}
 
     def run_pending(self, now: datetime | None = None) -> list[dict[str, Any]]:
         """Run due scheduler jobs serially; discovery fans out per platform and execution fans out per task."""

@@ -836,6 +836,34 @@ class SchedulerTests(Base):
             stop.set()
             runner.join(2)
 
+    def test_transient_provider_failure_auto_probes_after_circuit_cooldown(self):
+        calls = []
+        def flaky(s, c, n):
+            calls.append(n)
+            if len(calls) <= scheduler.MAX_FAILURES:
+                raise RuntimeError("HTTP 503 Service Unavailable")
+            return "recovered"
+
+        s = self.sched([scheduler.Job("discovery", 60, flaky)])
+        now = datetime.now(timezone.utc)
+        for i in range(scheduler.MAX_FAILURES):
+            out = s.run_pending(now + timedelta(hours=2 * i))[0]
+        self.assertTrue(out["circuit_open"])
+        self.assertFalse(out["stopped"])
+
+        opened_at = now + timedelta(hours=2 * (scheduler.MAX_FAILURES - 1))
+        before_probe = s.run_pending(opened_at + timedelta(hours=5))[0]
+        self.assertFalse(before_probe["ran"])
+        self.assertIn("circuit", before_probe["reason"].lower())
+
+        after_probe = s.run_pending(opened_at + timedelta(seconds=scheduler.CIRCUIT_PROBE_SECONDS + 1))[0]
+        self.assertTrue(after_probe["ran"])
+        self.assertTrue(after_probe["ok"])
+        self.assertEqual(len(calls), scheduler.MAX_FAILURES + 1)
+        state = dict(self.conn.execute("SELECT * FROM scheduler_jobs WHERE name='discovery'").fetchone())
+        self.assertIsNone(state["disabled_reason"])
+        self.assertEqual(state["consecutive_failures"], 0)
+
     def test_failures_back_off_then_stop_the_job_with_one_notification(self):
         def boom(s, c, n):
             raise RuntimeError("upstream is down")
