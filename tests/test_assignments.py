@@ -277,12 +277,13 @@ class CentreApiTests(ApiBase):
         self.assertEqual((s, r["assignment"]["stage"]), (200, "accepted"))
         self.assertEqual(self.post(f"/api/assignments/{aid}/paid", {"amount": 5, "currency": "USD", "received_date": TODAY, "reference": "x", "confirmed_by_user": True})[0], 400)
         s, r = self.get("/api/registry")
-        self.assertEqual((s, len(r["registry"])), (200, 29))
+        self.assertEqual((s, len(r["registry"])), (200, 22))
 
     def test_registry_rows_carry_sources_and_dates(self):
         rows = {x["platform_id"]: x for x in self.get("/api/registry")[1]["registry"]}
         self.assertEqual({x["class"] for x in rows.values()} - {1, 2, 3, 4, 5}, set())
-        self.assertEqual((rows["opentrain_ai"]["class"], rows["whop_workforce"]["class"], rows["mindrift"]["class"]), (1, 1, 4))
+        self.assertEqual((rows["opentrain_ai"]["class"], rows["whop_workforce"]["class"]), (1, 1))
+        self.assertNotIn("mindrift", rows)
         for pid, row in rows.items():
             self.assertTrue(row["sources"], pid)
             self.assertFalse(row["auto_acceptance"], pid)

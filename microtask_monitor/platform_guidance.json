@@ -210,24 +210,6 @@
         "Doing engagement-manipulation tasks.",
         "Submitting proof that does not match the checklist."
       ]
-    },
-    "atlas_capture": {
-      "verified": true,
-      "verified_on": "2026-11-09",
-      "sources": [
-        "https://www.atlascapture.io/opportunities"
-      ],
-      "notes": "The official Opportunities page states an iPhone 11 or newer is required. This work is NOT available on an Android phone such as the Samsung A05.",
-      "apply_steps": [
-        "Do not pursue this platform unless you obtain a supported iPhone 11 or newer: the work is filming everyday tasks with an iPhone, so an Android phone does not qualify."
-      ],
-      "task_qc": [
-        "Recordings must be genuine and made by you; never fabricate or fake recordings."
-      ],
-      "common_mistakes": [
-        "Trying to use an unsupported device.",
-        "Buying equipment before confirming country availability and pay."
-      ]
     }
   }
 }

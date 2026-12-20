@@ -48,11 +48,9 @@ class ClassificationTests(unittest.TestCase):
         cls, conf, reason = ig.classify({"platform_id": None, "title": "Remote job", "url": "https://x.test/"}, CAPS, NOW)
         self.assertNotIn(cls, (ig.KENYA_CONFIRMED, ig.WORLDWIDE_CONFIRMED))
 
-    def test_mindrift_is_unsupported_even_if_a_listing_claims_kenya(self):
-        cls, conf, reason = ig.classify(item(platform_id="mindrift"), CAPS, NOW)
-        self.assertEqual(cls, ig.KENYA_UNSUPPORTED)
-        self.assertEqual(conf, "high")
-        self.assertIn("policy", reason)
+    def test_retired_platforms_are_not_capability_classified(self):
+        for pid in ("oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"):
+            self.assertNotIn(pid, CAPS)
 
     def test_expired_by_status_or_deadline_wins_over_eligibility(self):
         self.assertEqual(self.cls(status="expired"), ig.EXPIRED)

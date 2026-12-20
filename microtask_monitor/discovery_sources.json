@@ -3,28 +3,6 @@
   "country_focus": "Kenya",
   "sources": [
     {
-      "id": "afterquery_experts_direct",
-      "platform_id": "afterquery",
-      "name": "AfterQuery Experts",
-      "url": "https://experts.afterquery.com/home",
-      "source_type": "official_portal",
-      "access_mode": "manual_review_required",
-      "automated_fetch_enabled": false,
-      "reason": "The portal does not expose a verified public RSS/API feed in this setup; automated access is not assumed permitted.",
-      "use": "Open the official portal to inspect available projects and apply manually."
-    },
-    {
-      "id": "sidequest_afterquery_directory",
-      "platform_id": "afterquery",
-      "name": "Sidequest AfterQuery role directory",
-      "url": "https://www.sidequest.expert/roles?platform=afterquery",
-      "source_type": "independent_third_party_directory",
-      "access_mode": "manual_public_review",
-      "automated_fetch_enabled": false,
-      "reason": "Independent directory, not affiliated with AfterQuery; some links may be referral links and listings can be stale. Verify every role in AfterQuery before applying.",
-      "use": "Discovery and initial screening only; not authoritative eligibility or payment evidence."
-    },
-    {
       "id": "braintrust_talent_dashboard",
       "platform_id": "braintrust",
       "name": "Braintrust Talent Dashboard",
@@ -34,17 +12,6 @@
       "automated_fetch_enabled": false,
       "reason": "Dashboard is account-facing; no public feed/API or permission for logged-in automated access has been established.",
       "use": "User signs in directly, completes truthful profile and reviews matching roles; monitor may store public role links only after verified discovery."
-    },
-    {
-      "id": "atlas_capture_discovery",
-      "platform_id": "atlas_capture",
-      "name": "Atlas Capture Opportunities",
-      "url": "https://www.atlascapture.io/opportunities",
-      "source_type": "official_opportunities_page",
-      "access_mode": "public_page_manual_review",
-      "automated_fetch_enabled": false,
-      "reason": "Tasks and payouts vary by country; consumer recording requires iPhone 11 or newer. User has a Samsung A05, so don't buy equipment without confirming an alternative workflow.",
-      "use": "Open source, inspect live opportunities, verify eligibility and apply manually."
     },
     {
       "id": "clickworker_discovery",
@@ -135,17 +102,6 @@
       "use": "Sign in yourself and review tasks and geo rules manually."
     },
     {
-      "id": "mindrift_eligibility_policy",
-      "platform_id": "mindrift",
-      "name": "Mindrift eligibility policy",
-      "url": "https://mindrift.ai/legal/eligibility-and-geographic-restrictions",
-      "source_type": "official_policy",
-      "access_mode": "policy_monitor_only",
-      "automated_fetch_enabled": false,
-      "reason": "Kenya is listed as unsupported. Only the public policy page is monitored for changes (see mindrift.py); no opportunities are discovered.",
-      "use": "Read the policy; do not apply while Kenya is unsupported."
-    },
-    {
       "id": "reworkio_projects",
       "platform_id": "reworkio",
       "name": "REWORKIO projects / briefs",
@@ -155,28 +111,6 @@
       "automated_fetch_enabled": false,
       "reason": "Client-rendered page backed by an undocumented API; dashboard requires sign-in. Automated discovery is unavailable.",
       "use": "Open the briefs page or your dashboard and review manually; check fees before applying."
-    },
-    {
-      "id": "usertesting_participant",
-      "platform_id": "usertesting",
-      "name": "UserTesting participant signup",
-      "url": "https://www.usertesting.com/",
-      "source_type": "official_participant_portal",
-      "access_mode": "manual_review_required",
-      "automated_fetch_enabled": false,
-      "reason": "UserTesting's contributor country support is dynamic. Use the sign-up flow to check whether Kenya is currently accepted; a fixed public country list is not provided. Verified PayPal required.",
-      "use": "Open the official source yourself, check current country eligibility and the exact opportunity, and record real task details manually. No login scraping, application submission or task automation."
-    },
-    {
-      "id": "usertesting_country_support",
-      "platform_id": "usertesting",
-      "name": "UserTesting country eligibility support",
-      "url": "https://participant-support.usertesting.com/hc/en-us/articles/38410176419603-Can-I-join-the-UserTesting-Network-from-my-country",
-      "source_type": "official_participant_support",
-      "access_mode": "manual_review_required",
-      "automated_fetch_enabled": false,
-      "reason": "Manual policy review only. Country availability changes with contributor supply and demand; the signup page determines eligibility.",
-      "use": "Open the official source yourself, check current country eligibility and the exact opportunity, and record real task details manually. No login scraping, application submission or task automation."
     },
     {
       "id": "user_interviews_participants",
@@ -198,28 +132,6 @@
       "access_mode": "manual_review_required",
       "automated_fetch_enabled": false,
       "reason": "Official list currently omits Kenya and says unlisted countries cannot yet participate. Manual policy monitoring only.",
-      "use": "Open the official source yourself, check current country eligibility and the exact opportunity, and record real task details manually. No login scraping, application submission or task automation."
-    },
-    {
-      "id": "prolific_participants",
-      "platform_id": "prolific",
-      "name": "Prolific participant portal",
-      "url": "https://www.prolific.com/",
-      "source_type": "official_participant_portal",
-      "access_mode": "manual_review_required",
-      "automated_fetch_enabled": false,
-      "reason": "Kenya is not in the supported participant-country list. Waitlist only; access is not guaranteed. Do not use a false country or VPN.",
-      "use": "Open the official source yourself, check current country eligibility and the exact opportunity, and record real task details manually. No login scraping, application submission or task automation."
-    },
-    {
-      "id": "prolific_countries",
-      "platform_id": "prolific",
-      "name": "Prolific participant country eligibility",
-      "url": "https://participant-help.prolific.com/en/articles/445007-who-can-participate-in-studies-on-prolific",
-      "source_type": "official_participant_support",
-      "access_mode": "manual_review_required",
-      "automated_fetch_enabled": false,
-      "reason": "Official list omits Kenya; unsupported-country waitlist may be available. PayPal is required for cashout.",
       "use": "Open the official source yourself, check current country eligibility and the exact opportunity, and record real task details manually. No login scraping, application submission or task automation."
     },
     {
@@ -298,17 +210,6 @@
       "automated_fetch_enabled": false,
       "reason": "Projects and payout methods are country/account-specific; no worker-side API fetch enabled.",
       "use": "Sign in yourself, confirm Kenya project availability and inspect Dots payment methods."
-    },
-    {
-      "id": "oneforma_projects",
-      "platform_id": "oneforma",
-      "name": "OneForma projects and contributor help",
-      "url": "https://www.oneforma.com/",
-      "source_type": "official_project_portal",
-      "access_mode": "manual_review_required",
-      "automated_fetch_enabled": false,
-      "reason": "Projects are account- and country-specific; no public worker API or automated fetch permission verified.",
-      "use": "Review live projects and country/language requirements; verify Payment Settings."
     },
     {
       "id": "hivemicro_worker",
@@ -410,17 +311,6 @@
       "use": "Use for candidate guidance; never use AI in assessments unless the specific instructions explicitly permit it."
     },
     {
-      "id": "alignerr_jobs",
-      "platform_id": "alignerr",
-      "name": "Alignerr official jobs board",
-      "url": "https://www.alignerr.com/jobs",
-      "source_type": "official_public_jobs_board",
-      "access_mode": "manual_public_review",
-      "automated_fetch_enabled": false,
-      "reason": "No worker-side public API permission verified; job cards can have location-specific requirements.",
-      "use": "Review live roles manually, confirm Kenya eligibility, pay, assessments and payout terms before applying."
-    },
-    {
       "id": "taskmarket_worker_docs",
       "platform_id": "taskmarket",
       "name": "Taskmarket official worker documentation",
@@ -433,57 +323,6 @@
     }
   ],
   "current_reviewed_roles": [
-    {
-      "title": "Software Engineering Expert",
-      "source_url": "https://www.sidequest.expert/roles/software-engineering-expert-2",
-      "advertised_rate": "$75/hour",
-      "workload": "10-20 hours/week",
-      "location_label": "Worldwide",
-      "posted_or_listed": "2026-04-30",
-      "fit_assessment": "conditional_review",
-      "why": "Relevant to the user's stated Python, JavaScript, TypeScript, Node.js and GitHub/Codex/Claude Code experience.",
-      "gaps_to_verify": [
-        "1-3 years professional software engineering experience",
-        "independent debugging and code review evidence",
-        "data structures and basic system design"
-      ],
-      "apply_via": "https://experts.afterquery.com/home",
-      "notes": "Rate and availability are third-party reported, not guaranteed. Check live status and country eligibility at the official portal."
-    },
-    {
-      "title": "Content Writer & AI Evaluation Specialist (UK/US)",
-      "source_url": "https://www.sidequest.expert/roles/content-writer-ai-evaluation-specialist-uk-us",
-      "advertised_rate": "$43/hour",
-      "workload": "40 hours/week",
-      "location_label": "UK/US target candidates; location details need confirmation",
-      "posted_or_listed": "2025-09-25",
-      "fit_assessment": "low_priority_location_and_age_unclear",
-      "why": "Writing and LLM evaluation overlap with the user's content and prompt-engineering background.",
-      "gaps_to_verify": [
-        "3+ years verifiable professional English writing",
-        "40 hours/week for 3-6 months",
-        "explicit eligibility for Kenya"
-      ],
-      "apply_via": "https://experts.afterquery.com/home",
-      "notes": "Do not treat as Kenya-eligible; listing is old and explicitly targets UK/US candidates."
-    },
-    {
-      "title": "Algorithms and Theory Researcher (Research Coding Tasks)",
-      "source_url": "https://www.sidequest.expert/roles/algorithms-and-theory-researcher-research-coding-tasks",
-      "advertised_rate": "$50/hour",
-      "workload": "About 15 hours/week",
-      "location_label": "Worldwide",
-      "posted_or_listed": "2026-10-29",
-      "fit_assessment": "not_recommended_without_research_credentials",
-      "why": "Requires a PhD in computer science or related field and published algorithms research with released code.",
-      "gaps_to_verify": [
-        "PhD or in-progress PhD",
-        "published algorithms research",
-        "released research implementation"
-      ],
-      "apply_via": "https://experts.afterquery.com/home",
-      "notes": "Do not apply unless all research credentials are genuinely held."
-    },
     {
       "title": "Braintrust talent marketplace — role matching",
       "source_url": "https://www.usebraintrust.com/for-talent",

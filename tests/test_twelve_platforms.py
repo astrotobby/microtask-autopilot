@@ -13,28 +13,30 @@ INTEGRATIONS = json.loads((MON / "integrations.json").read_text(encoding="utf-8"
 BY_ID = {p["id"]: p for p in PLATFORMS}
 DASH = (ROOT / "dashboard" / "index.html").read_text(encoding="utf-8")
 
-MICROTASK = {"atlas_capture", "clickworker", "microworkers", "rapidworkers", "sproutgigs", "gainworkers", "hivemicro", "timebucks"}
-AI_TRAINING = {"afterquery", "handshake_ai", "opentrain_ai", "mindrift", "telus_digital_ai", "crowdgen", "oneforma", "neevo", "micro1_talent", "sovrano_ai", "alignerr"}
+MICROTASK = {"clickworker", "microworkers", "rapidworkers", "sproutgigs", "gainworkers", "hivemicro", "timebucks"}
+AI_TRAINING = {"handshake_ai", "opentrain_ai", "telus_digital_ai", "crowdgen", "neevo", "micro1_talent", "sovrano_ai"}
 PROFESSIONAL = {"braintrust", "reworkio", "blend"}
-USER_RESEARCH = {"usertesting", "user_interviews", "prolific", "paidviewpoint", "swagbucks"}
+USER_RESEARCH = {"user_interviews", "paidviewpoint", "swagbucks"}
 BOUNTY = {"whop_workforce", "taskmarket"}
 
 
 class ClassificationTests(unittest.TestCase):
-    def test_all_twenty_nine_platforms_are_classified_into_five_groups(self):
-        self.assertEqual(len(PLATFORMS), 29)
+    def test_all_twenty_two_platforms_are_classified_into_five_groups(self):
+        self.assertEqual(len(PLATFORMS), 22)
         for ids, kind in ((MICROTASK, "microtask"), (AI_TRAINING, "ai_training"),
                           (PROFESSIONAL, "professional_marketplace"), (USER_RESEARCH, "user_research"),
                           (BOUNTY, "bounty_marketplace")):
             for pid in ids:
                 self.assertEqual(BY_ID[pid]["platform_type"], kind, pid)
-        self.assertEqual(len(MICROTASK | AI_TRAINING | PROFESSIONAL | USER_RESEARCH | BOUNTY), 29)
+        self.assertEqual(len(MICROTASK | AI_TRAINING | PROFESSIONAL | USER_RESEARCH | BOUNTY), 22)
 
     def test_reworkio_is_a_professional_marketplace_not_a_microtask_site(self):
         self.assertEqual(BY_ID["reworkio"]["platform_type"], "professional_marketplace")
 
     def test_every_platform_has_integration_mode_and_blocked_actions(self):
         self.assertEqual(set(INTEGRATIONS), set(BY_ID))
+        retired = {"oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"}
+        self.assertFalse(retired & set(INTEGRATIONS))
         for pid, mode in INTEGRATIONS.items():
             for key in ("public_discovery", "authenticated_manual_review", "automation_permitted", "health"):
                 self.assertIn(key, mode, pid)
@@ -42,13 +44,12 @@ class ClassificationTests(unittest.TestCase):
 
     def test_only_documented_read_only_automation_is_permitted(self):
         automated = {pid for pid, m in INTEGRATIONS.items() if m["automation_permitted"] != "none"}
-        self.assertEqual(automated, {"opentrain_ai", "mindrift", "whop_workforce"})
+        self.assertEqual(automated, {"opentrain_ai", "whop_workforce"})
         self.assertEqual(INTEGRATIONS["whop_workforce"]["automation_permitted"], "read_only_official_api_with_user_oauth")
         self.assertEqual(INTEGRATIONS["opentrain_ai"]["automation_permitted"], "read_only_public_job_listing")
-        self.assertEqual(INTEGRATIONS["mindrift"]["automation_permitted"], "read_only_public_policy_monitor")
 
     def test_manual_platforms_are_manual(self):
-        for pid in ("gainworkers", "reworkio", "telus_digital_ai", "crowdgen", "oneforma", "hivemicro", "timebucks", "neevo", "swagbucks", "blend"):
+        for pid in ("gainworkers", "reworkio", "telus_digital_ai", "crowdgen", "hivemicro", "timebucks", "neevo", "swagbucks", "blend"):
             self.assertEqual(INTEGRATIONS[pid]["health"], "manual_review_required")
             self.assertIn("none", INTEGRATIONS[pid]["automation_permitted"])
 
@@ -62,12 +63,12 @@ class ClassificationTests(unittest.TestCase):
 
 class EligibilityCountingTests(unittest.TestCase):
     def test_unverified_platforms_are_not_counted_as_kenya_eligible(self):
-        eligibility = {"mindrift": {"eligibility_status": "restricted_for_user_location"}}
+        eligibility = {"retired_platform": {"eligibility_status": "restricted_for_user_location"}}
         active = scan_feeds.active_kenya_eligible_sources(PLATFORMS, eligibility)
-        self.assertNotIn("mindrift", active)
+        self.assertNotIn("retired_platform", active)
         self.assertEqual(active, [])
         # Absence from a restriction feed is not positive country evidence.
-        self.assertNotIn("mindrift", scan_feeds.active_kenya_eligible_sources(PLATFORMS, {}))
+        self.assertFalse({"oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"} & set(BY_ID))
 
     def test_only_explicitly_confirmed_country_classes_count(self):
         platforms = [
@@ -86,38 +87,32 @@ class ReportIntegrationTests(unittest.TestCase):
                 "url": "https://www.opentrain.ai/jobs/1", "priority": "high_review", "relevance_score": 90,
                 "kenya_eligibility": "kenya_explicitly_eligible", "payment_display": "USD 40/hour",
                 "summary": "s", "category": "ai"}
-        return (mock.patch("microtask_monitor.opentrain.scan", return_value={
-                    "items": [item], "health": {"status": "ok", "last_successful_scan": "2026-11-08T10:00:00+00:00",
-                                                "error": None}}),
-                mock.patch("microtask_monitor.mindrift.scan", return_value={
-                    "items": [], "eligibility": {"eligibility_status": "restricted_for_user_location",
-                                                 "health": "ok", "checked_at": "2026-11-08T10:00:00+00:00",
-                                                 "error": None, "alert": None}}))
+        return mock.patch("microtask_monitor.opentrain.scan", return_value={
+            "items": [item], "health": {"status": "ok", "last_successful_scan": "2026-11-08T10:00:00+00:00",
+                                        "error": None}})
 
     def test_run_integrations_reports_every_platform_independently(self):
-        ot, mi = self.fake_adapters()
-        with ot, mi:
+        ot = self.fake_adapters()
+        with ot:
             health, items, eligibility = scan_feeds.run_integrations(PLATFORMS)
         self.assertEqual(set(health), set(BY_ID))
         self.assertEqual(health["opentrain_ai"]["status"], "ok")
-        self.assertEqual(health["mindrift"]["status"], "ok")
         self.assertEqual(health["gainworkers"]["status"], "manual_review_required")
         self.assertEqual(health["reworkio"]["status"], "manual_review_required")
         self.assertEqual(health["reworkio"]["platform_type"], "professional_marketplace")
         self.assertEqual(len(items), 1)
-        self.assertEqual(eligibility["mindrift"]["eligibility_status"], "restricted_for_user_location")
+        self.assertEqual(len(health), 22)
+        self.assertFalse({"oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"} & set(health))
 
     def test_one_failing_adapter_does_not_stop_the_others(self):
-        _, mi = self.fake_adapters()
-        with mock.patch("microtask_monitor.opentrain.scan", side_effect=RuntimeError("boom")), mi:
+        with mock.patch("microtask_monitor.opentrain.scan", side_effect=RuntimeError("boom")):
             health, items, _ = scan_feeds.run_integrations(PLATFORMS)
         self.assertEqual(health["opentrain_ai"]["status"], "error")
         self.assertIn("boom", health["opentrain_ai"]["error"])
-        self.assertEqual(health["mindrift"]["status"], "ok")
 
     def test_html_report_shows_integration_health_and_escapes_listing_text(self):
-        ot, mi = self.fake_adapters()
-        with ot, mi:
+        ot = self.fake_adapters()
+        with ot:
             health, items, eligibility = scan_feeds.run_integrations(PLATFORMS)
         report = {"checked_at_utc": "20261108T100000Z", "feed_count": 4, "platforms": PLATFORMS,
                   "discovery_sources": {"sources": [], "current_reviewed_roles": []}, "items": items,
@@ -125,7 +120,7 @@ class ReportIntegrationTests(unittest.TestCase):
                   "medium_review_count": 0, "important_note": "Verify."}
         page = scan_feeds.render_html(report)
         self.assertIn("Integration health", page)
-        self.assertIn("Twenty-nine-platform", page)
+        self.assertIn("22-platform", page)
         self.assertIn("REWORKIO", page)
         self.assertIn("Job &lt;b&gt;1&lt;/b&gt;", page)
         self.assertNotIn("<b>1</b>", page)
@@ -137,8 +132,8 @@ class ReportIntegrationTests(unittest.TestCase):
 
 
 class DashboardDisplayTests(unittest.TestCase):
-    def test_twenty_seven_platforms_in_five_groups_with_independent_eligibility_and_health(self):
-        self.assertIn("Platforms (29)", DASH)
+    def test_twenty_two_platforms_in_five_groups_with_independent_eligibility_and_health(self):
+        self.assertIn("Platforms (22)", DASH)
         for pid in BY_ID:
             self.assertIn(f'id:"{pid}"', DASH)
         for title in ("Microtask platforms", "AI training and evaluation platforms",
@@ -149,11 +144,10 @@ class DashboardDisplayTests(unittest.TestCase):
         self.assertIn("Integration: ", DASH)
         self.assertIn('id="healthTable"', DASH)
 
-    def test_mindrift_is_marked_restricted_and_not_counted_active(self):
-        match = re.search(r'\{id:"mindrift"[^\n]*', DASH)
-        self.assertIsNotNone(match)
-        self.assertIn("restricted:true", match.group(0))
-        self.assertIn("Kenya is listed as unsupported", match.group(0))
+    def test_retired_platforms_are_not_present_in_dashboard(self):
+        retired = ("oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift")
+        for pid in retired:
+            self.assertNotIn(f'id:"{pid}"', DASH)
         self.assertIn("PLATFORMS.filter(p=>p.kenyaConfirmed===true).length", DASH)
 
     def test_dashboard_shows_required_opportunity_columns(self):

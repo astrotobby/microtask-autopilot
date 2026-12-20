@@ -69,9 +69,8 @@ class TimeTests(unittest.TestCase):
         self.assertEqual(daily.analysis_date(datetime(2026, 11, 9, 22, 30, tzinfo=timezone.utc)), "2026-11-10")
 
     def test_platform_priority_matches_the_requested_order(self):
-        self.assertEqual(daily.PLATFORM_PRIORITY, ["opentrain_ai", "afterquery", "braintrust", "clickworker", "atlas_capture",
-                                                   "handshake_ai", "microworkers", "rapidworkers", "sproutgigs", "gainworkers",
-                                                   "reworkio", "mindrift"])
+        self.assertEqual(daily.PLATFORM_PRIORITY, ["opentrain_ai", "braintrust", "clickworker", "handshake_ai", "microworkers",
+                                                   "rapidworkers", "sproutgigs", "gainworkers", "reworkio"])
         bonus = [daily.PRIORITY_BONUS[p] for p in daily.PLATFORM_PRIORITY]
         self.assertEqual(bonus, sorted(bonus, reverse=True))
         self.assertLessEqual(max(bonus), 10)               # a tie-breaker, never dominant
@@ -285,10 +284,10 @@ class SectionTests(unittest.TestCase):
         by = {c["platform_id"]: c for c in cov}
         self.assertEqual(by["opentrain_ai"]["in_shortlist"], 1)
         self.assertIn("automated", by["opentrain_ai"]["discovery"])
-        for pid in ("afterquery", "braintrust", "clickworker", "atlas_capture", "microworkers", "sproutgigs", "gainworkers", "reworkio"):
+        for pid in ("braintrust", "clickworker", "microworkers", "sproutgigs", "gainworkers", "reworkio"):
             self.assertIn("manual", by[pid]["discovery"].lower(), pid)
             self.assertIn("yourself", by[pid]["action"])
-        self.assertIn("do not apply", by["mindrift"]["action"])
+        self.assertFalse({"oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"} & set(by))
 
 
 class AnalysisRunnerTests(DailyBase):

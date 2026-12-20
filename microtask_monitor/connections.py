@@ -186,6 +186,24 @@ def list_status(conn, caps: dict | None = None) -> list[dict[str, Any]]:
     return [status(conn, pid, caps) for pid in caps]
 
 
+def prune_unregistered(conn) -> dict[str, int]:
+    """Remove session/health state for platforms no longer in the active registry; preserve earning history."""
+    active = set(policy.load_capabilities())
+    rows = conn.execute("SELECT platform_id FROM platform_connections").fetchall()
+    stale = [str(row["platform_id"]) for row in rows if row["platform_id"] not in active]
+    removed = 0
+    with db.tx(conn):
+        if stale:
+            marks = ",".join("?" for _ in stale)
+            removed = conn.execute(f"DELETE FROM platform_connections WHERE platform_id IN ({marks})", tuple(stale)).rowcount
+        for state_name in ("discovery_health", "eligibility_monitors"):
+            state = db.get_state(conn, state_name, {}) or {}
+            cleaned = {k: v for k, v in state.items() if k in active}
+            if len(cleaned) != len(state):
+                db.set_state(conn, state_name, cleaned)
+    return {"connection_rows_removed": removed, "retired_ids": len(stale)}
+
+
 # ------------------------------------------------------------------------------------------- browser profile
 def chrome_default_profile_dir() -> Path:
     """Return the existing Google Chrome Default profile; never create an alternate profile."""

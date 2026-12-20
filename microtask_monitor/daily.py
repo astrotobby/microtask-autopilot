@@ -39,8 +39,8 @@ UNESTABLISHED_LANG_RX = re.compile(r"\bRust\b|C\+\+|\bC#|\bGolang\b|(?-i:\bGo\b)
 MAX_NEW_ALERTS = 5          # individual "new opportunity" alerts per analysis; the daily summary covers the rest
 
 # Research priority (NOT permission to automate): earlier platforms get a small tie-breaking bonus.
-PLATFORM_PRIORITY = ["opentrain_ai", "afterquery", "braintrust", "clickworker", "atlas_capture", "handshake_ai",
-                     "microworkers", "rapidworkers", "sproutgigs", "gainworkers", "reworkio", "mindrift"]
+PLATFORM_PRIORITY = ["opentrain_ai", "braintrust", "clickworker", "handshake_ai", "microworkers",
+                     "rapidworkers", "sproutgigs", "gainworkers", "reworkio"]
 PRIORITY_BONUS = {pid: max(0, 10 - i) for i, pid in enumerate(PLATFORM_PRIORITY)}
 SUITABLE_CLASSES = (ig.KENYA_CONFIRMED, ig.COUNTRY_CONFIRMED, ig.WORLDWIDE_CONFIRMED)
 # Skill groups the user actually has (profile.json). The two generic AI-training groups are NOT enough on their own:

@@ -434,10 +434,10 @@ class ActionListTests(Base):
         tomorrow = [k for k in self.build(NOW + timedelta(days=1)) if k.startswith("manualcheck:")]
         self.assertEqual(len(today), actions.MANUAL_CHECKS_PER_DAY)
         self.assertNotEqual(today, tomorrow)
-        for pid in ("atlas_capture", "mindrift", "opentrain_ai"):
+        for pid in ("oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift", "opentrain_ai"):
             self.assertNotIn(f"manualcheck:{pid}", self.build(NOW))
         every = {k for d in range(12) for k in self.build(NOW + timedelta(days=d)) if k.startswith("manualcheck:")}
-        self.assertEqual(every, {f"manualcheck:{p}" for p in actions.MANUAL_CHECK_ORDER if p != "mindrift"})
+        self.assertEqual(every, {f"manualcheck:{p}" for p in actions.MANUAL_CHECK_ORDER})
         item = next(x for x in self.build(NOW).values() if x["key"].startswith("manualcheck:"))
         self.assertIn("yourself", item["title"])
 
@@ -517,7 +517,7 @@ class GuidanceTests(Base):
         ot = guidance.for_platform("opentrain_ai")
         self.assertTrue(ot["verified"])
         self.assertTrue(any("Project Instructions" in s for s in ot["task_qc"]))
-        for pid in ("clickworker", "afterquery", "sproutgigs", "gainworkers", "reworkio", "mindrift"):
+        for pid in ("clickworker", "sproutgigs", "gainworkers", "reworkio"):
             g = guidance.for_platform(pid)
             self.assertFalse(g["verified"], pid)
             self.assertIn("UNVERIFIED", g["label"])
@@ -529,8 +529,6 @@ class GuidanceTests(Base):
         self.assertIn("KYC", text)
         rw = guidance.for_platform("rapidworkers")
         self.assertIn("SKIP social-engagement", " ".join(rw["apply_steps"]))
-        atlas = guidance.for_platform("atlas_capture")
-        self.assertIn("iPhone", " ".join(atlas["apply_steps"]))
 
     def test_new_tasks_get_the_platform_qc_checklist(self):
         t = wf.create_task(self.conn, "Review chatbot answers", "1. Open the sheet.\n2. Rate answers.", platform_id="opentrain_ai")

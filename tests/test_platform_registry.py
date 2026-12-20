@@ -7,14 +7,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = ROOT / "microtask_monitor" / "platforms.json"
 
-EXPECTED = {
-    "atlas_capture", "clickworker", "microworkers", "rapidworkers",
-    "sproutgigs", "afterquery", "handshake_ai", "braintrust"
-}
-NEW_FOUR = {"opentrain_ai", "gainworkers", "mindrift", "reworkio"}
-NEW_FIVE = {"usertesting", "user_interviews", "prolific", "paidviewpoint", "whop_workforce"}
-NEW_EIGHT = {"telus_digital_ai", "crowdgen", "oneforma", "hivemicro", "timebucks", "neevo", "swagbucks", "blend"}
-ALL_TWENTY_NINE = EXPECTED | NEW_FOUR | NEW_FIVE | NEW_EIGHT | {"micro1_talent", "sovrano_ai", "alignerr", "taskmarket"}
+EXPECTED = {"clickworker", "microworkers", "rapidworkers", "sproutgigs", "handshake_ai", "braintrust"}
+NEW_FOUR = {"opentrain_ai", "gainworkers", "reworkio"}
+NEW_FIVE = {"user_interviews", "paidviewpoint", "whop_workforce"}
+NEW_EIGHT = {"telus_digital_ai", "crowdgen", "hivemicro", "timebucks", "neevo", "swagbucks", "blend"}
+ALL_TWENTY_TWO = EXPECTED | NEW_FOUR | NEW_FIVE | NEW_EIGHT | {"micro1_talent", "sovrano_ai", "taskmarket"}
 
 
 class PlatformRegistryTests(unittest.TestCase):
@@ -23,12 +20,12 @@ class PlatformRegistryTests(unittest.TestCase):
         cls.data = json.loads(REGISTRY.read_text(encoding="utf-8"))
         cls.platforms = cls.data["platforms"]
 
-    def test_original_eight_platforms_are_preserved(self):
+    def test_original_six_platforms_are_preserved(self):
         self.assertTrue(EXPECTED.issubset({p["id"] for p in self.platforms}))
 
-    def test_registry_contains_all_twenty_seven_platforms(self):
-        self.assertEqual({p["id"] for p in self.platforms}, ALL_TWENTY_NINE)
-        self.assertEqual(len(self.platforms), 29)
+    def test_registry_contains_all_twenty_two_platforms(self):
+        self.assertEqual({p["id"] for p in self.platforms}, ALL_TWENTY_TWO)
+        self.assertEqual(len(self.platforms), 22)
 
     def test_platform_ids_are_unique(self):
         ids = [p["id"] for p in self.platforms]
@@ -57,16 +54,12 @@ class PlatformRegistryTests(unittest.TestCase):
             self.assertTrue(source["url"].startswith("https://"))
             self.assertFalse(source["automated_fetch_enabled"])
 
-    def test_afterquery_roles_have_official_apply_destination(self):
-        sources_path = ROOT / "microtask_monitor" / "discovery_sources.json"
-        sources = json.loads(sources_path.read_text(encoding="utf-8"))
-        afterquery_roles = [
-            role for role in sources["current_reviewed_roles"]
-            if "sidequest.expert" in role.get("source_url", "")
-        ]
-        self.assertGreaterEqual(len(afterquery_roles), 1)
-        for role in afterquery_roles:
-            self.assertEqual(role["apply_via"], "https://experts.afterquery.com/home")
+    def test_retired_platforms_are_absent_from_active_sources_and_registry(self):
+        retired = {"oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"}
+        self.assertFalse(retired & {p["id"] for p in self.platforms})
+        sources = json.loads((ROOT / "microtask_monitor" / "discovery_sources.json").read_text(encoding="utf-8"))
+        self.assertFalse(retired & {s["platform_id"] for s in sources["sources"]})
+        self.assertFalse(any("afterquery.com" in str(x) for x in sources.get("current_reviewed_roles", [])))
 
 
     def test_html_report_lists_platforms_and_escapes_listing_content(self):
@@ -111,7 +104,7 @@ class PlatformRegistryTests(unittest.TestCase):
         page = dashboard.read_text(encoding="utf-8")
         for section in ("overview", "platforms", "opportunities", "applications", "earnings"):
             self.assertIn('id="' + section + '"', page)
-        for platform_id in ALL_TWENTY_NINE:
+        for platform_id in ALL_TWENTY_TWO:
             self.assertIn('id:"' + platform_id + '"', page)
         self.assertIn("importReport", page)
         self.assertIn("exportBackup", page)

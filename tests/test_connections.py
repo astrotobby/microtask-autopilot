@@ -126,9 +126,9 @@ class ConnectionTests(unittest.TestCase):
 
     def test_every_platform_has_a_status_and_nothing_starts_connected(self):
         rows = cx.list_status(self.conn)
-        self.assertEqual(len(rows), 29)
+        self.assertEqual(len(rows), 22)
         self.assertTrue(all(r["status"] in ("not_connected", "blocked") for r in rows))
-        self.assertEqual(next(r for r in rows if r["platform_id"] == "mindrift")["status"], "blocked")
+        self.assertNotIn("mindrift", {r["platform_id"] for r in rows})
         for r in rows:
             self.assertTrue(r["automation_level"])
             self.assertIsNone(r["verified_evidence"])
@@ -142,7 +142,7 @@ class ConnectionTests(unittest.TestCase):
         self.assertEqual(st["status"], "login_in_progress")
         self.assertFalse(st["profile_exists"])  # no new per-platform browser profile was created
         with self.assertRaises(cx.ConnectionError_):
-            self.open("mindrift")                                   # Kenya unsupported: never connect
+            self.open("mindrift")                                   # retired platform: cannot connect
         with self.assertRaises(cx.ConnectionError_):
             cx.browser_command("chrome.exe", None, "http://insecure.example")
 
@@ -224,7 +224,7 @@ class ConnectionApiTests(ApiBase):
 
     def test_connection_flow_over_local_http(self):
         s, r = self.get("/api/connections")
-        self.assertEqual((s, len(r["connections"])), (200, 29))
+        self.assertEqual((s, len(r["connections"])), (200, 22))
         body = json.dumps(r).lower()
         for banned in ("password", "cookie\"", "api_key\""):
             self.assertNotIn(banned, body)

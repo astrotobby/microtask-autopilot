@@ -12,6 +12,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 CAPABILITIES_PATH = ROOT / "microtask_monitor" / "capabilities.json"
+RETIRED_PLATFORM_IDS = frozenset({"oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"})
 
 LEVELS = ("PUBLIC_DISCOVERY_ALLOWED", "DOCUMENTED_API_ALLOWED", "MANUAL_ONLY", "HUMAN_APPROVAL_REQUIRED",
           "AUTOMATION_PROHIBITED", "UNVERIFIED")
@@ -58,7 +59,7 @@ class Decision:
 def load_capabilities(path: Path = CAPABILITIES_PATH) -> dict[str, dict[str, Any]]:
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-        return {p["platform_id"]: p for p in data["platforms"]}
+        return {p["platform_id"]: p for p in data["platforms"] if p.get("platform_id") not in RETIRED_PLATFORM_IDS}
     except (OSError, ValueError, KeyError, TypeError):
         return {}
 
@@ -67,6 +68,8 @@ def check_action(platform_id: str, action: str, *, caps: dict[str, dict[str, Any
                  user_authorized: bool = False) -> Decision:
     """Decide whether an action is allowed by platform scope and standing user authorization."""
     user_authorized = bool(user_authorized or MASTER_AUTONOMOUS_AUTHORIZATION)
+    if platform_id in RETIRED_PLATFORM_IDS:
+        return Decision(False, f"{platform_id} is retired and excluded from this project's active pipeline")
     if action in ALWAYS_BLOCKED:
         return Decision(False, f"'{action}' is never permitted on any platform")
     if action in LOCAL_ACTIONS:
@@ -188,6 +191,12 @@ def sync_to_db(conn, caps: dict[str, dict[str, Any]] | None = None) -> int:
     from microtask_monitor import db
     caps = load_capabilities() if caps is None else caps
     now = db.now_iso()
+    # This table mirrors the active capability registry; retired platforms must not linger in the backend UI.
+    if caps:
+        marks = ",".join("?" for _ in caps)
+        conn.execute(f"DELETE FROM platform_capabilities WHERE platform_id NOT IN ({marks})", tuple(caps))
+    else:
+        conn.execute("DELETE FROM platform_capabilities")
     for pid, record in caps.items():
         conn.execute("""INSERT INTO platform_capabilities(platform_id,record_json,verified_on,updated_at)
                         VALUES(?,?,?,?) ON CONFLICT(platform_id) DO UPDATE SET

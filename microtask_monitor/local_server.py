@@ -325,7 +325,10 @@ def prepare_backend() -> None:
     with closing(db.connect(DB_PATH)) as conn:
         with db.tx(conn):
             policy.sync_to_db(conn)
-        from microtask_monitor import intelligence, permissions
+        from microtask_monitor import intelligence, permissions, connections
+        pruned = connections.prune_unregistered(conn)
+        if pruned["connection_rows_removed"]:
+            LOG.info("Pruned retired platform sessions: %s", pruned["connection_rows_removed"])
         suspended = permissions.sync(conn)["suspended"]
         if suspended:
             LOG.warning("Automation suspended pending re-review of changed capability records: %s", ", ".join(suspended))

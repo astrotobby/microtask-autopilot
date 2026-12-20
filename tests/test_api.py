@@ -42,7 +42,6 @@ class ApiBase(unittest.TestCase):
                 ig.ingest(conn, [opp(1), opp(2, kenya_eligibility="worldwide_eligible"),
                                  opp(3, kenya_eligibility="kenya_eligibility_unspecified", payment_display="Not disclosed", payment_usd_per_hour=None),
                                  opp(4, kenya_eligibility="restricted_other_countries"),
-                                 opp(5, platform_id="mindrift", url="https://x.example/mindrift/5"),
                                  {"title": "Remote Python dev", "url": "https://feed.example/1", "source": "WWR",
                                   "kenya_eligibility": "remote_scope_unclear_kenya_not_confirmed", "category": "general_remote_job"}],
                           now=NOW, caps=CAPS, profile=PROFILE)
@@ -92,20 +91,20 @@ class SingleInstanceTests(ApiBase):
 class ReadEndpointTests(ApiBase):
     def test_health_overview_and_legacy_status(self):
         s, h = self.get("/api/health")
-        self.assertEqual((s, h["ok"], h["database_version"], h["capabilities"]), (200, True, db.LATEST_VERSION, 29))
+        self.assertEqual((s, h["ok"], h["database_version"], h["capabilities"]), (200, True, db.LATEST_VERSION, 22))
         s, o = self.get("/api/overview")
         self.assertEqual(o["opportunities"]["kenya_confirmed"], 1)
-        self.assertEqual(o["opportunities"]["total"], 6)
-        self.assertGreaterEqual(o["opportunities"]["new_last_24h"], 6)
+        self.assertEqual(o["opportunities"]["total"], 5)
+        self.assertGreaterEqual(o["opportunities"]["new_last_24h"], 5)
         self.assertEqual(o["applications"]["in_progress"], 0)
         self.assertEqual(o["earnings"]["by_currency"], {})
         s, legacy = self.get("/api/status")
         self.assertTrue(legacy["ok"] and legacy["database"])
-        self.assertEqual(legacy["opportunity_count"], 6)
+        self.assertEqual(legacy["opportunity_count"], 5)
 
     def test_opportunities_filter_sort_and_paginate(self):
         s, r = self.get("/api/opportunities")
-        self.assertEqual(r["total"], 6)
+        self.assertEqual(r["total"], 5)
         scores = [i["relevance_score"] for i in r["items"]]
         self.assertEqual(scores, sorted(scores, reverse=True))
         s, r = self.get("/api/opportunities?eligibility=KENYA_CONFIRMED")
@@ -129,7 +128,7 @@ class ReadEndpointTests(ApiBase):
             self.assertEqual(self.get(path)[0], 400, path)
         s, r = self.get("/api/opportunities?q=%27%3B%20DROP%20TABLE%20opportunities%3B--")
         self.assertEqual(s, 200)
-        self.assertEqual(self.get("/api/opportunities")[1]["total"], 6)
+        self.assertEqual(self.get("/api/opportunities")[1]["total"], 5)
 
     def test_opportunity_detail_has_breakdown_requirements_and_reason(self):
         s, r = self.get("/api/opportunities/detail?url=https://www.opentrain.ai/jobs/j1")
@@ -141,13 +140,12 @@ class ReadEndpointTests(ApiBase):
         self.assertNotIn("raw_json", o)
         self.assertEqual(self.get("/api/opportunities/detail?url=https://nope.example/")[0], 404)
 
-    def test_platform_monitor_lists_all_twenty_nine_with_capabilities_and_mindrift_restriction(self):
+    def test_platform_monitor_lists_only_the_22_active_platforms(self):
         s, r = self.get("/api/platforms")
         by_id = {p["id"]: p for p in r["platforms"]}
-        self.assertEqual(len(by_id), 29)
-        self.assertEqual(by_id["mindrift"]["kenya_status"], "unsupported")
-        self.assertIn("AUTOMATION_PROHIBITED", by_id["mindrift"]["levels"])
-        self.assertFalse(by_id["atlas_capture"]["equipment"]["user_device_compatible"])
+        self.assertEqual(len(by_id), 22)
+        retired = {"oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"}
+        self.assertFalse(retired & set(by_id))
         self.assertEqual(by_id["opentrain_ai"]["opportunity_counts"]["kenya_confirmed"], 1)
         self.assertIn("DOCUMENTED_API_ALLOWED", by_id["opentrain_ai"]["levels"])
         self.assertTrue(by_id["gainworkers"]["restrictions"])
@@ -201,7 +199,8 @@ class ApplicationFlowTests(ApiBase):
 
     def test_unsupported_platform_and_ineligible_applications_are_blocked(self):
         s, r = self.post("/api/applications", {"opportunity_url": "https://x.example/mindrift/5"})
-        self.assertEqual((s, r["blocked"]), (409, True))
+        self.assertNotEqual(s, 200)
+        self.assertNotIn("application", r)
         s, r = self.post("/api/applications", {"opportunity_url": "https://www.opentrain.ai/jobs/j4"})
         self.assertEqual(s, 409)
         self.assertEqual(self.post("/api/applications", {"opportunity_url": "https://nowhere.example/"})[0], 400)

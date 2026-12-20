@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "updated_on": "2026-12-20",
+  "note": "Retired from active discovery, ranking, account setup and execution. Historical business records are preserved.",
+  "platforms": [
+    {
+      "id": "afterquery",
+      "name": "AfterQuery",
+      "retired_on": "2026-12-20",
+      "reason": "Platform access unavailable."
+    },
+    {
+      "id": "alignerr",
+      "name": "Alignerr",
+      "retired_on": "2026-12-20",
+      "reason": "Platform access unavailable; 'Alina' interpreted as Alignerr."
+    },
+    {
+      "id": "atlas_capture",
+      "name": "Atlas Capture",
+      "retired_on": "2026-12-20",
+      "reason": "Platform access unavailable and device requirements unsuitable."
+    },
+    {
+      "id": "mindrift",
+      "name": "Mindrift",
+      "retired_on": "2026-12-20",
+      "reason": "Platform access unavailable."
+    },
+    {
+      "id": "oneforma",
+      "name": "OneForma",
+      "retired_on": "2026-12-20",
+      "reason": "Platform access unavailable."
+    },
+    {
+      "id": "prolific",
+      "name": "Prolific",
+      "retired_on": "2026-12-20",
+      "reason": "Platform access unavailable."
+    },
+    {
+      "id": "usertesting",
+      "name": "UserTesting",
+      "retired_on": "2026-12-20",
+      "reason": "Platform access unavailable."
+    }
+  ]
+}

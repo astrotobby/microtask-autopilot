@@ -16,7 +16,7 @@ except ImportError:  # pragma: no cover
 
 MAX_ACTIONS = 12
 # Platforms with no permitted automated discovery that are worth a manual look, in the user's research order.
-MANUAL_CHECK_ORDER = ["afterquery", "braintrust", "clickworker", "handshake_ai", "microworkers", "rapidworkers", "sproutgigs", "gainworkers", "reworkio"]
+MANUAL_CHECK_ORDER = ["braintrust", "clickworker", "handshake_ai", "microworkers", "rapidworkers", "sproutgigs", "gainworkers", "reworkio"]
 MANUAL_CHECKS_PER_DAY = 2
 
 

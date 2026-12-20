@@ -1,13 +1,7 @@
 {
-  "updated_at": "2026-12-19",
-  "note": "PUBLIC DISCOVERY = unauthenticated, documented, permitted automated reads. AUTHENTICATED MANUAL REVIEW = a human signs in and reviews. AUTOMATION PERMITTED = only the read-only monitoring listed here; no platform permits automated applications, task acceptance or submissions.",
+  "updated_at": "2026-12-20",
+  "note": "Retired platforms are omitted. Only currently registered platforms are discovered or reviewed.",
   "platforms": {
-    "atlas_capture": {
-      "public_discovery": "none",
-      "authenticated_manual_review": "yes",
-      "automation_permitted": "none",
-      "health": "manual_only"
-    },
     "clickworker": {
       "public_discovery": "none",
       "authenticated_manual_review": "yes",
@@ -28,12 +22,6 @@
     },
     "sproutgigs": {
       "public_discovery": "none",
-      "authenticated_manual_review": "yes",
-      "automation_permitted": "none",
-      "health": "manual_only"
-    },
-    "afterquery": {
-      "public_discovery": "manual_links_only",
       "authenticated_manual_review": "yes",
       "automation_permitted": "none",
       "health": "manual_only"
@@ -62,20 +50,8 @@
       "automation_permitted": "none",
       "health": "manual_review_required"
     },
-    "mindrift": {
-      "public_discovery": "disabled_restricted_for_user_location",
-      "authenticated_manual_review": "not_applicable_while_restricted",
-      "automation_permitted": "read_only_public_policy_monitor",
-      "health": "policy_monitor"
-    },
     "reworkio": {
       "public_discovery": "unavailable_no_supported_public_interface",
-      "authenticated_manual_review": "yes",
-      "automation_permitted": "none",
-      "health": "manual_review_required"
-    },
-    "usertesting": {
-      "public_discovery": "manual_portal_review_only",
       "authenticated_manual_review": "yes",
       "automation_permitted": "none",
       "health": "manual_review_required"
@@ -85,12 +61,6 @@
       "authenticated_manual_review": "yes",
       "automation_permitted": "none",
       "health": "disabled_country_restricted"
-    },
-    "prolific": {
-      "public_discovery": "unsupported_country_waitlist",
-      "authenticated_manual_review": "yes",
-      "automation_permitted": "none",
-      "health": "country_waitlist"
     },
     "paidviewpoint": {
       "public_discovery": "manual_portal_review_only",
@@ -111,12 +81,6 @@
       "health": "manual_review_required"
     },
     "crowdgen": {
-      "public_discovery": "manual_portal_review_only",
-      "authenticated_manual_review": "yes",
-      "automation_permitted": "none",
-      "health": "manual_review_required"
-    },
-    "oneforma": {
       "public_discovery": "manual_portal_review_only",
       "authenticated_manual_review": "yes",
       "automation_permitted": "none",
@@ -160,12 +124,6 @@
     },
     "sovrano_ai": {
       "public_discovery": "public_opportunities_page_manual_review_only",
-      "authenticated_manual_review": "yes",
-      "automation_permitted": "none",
-      "health": "manual_review_required"
-    },
-    "alignerr": {
-      "public_discovery": "official_jobs_page_manual_review_only",
       "authenticated_manual_review": "yes",
       "automation_permitted": "none",
       "health": "manual_review_required"

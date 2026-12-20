@@ -231,7 +231,7 @@ class EmailImportTests(Base):
         raws = ed.EmlFolder(SAMPLES).fetch()
         r1 = ed.import_messages(self.conn, raws, "eml_folder")
         self.assertEqual((r1["messages"], r1["imported"], r1["not_platform"]), (4, 2, 1))
-        self.assertTrue(any(s.startswith("prolific:") for s in r1["skipped"]))            # platform listed as unsupported for Kenya
+        self.assertTrue(any("prolific" in s.lower() for s in r1["skipped"]))            # retired platform is rejected
         r2 = ed.import_messages(self.conn, raws, "eml_folder")
         self.assertEqual((r2["imported"], r2["duplicates"]), (0, 4))
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM assignments").fetchone()[0], 2)
@@ -310,7 +310,7 @@ class Category8Tests(Base):
         self.assertEqual(task_intel.category8(a, "NOT_FEASIBLE", self._x(country_restrictions={"allowed_countries": ["US"], "stated_in_task": None}), {}, s)[0], 6)
         self.assertEqual(task_intel.category8(a, "NOT_FEASIBLE", self._x(upfront_cost_flags=["deposit"]), {}, s)[0], 8)
         self.assertEqual(task_intel.category8(a, "NOT_FEASIBLE", self._x(hard_restrictions=[{"class": "NOT_FEASIBLE"}]), {}, s)[0], 5)
-        self.assertEqual(task_intel.category8({"platform_id": "prolific"}, "NOT_FEASIBLE", self._x(), {}, s)[0], 6)
+        self.assertEqual(task_intel.category8({"platform_id": "retired_platform"}, "NOT_FEASIBLE", self._x(), {}, s)[0], 6)
 
     def test_economics_demotes_to_8(self):
         s = {**control.DEFAULTS, "min_reward_usd": 10.0}

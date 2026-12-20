@@ -234,7 +234,7 @@ def parse_feed(feed):
 
 def run_integrations(platforms):
     """Run every platform adapter. One adapter failing never stops the others."""
-    from microtask_monitor import opentrain, mindrift, manual_review
+    from microtask_monitor import opentrain, manual_review
     modes = json.loads(INTEGRATIONS.read_text(encoding="utf-8")).get("platforms", {})
     health, items, eligibility = {}, [], {}
     for platform in platforms:
@@ -247,18 +247,15 @@ def run_integrations(platforms):
         "opentrain_ai": opentrain.scan,
         "gainworkers": lambda: manual_review.scan("gainworkers"),
         "reworkio": lambda: manual_review.scan("reworkio"),
-        "usertesting": lambda: manual_review.scan("usertesting"),
         "paidviewpoint": lambda: manual_review.scan("paidviewpoint"),
         "whop_workforce": lambda: manual_review.scan("whop_workforce"),
         "telus_digital_ai": lambda: manual_review.scan("telus_digital_ai"),
         "crowdgen": lambda: manual_review.scan("crowdgen"),
-        "oneforma": lambda: manual_review.scan("oneforma"),
         "hivemicro": lambda: manual_review.scan("hivemicro"),
         "timebucks": lambda: manual_review.scan("timebucks"),
         "neevo": lambda: manual_review.scan("neevo"),
         "swagbucks": lambda: manual_review.scan("swagbucks"),
         "blend": lambda: manual_review.scan("blend"),
-        "mindrift": mindrift.scan,
     }
     for pid, run in adapters.items():
         if pid not in health:
@@ -357,7 +354,7 @@ def render_html(report):
     checked = html.escape(report.get("checked_at_utc", "Unknown"))
     note = html.escape(report.get("important_note", "Verify every listing manually."))
     platform_count = len(report.get("platforms", []))
-    platform_label = "Twenty-nine-platform" if platform_count == 29 else f"{platform_count}-platform"
+    platform_label = f"{platform_count}-platform"
     return """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Microtask Autopilot Opportunity Report</title>
@@ -407,6 +404,10 @@ def main():
 
     integration_health, adapter_items, eligibility = run_integrations(platforms)
     results.extend(adapter_items)
+
+    # Retired platforms can linger in last-good feed caches; exclude them before ranking.
+    from microtask_monitor import policy
+    results = [item for item in results if item.get("platform_id") not in policy.RETIRED_PLATFORM_IDS]
 
     # Deduplicate by canonical URL while preserving source attribution.
     unique = {}

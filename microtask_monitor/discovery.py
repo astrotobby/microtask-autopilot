@@ -5,7 +5,6 @@ engine before every run. There is no universal browser bot:
 
 * ``OpenTrainAdapter``    documented public jobs API (level 1), read-only, rate limited, cached.
 * ``WhopAdapter``         documented API with your own OAuth authorization (level 2), read-only.
-* ``PolicyMonitorAdapter`` reports the published-eligibility monitor that the cloud scan runs (Mindrift).
 * ``ManualImportAdapter`` every other platform: no network access at all. It only accepts task records you provide.
 
 Results are normalized, de-duplicated by (platform, external id) and stored through ``intelligence.ingest`` or as
@@ -131,14 +130,6 @@ class WhopAdapter(Adapter):
         return {"items": [], "detail": f"bounties {result['bounties']}", "assignments_created": tracked, "stored_by_adapter": True}
 
 
-class PolicyMonitorAdapter(Adapter):
-    mode, action = "policy_monitor", "policy_monitor"
-
-    def discover_public_opportunities(self, conn, now: datetime) -> dict[str, Any]:
-        m = (db.get_state(conn, "eligibility_monitors", {}) or {}).get(self.platform_id)
-        return {"items": [], "detail": "Eligibility policy monitor (run by the cloud scan): " + (json.dumps(m)[:200] if m else "no result synced yet")}
-
-
 class ManualImportAdapter(Adapter):
     """No network access. Accepts task records you copied from your own account and runs them through the same pipeline."""
     mode, action = "manual_import", None
@@ -220,8 +211,6 @@ def default_adapters(store: Any = None) -> list[Adapter]:
             out.append(OpenTrainAdapter())
         elif pid == "whop_workforce":
             out.append(WhopAdapter(store))
-        elif "policy_monitor" in (caps[pid].get("permitted_automation") or []):
-            out.append(PolicyMonitorAdapter(pid))
         else:
             out.append(ManualImportAdapter(pid))
     return out

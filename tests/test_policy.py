@@ -41,29 +41,26 @@ class CapabilityRecordTests(unittest.TestCase):
 
     def test_unverified_policies_are_not_claimed_as_verified(self):
         # Worker-facing terms could not be read for these: they must stay unverified.
-        for pid in ("clickworker", "rapidworkers", "afterquery"):
+        for pid in ("clickworker", "rapidworkers"):
             self.assertIsNone(CAPS[pid]["last_policy_verified"], pid)
             self.assertIn("UNVERIFIED", CAPS[pid]["levels"], pid)
-        for pid in ("opentrain_ai", "gainworkers", "mindrift", "reworkio"):
+        for pid in ("opentrain_ai", "gainworkers", "reworkio"):
             self.assertEqual(CAPS[pid]["last_policy_verified"], "2026-11-08")
             self.assertTrue(CAPS[pid]["policy_urls"])
-        for pid in ("atlas_capture", "microworkers", "sproutgigs", "handshake_ai", "braintrust"):
+        for pid in ("microworkers", "sproutgigs", "handshake_ai", "braintrust"):
             self.assertEqual(CAPS[pid]["last_policy_verified"], "2026-11-09", pid)
-
-    def test_atlas_capture_records_the_samsung_device_incompatibility(self):
-        eq = CAPS["atlas_capture"]["equipment"]
-        self.assertFalse(eq["user_device_compatible"])
-        self.assertIn("Samsung A05", eq["note"])
-        self.assertIn("iPhone", eq["requirements"])
 
     def test_rapidworkers_domain_is_io_not_net(self):
         urls = " ".join(CAPS["rapidworkers"]["policy_urls"])
         self.assertIn("rapidworkers.io", urls)
         self.assertNotIn("rapidworkers.net", urls)
 
-    def test_mindrift_is_recorded_as_kenya_unsupported(self):
-        self.assertEqual(policy.kenya_status("mindrift"), "unsupported")
-        self.assertIn("AUTOMATION_PROHIBITED", CAPS["mindrift"]["levels"])
+    def test_retired_platforms_are_absent_and_fail_closed(self):
+        retired = {"oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"}
+        self.assertFalse(retired & set(CAPS))
+        for pid in retired:
+            for action in ("public_discovery", "api_read", "track_status"):
+                self.assertFalse(policy.check_action(pid, action).allowed)
 
 
 class IndividualReviewTests(unittest.TestCase):
@@ -77,23 +74,17 @@ class IndividualReviewTests(unittest.TestCase):
 
     def test_automation_is_prohibited_only_where_the_evidence_says_so(self):
         explicit = {pid for pid, rec in CAPS.items() if "AUTOMATION_PROHIBITED" in rec["levels"]}
-        self.assertEqual(explicit, {"microworkers", "handshake_ai", "gainworkers", "mindrift", "reworkio", "sproutgigs"})
+        self.assertEqual(explicit, {"microworkers", "handshake_ai", "gainworkers", "reworkio", "sproutgigs"})
         for pid in explicit:
             clause = CAPS[pid]["review"]["automation_clause"]
             self.assertTrue(clause.startswith(("explicit_prohibition", "restricted_per_robots", "policy_monitor_only", "undocumented_private")), f"{pid}: {clause}")
-        for pid in ("braintrust", "clickworker", "afterquery", "rapidworkers", "atlas_capture"):
+        for pid in ("braintrust", "clickworker", "rapidworkers"):
             self.assertNotIn("AUTOMATION_PROHIBITED", CAPS[pid]["levels"], pid)         # no evidence of a prohibition: not claimed
             self.assertFalse(policy.check_action(pid, "public_discovery").allowed, pid)   # ...but no permitted interface either
 
     def test_unread_terms_are_listed_not_hidden(self):
-        for pid in ("clickworker", "afterquery", "sproutgigs", "rapidworkers", "atlas_capture"):
+        for pid in ("clickworker", "sproutgigs", "rapidworkers"):
             self.assertTrue(CAPS[pid]["review"]["not_read_or_unavailable"], pid)
-
-    def test_atlas_capture_equipment_requirement_is_sourced_from_the_official_page(self):
-        eq = CAPS["atlas_capture"]["equipment"]
-        self.assertIn("iPhone 11", eq["requirements"])
-        self.assertFalse(eq["user_device_compatible"])
-        self.assertIn("https://www.atlascapture.io/opportunities", CAPS["atlas_capture"]["policy_urls"])
 
     def test_rapidworkers_social_engagement_tasks_are_flagged_as_not_to_do(self):
         self.assertIn("social_engagement_manipulation_tasks", CAPS["rapidworkers"]["prohibited_automation"])
@@ -143,7 +134,7 @@ class EnforcementTests(unittest.TestCase):
         self.assertEqual(sorted(allowed_api), ["opentrain_ai", "whop_workforce"])
 
     def test_restricted_platforms_cannot_be_discovered_or_read_by_api(self):
-        for pid in ("microworkers", "sproutgigs", "gainworkers", "reworkio", "mindrift"):
+        for pid in ("microworkers", "sproutgigs", "gainworkers", "reworkio"):
             self.assertFalse(policy.check_action(pid, "public_discovery").allowed, pid)
             self.assertFalse(policy.check_action(pid, "api_read").allowed, pid)
 
@@ -152,12 +143,12 @@ class EnforcementTests(unittest.TestCase):
         self.assertFalse(policy.check_action("gainworkers", "api_read").allowed)   # ...but is not permitted
         self.assertIn("employer_api_misuse", CAPS["gainworkers"]["prohibited_automation"])
 
-    def test_only_mindrift_may_monitor_its_policy_page(self):
-        self.assertEqual([p for p in ALL_IDS if policy.check_action(p, "policy_monitor").allowed], ["mindrift"])
+    def test_no_retired_platform_policy_monitor_remains(self):
+        self.assertEqual([p for p in ALL_IDS if policy.check_action(p, "policy_monitor").allowed], [])
 
     def test_local_assistance_is_always_allowed_and_platform_free(self):
         for action in ("assist_application", "assist_task", "record_manual_submission", "track_status"):
-            self.assertTrue(policy.check_action("mindrift", action).allowed)
+            self.assertTrue(policy.check_action("opentrain_ai", action).allowed)
 
     def test_unknown_platform_unknown_action_and_missing_data_fail_closed(self):
         self.assertFalse(policy.check_action("nope", "public_discovery").allowed)
@@ -186,17 +177,11 @@ class AdapterEnforcementTests(unittest.TestCase):
         finally:
             policy.load_capabilities = original
 
-    def test_mindrift_monitor_is_blocked_when_permission_is_removed(self):
-        from microtask_monitor import mindrift as mi
-        original = policy.load_capabilities
-        try:
-            stripped = copy.deepcopy(CAPS)
-            stripped["mindrift"]["permitted_automation"] = []
-            policy.load_capabilities = lambda path=policy.CAPABILITIES_PATH: stripped
-            with tempfile.TemporaryDirectory() as tmp, self.assertRaises(policy.PermissionDenied):
-                mi.scan(lambda: "x", cache_path=Path(tmp) / "c.json", force=True)
-        finally:
-            policy.load_capabilities = original
+    def test_retired_platforms_cannot_be_run_by_an_adapter(self):
+        from microtask_monitor import discovery
+        for pid in ("oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"):
+            with self.assertRaises(policy.PermissionDenied):
+                discovery.adapter_for(pid)
 
     def test_manual_review_adapters_cannot_reach_the_network(self):
         source = (Path(policy.__file__).parent / "manual_review.py").read_text(encoding="utf-8")
@@ -206,11 +191,11 @@ class AdapterEnforcementTests(unittest.TestCase):
 class PersistenceTests(unittest.TestCase):
     def test_capabilities_are_mirrored_into_the_database(self):
         with tempfile.TemporaryDirectory() as tmp, db.session(Path(tmp) / "a.sqlite3") as conn:
-            self.assertEqual(policy.sync_to_db(conn), 29)
-            self.assertEqual(policy.sync_to_db(conn), 29)         # idempotent
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM platform_capabilities").fetchone()[0], 29)
-            rec = json.loads(conn.execute("SELECT record_json FROM platform_capabilities WHERE platform_id='mindrift'").fetchone()[0])
-            self.assertEqual(rec["country_eligibility"]["kenya"], "unsupported")
+            self.assertEqual(policy.sync_to_db(conn), 22)
+            self.assertEqual(policy.sync_to_db(conn), 22)         # idempotent
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM platform_capabilities").fetchone()[0], 22)
+            self.assertIsNone(conn.execute("SELECT 1 FROM platform_capabilities WHERE platform_id='mindrift'").fetchone())
+            self.assertIsNotNone(conn.execute("SELECT 1 FROM platform_capabilities WHERE platform_id='opentrain_ai'").fetchone())
 
 
 if __name__ == "__main__":
