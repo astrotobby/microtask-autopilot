@@ -31,14 +31,8 @@ class EmailDiscoverySafetyTests(unittest.TestCase):
         self.assertIsNotNone(parsed)
         self.assertEqual(parsed["platform_id"], "clickworker")
 
-
-if __name__ == "__main__":
-    unittest.main()
-
-
-    def test_job_recruitment_and_account_notices_are_not_paid_tasks(self):
+    def test_interview_and_platform_notices_are_not_paid_tasks(self):
         for subject in (
-            "New job: AI Video Editor - Video Quality Evaluation",
             "micro1 interview invite",
             "Finish your application for Full-Stack Software Engineer",
             "Scheduled downtime Sat: upgrading to our new marketplace",
@@ -48,6 +42,18 @@ if __name__ == "__main__":
             with self.subTest(subject=subject):
                 self.assertIsNone(email_discovery.parse(message(subject)))
 
+    def test_paid_job_alert_is_preserved_for_task_intelligence(self):
+        parsed = email_discovery.parse(message(
+            "New job: AI Video Editor - Video Quality Evaluation",
+            "Reward: USD 45. 3 spots left. Deadline: Nov 30, 2026. "
+            "Available worldwide. Review the work and submit feedback. "
+            "https://www.clickworker.com/task/123",
+        ))
+        self.assertIsNotNone(parsed)
+        self.assertEqual(parsed["reward"], 45.0)
+        self.assertEqual(parsed["availability"], "3 spots left")
+        self.assertEqual(parsed["kenya"], "worldwide")
+
     def test_new_task_alert_is_still_importable(self):
         parsed = email_discovery.parse(message(
             "New task available: label product images",
@@ -55,3 +61,7 @@ if __name__ == "__main__":
         ))
         self.assertIsNotNone(parsed)
         self.assertEqual(parsed["platform_id"], "clickworker")
+
+
+if __name__ == "__main__":
+    unittest.main()

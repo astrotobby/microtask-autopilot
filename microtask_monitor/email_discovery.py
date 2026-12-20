@@ -49,7 +49,7 @@ APPLICATION_NOTICE_RX = re.compile(
     re.I,
 )
 NON_TASK_NOTICE_RX = re.compile(
-    r"\b(?:new job|new role|job alert|role for you|remote (?:software|engineering|developer) role|new opportunity for you)\b|"
+    # Job alerts may contain genuine paid tasks; task-intel eligibility is the correct filter.
     r"\b(?:interview invite|invite to interview|finish your application|complete your application|two steps to apply|"
     r"pay and schedule for .{1,100} role|what the .{1,100} work involves|you can now apply to multiple opportunities)\b|"
     r"\b(?:scheduled downtime|platform down for upgrade|happy birthday|happy (?:first|second|third|fourth|fifth|sixth) anniversary)\b",
