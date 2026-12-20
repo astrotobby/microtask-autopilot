@@ -38,7 +38,7 @@ def config():
         "imap_host": "imap.gmail.com", "imap_port": 993, "imap_folder": "INBOX",
         "imap_address": "chanzeratobias@gmail.com", "imap_credential_platform_id": "owner_gmail",
         "imap_credential_name": "app_password", "daily_cap": 2, "min_gap_seconds": 90,
-        "followup_days": 4, "demo_url": "https://goodluck-spa-booking-demo.vercel.app/",
+        "followup_days": 4, "followups_enabled": False, "demo_url": "https://goodluck-spa-booking-demo.vercel.app/",
         "postal_address": "P.O. Box 12-80100, Mombasa, Kenya", "max_import_lines": 1000
     }
     if CONFIG.exists():
@@ -151,16 +151,21 @@ def import_prospects(conn):
         if conn.execute("SELECT 1 FROM goodluck_sales_suppression WHERE lower(address)=?",(addr,)).fetchone():
             stats["duplicate"] += 1
             continue
-        # Cross-check the historical podcast campaign ledger and its permanent opt-out/bounce list.
-        try:
-            if conn.execute("SELECT 1 FROM outreach_suppression WHERE lower(email)=? LIMIT 1", (addr,)).fetchone():
-                stats["duplicate"] += 1
-                continue
-            if conn.execute("SELECT 1 FROM outreach_leads WHERE lower(email)=? LIMIT 1", (addr,)).fetchone():
-                stats["duplicate"] += 1
-                continue
-        except Exception:
-            pass
+        # Cross-check historical campaign records. Missing optional tables are tolerated;
+        # if an existing suppression ledger is malformed or unreadable, fail closed.
+        source_tables = {r["name"] for r in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('outreach_suppression','outreach_leads')"
+        ).fetchall()}
+        shared_duplicate = False
+        for table, column in (("outreach_suppression", "email"), ("outreach_leads", "email")):
+            if table in source_tables and conn.execute(
+                f"SELECT 1 FROM {table} WHERE lower({column})=? LIMIT 1", (addr,)
+            ).fetchone():
+                shared_duplicate = True
+                break
+        if shared_duplicate:
+            stats["duplicate"] += 1
+            continue
         key = _dedupe(p)
         if conn.execute("SELECT 1 FROM goodluck_sales_prospects WHERE dedupe_key=?",(key,)).fetchone():
             stats["duplicate"] += 1
@@ -381,6 +386,20 @@ def _sync_replies(conn, cfg, store):
         conn.commit()
     return stats
 
+def due_followups(conn, cfg: dict, now=None):
+    """Return due first-contact follow-ups only when a separate explicit switch is enabled."""
+    if not cfg.get("followups_enabled", False):
+        return []
+    now = now or _now()
+    cutoff = now - timedelta(days=int(cfg.get("followup_days", 4)))
+    return conn.execute(
+        """SELECT * FROM goodluck_sales_prospects
+           WHERE status='sent' AND followups_sent=0 AND first_contacted_at<=?
+           ORDER BY first_contacted_at LIMIT 10""",
+        (cutoff.isoformat(),),
+    ).fetchall()
+
+
 def run_cycle(conn, store=None, now=None):
     cfg = config()
     setup(conn)
@@ -408,9 +427,7 @@ def run_cycle(conn, store=None, now=None):
         if not cfg.get("dry_run", True) and result.get("status") == "sent" and index + 1 < len(rows):
             time.sleep(max(0, int(cfg["min_gap_seconds"])))
     followups = []
-    cutoff = now - timedelta(days=int(cfg["followup_days"]))
-    due = conn.execute("SELECT * FROM goodluck_sales_prospects WHERE status='sent' AND followups_sent=0 AND first_contacted_at<=? ORDER BY first_contacted_at LIMIT 10",
-                       (cutoff.isoformat(),)).fetchall()
+    due = due_followups(conn, cfg, now)
     for row in due:
         if conn.execute("SELECT 1 FROM goodluck_sales_suppression WHERE lower(address)=?", (_email(row["public_email"]),)).fetchone():
             continue
