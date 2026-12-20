@@ -572,10 +572,14 @@ class MultiModelRouterRunner(LocalQwenRunner):
 
     @classmethod
     def from_environment(cls):
-        if os.environ.get("AUTOPILOT_LLM_ROUTER_ENABLED", "").lower() not in {"1", "true", "yes", "on"}:
-            return None
+        enabled = os.environ.get("AUTOPILOT_LLM_ROUTER_ENABLED", "").lower() in {"1", "true", "yes", "on"}
         try:
             from microtask_monitor import db
+            if not enabled:
+                with db.session() as conn:
+                    enabled = bool(db.get_state(conn, "llm_router_enabled", False))
+            if not enabled:
+                return None
             from microtask_monitor.llm_router import LLMRouter
             router = LLMRouter(db_path=db.DB_PATH)
             # Do not activate a router with no configured hosted endpoint and no available local model.
