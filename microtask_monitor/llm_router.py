@@ -66,6 +66,14 @@ class LLMRouter:
         self.config_path = Path(config_path or DEFAULT_CONFIG)
         self.db_path = Path(db_path) if db_path else None
         self.secret_store = secret_store
+        if self.secret_store is None:
+            try:
+                from microtask_monitor.secret_store import default_store
+                self.secret_store = default_store()
+            except Exception:
+                # Linux test/dev environments may not have Windows Credential Manager; env keys
+                # and local providers remain available without weakening secret storage.
+                self.secret_store = None
         self.transport = transport
         self.failure_threshold = max(2, int(failure_threshold))
         self.cooldown_seconds = max(1.0, float(cooldown_seconds))
