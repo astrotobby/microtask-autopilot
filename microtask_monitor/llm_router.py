@@ -126,6 +126,9 @@ class LLMRouter:
             log.warning("LLM health history could not be loaded")
         finally:
             conn.close()
+        successful = [h for h in self.health.values() if h.last_success_at is not None]
+        if successful:
+            self.active_provider = max(successful, key=lambda h: h.last_success_at or 0).provider_id
 
     def _persist(self, state: ProviderHealth) -> None:
         conn = self._connect()
@@ -295,9 +298,13 @@ class LLMRouter:
 
     def health_status(self) -> dict[str, Any]:
         now = time.time()
-        return {"active_model": self.active_provider, "providers": [
+        return {"active_provider": self.active_provider,
+                "active_model": next((p.model for p in self.providers if p.id == self.active_provider), None),
+                "providers": [
             {**asdict(self.health[p.id]), "name": p.name, "model": p.model, "base_url": p.base_url, "priority": p.priority,
              "enabled": p.enabled, "healthy": self.health[p.id].last_status == "healthy",
+             "success_rate": round(self.health[p.id].success_count * 100 / max(1, self.health[p.id].success_count + self.health[p.id].failure_count), 1),
+             "failure_rate": round(self.health[p.id].failure_count * 100 / max(1, self.health[p.id].success_count + self.health[p.id].failure_count), 1),
              "circuit_open": bool(self.health[p.id].circuit_open_until and self.health[p.id].circuit_open_until > now)}
             for p in self.providers
         ]}
