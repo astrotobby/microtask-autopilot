@@ -11,6 +11,7 @@ llama3.2:1b via Ollama) needs roughly 2-4 GB free RAM and runs on a CPU-only lap
 from __future__ import annotations
 
 import json
+import asyncio
 import os
 import re
 import urllib.error
@@ -99,10 +100,31 @@ class LlamaCppProvider:
             return None  # model unavailable: callers keep the deterministic draft
 
 
+class RouterProvider:
+    """Synchronous compatibility adapter for the shared multi-provider router."""
+
+    name = "llm_router"
+
+    def generate(self, prompt: str) -> str | None:
+        try:
+            from microtask_monitor import db
+            from microtask_monitor.llm_router import LLMRouter
+            router = LLMRouter(db_path=db.DB_PATH)
+            result = asyncio.run(router.chat_completion(
+                [{"role": "user", "content": prompt[:MAX_PROMPT_CHARS]}],
+                temperature=0.2, max_tokens=384))
+            content = result["choices"][0]["message"].get("content")
+            return str(content).strip() if content else None
+        except Exception:
+            return None
+
+
 def get_provider(name: str | None = None) -> Provider:
     name = (name or os.environ.get("AUTOPILOT_AI_PROVIDER") or "rules").lower()
     if name == "ollama":
         return OllamaProvider()
+    if name in ("router", "llm_router", "multi"):
+        return RouterProvider()
     if name in ("llama_cpp", "llamacpp", "llama.cpp"):
         return LlamaCppProvider()
     return RulesProvider()
