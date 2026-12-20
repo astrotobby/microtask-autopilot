@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from microtask_monitor.llm_router import LLMRouter, AllProvidersUnavailable\nfrom microtask_monitor.workers import MultiModelRouterRunner
+from microtask_monitor.llm_router import LLMRouter, AllProvidersUnavailable
+from microtask_monitor.workers import MultiModelRouterRunner
 
 
 def config(path: Path, count: int = 2) -> None:
