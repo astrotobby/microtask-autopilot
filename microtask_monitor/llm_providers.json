@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "providers": [
+    {
+      "id": "deepseek_v41_flash_uncensored",
+      "name": "DeepSeek V4.1 Flash Uncensored",
+      "model": "deepseek-v4.1-flash-1214-uncensored",
+      "base_url": "",
+      "priority": 1,
+      "enabled": true,
+      "api_key_env": "DEEPSEEK_UNCENSORED_API_KEY",
+      "secret_name": "api_key",
+      "local": false,
+      "timeout": 35
+    },
+    {
+      "id": "glm53_flash_uncensored",
+      "name": "GLM-5.3 Flash Uncensored",
+      "model": "glm-5.3-flash-uncensored",
+      "base_url": "",
+      "priority": 2,
+      "enabled": true,
+      "api_key_env": "GLM_UNCENSORED_API_KEY",
+      "secret_name": "api_key",
+      "local": false,
+      "timeout": 45
+    },
+    {
+      "id": "glm53_uncensored",
+      "name": "GLM-5.3 Uncensored (full)",
+      "model": "glm-5.3-uncensored",
+      "base_url": "",
+      "priority": 3,
+      "enabled": true,
+      "api_key_env": "GLM_UNCENSORED_API_KEY",
+      "secret_name": "api_key",
+      "local": false,
+      "timeout": 75
+    },
+    {
+      "id": "kimi_k31_pro_abliterated",
+      "name": "Kimi K3.1 Pro Uncensored / Abliterated",
+      "model": "kimi-k3.1-pro-abliterated",
+      "base_url": "",
+      "priority": 4,
+      "enabled": true,
+      "api_key_env": "KIMI_UNCENSORED_API_KEY",
+      "secret_name": "api_key",
+      "local": false,
+      "timeout": 75
+    },
+    {
+      "id": "qwen_abliterated_local",
+      "name": "Qwen3.8 27B Abliterated (Ollama)",
+      "model": "qwen3.8:27b-abliterated",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "priority": 5,
+      "enabled": true,
+      "api_key_env": "",
+      "secret_name": "api_key",
+      "local": true,
+      "timeout": 120
+    },
+    {
+      "id": "inkling2_mini_local",
+      "name": "Inkling 2 Mini Uncensored (Ollama)",
+      "model": "inkling2:mini-uncensored",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "priority": 6,
+      "enabled": true,
+      "api_key_env": "",
+      "secret_name": "api_key",
+      "local": true,
+      "timeout": 120
+    }
+  ],
+  "notes": "Hosted base_url/model identifiers are configurable placeholders. Confirm exact provider-supported model IDs and endpoint before enabling live traffic. Local model tags must exist in Ollama."
+}\n
