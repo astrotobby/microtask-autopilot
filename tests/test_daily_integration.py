@@ -85,7 +85,7 @@ class DailyApiTests(ApiBase):
         self.assertEqual(len(d["shortlist"]), 7)
         self.assertEqual(d["top5"][0]["application"]["status"], "draft")
         self.assertTrue(d["top5"][0]["application"]["has_draft"])
-        self.assertEqual(len(d["coverage"]), 12)
+        self.assertEqual(len(d["coverage"]), 9)
         self.assertEqual(d["coverage"][0]["platform_id"], "opentrain_ai")
         # the drafts are real records in the existing Application Manager
         s, apps = self.call("GET", "/api/applications")

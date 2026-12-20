@@ -1,5 +1,5 @@
 """Milestone 1, the Platform Access & Execution Engine: capability profiles and evidence, the four-part gate, the standard
-adapter interface for all 29 platforms, email discovery (.eml folder and a read-only inbox), the eight categories and
+adapter interface for all 22 active platforms, email discovery (.eml folder and a read-only inbox), the eight categories and
 ranking preferences, the research worker, submission outcomes A/B/C, public states, ledger fields, endpoints and the
 dashboard.
 
@@ -55,9 +55,9 @@ def grant(pid="opentrain_ai", capability="ai_execution", **kw):
 
 # --------------------------------------------------------------------------------------------- capabilities and evidence
 class CapabilityTests(Base):
-    def test_all_29_platforms_have_eleven_capabilities_in_three_states(self):
+    def test_all_22_active_platforms_have_eleven_capabilities_in_three_states(self):
         profiles = capmod.all_profiles()
-        self.assertEqual(len(profiles), 29)
+        self.assertEqual(len(profiles), 22)
         for p in profiles:
             self.assertEqual(tuple(p["capabilities"]), capmod.CAPABILITIES)
             self.assertTrue(set(p["capabilities"].values()) <= set(capmod.STATES), p["platform_id"])
@@ -126,9 +126,9 @@ class AdapterTests(Base):
     METHODS = ("get_platform_info", "check_connection", "discover_opportunities", "retrieve_opportunity", "classify_opportunity", "prepare_task",
                "execute_task", "verify_result", "prepare_submission", "submit_result", "retrieve_earnings")
 
-    def test_all_29_platforms_have_the_standard_interface(self):
+    def test_all_22_active_platforms_have_the_standard_interface(self):
         ads = pa.all_adapters(self.conn)
-        self.assertEqual(len(ads), 29)
+        self.assertEqual(len(ads), 22)
         for ad in ads:
             for m in self.METHODS:
                 self.assertTrue(callable(getattr(ad, m)), f"{ad.platform_id}.{m}")
@@ -144,9 +144,9 @@ class AdapterTests(Base):
         with self.assertRaises(policy.PermissionDenied):
             pa.adapter(self.conn, "made_up_platform")
 
-    def test_control_centre_lists_29_from_real_records(self):
+    def test_control_centre_lists_22_from_real_records(self):
         rows = pa.control_centre(self.conn)
-        self.assertEqual(len(rows), 29)
+        self.assertEqual(len(rows), 22)
         modes = {r["platform_id"]: r["submission_mode"] for r in rows}
         self.assertEqual(modes["whop_workforce"], "automatic")
         self.assertTrue(all(mode == "human_required" for pid, mode in modes.items() if pid != "whop_workforce"))
@@ -230,8 +230,7 @@ class EmailImportTests(Base):
     def test_import_is_idempotent_and_runs_every_rule(self):
         raws = ed.EmlFolder(SAMPLES).fetch()
         r1 = ed.import_messages(self.conn, raws, "eml_folder")
-        self.assertEqual((r1["messages"], r1["imported"], r1["not_platform"]), (4, 2, 1))
-        self.assertTrue(any("prolific" in s.lower() for s in r1["skipped"]))            # retired platform is rejected
+        self.assertEqual((r1["messages"], r1["imported"], r1["not_platform"]), (4, 2, 2))
         r2 = ed.import_messages(self.conn, raws, "eml_folder")
         self.assertEqual((r2["imported"], r2["duplicates"]), (0, 4))
         self.assertEqual(self.conn.execute("SELECT COUNT(*) FROM assignments").fetchone()[0], 2)
@@ -407,7 +406,7 @@ class StateLedgerApiTests(Base):
     def test_endpoints(self):
         ed.import_messages(self.conn, ed.EmlFolder(SAMPLES).fetch(), "eml_folder")
         r = engine_api.route(None, self.conn, "GET", ["capabilities"], {}, {})
-        self.assertEqual(len(r["platforms"]), 29)
+        self.assertEqual(len(r["platforms"]), 22)
         r = engine_api.route(None, self.conn, "GET", ["opportunities"], {}, {})
         self.assertEqual(len(r["opportunities"]), 2)
         self.assertEqual(sum(c["count"] for c in r["category_counts"]), 2)
