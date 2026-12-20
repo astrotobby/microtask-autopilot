@@ -198,6 +198,16 @@ class LLMRouter:
             for call in calls:
                 if not isinstance(call, dict) or not isinstance(call.get("function"), dict):
                     raise ValueError("Provider returned malformed tool calls")
+                function = call["function"]
+                if not isinstance(function.get("name"), str) or not function["name"]:
+                    raise ValueError("Provider returned a tool call without a function name")
+                arguments = function.get("arguments", "{}")
+                if isinstance(arguments, str):
+                    parsed = json.loads(arguments)
+                else:
+                    parsed = arguments
+                if not isinstance(parsed, dict):
+                    raise ValueError("Provider returned non-object tool arguments")
 
     def _record_success(self, p: Provider, latency: float) -> None:
         h = self.health[p.id]
@@ -285,7 +295,7 @@ class LLMRouter:
     def health_status(self) -> dict[str, Any]:
         now = time.time()
         return {"active_model": self.active_provider, "providers": [
-            {**asdict(self.health[p.id]), "name": p.name, "model": p.model, "priority": p.priority,
+            {**asdict(self.health[p.id]), "name": p.name, "model": p.model, "base_url": p.base_url, "priority": p.priority,
              "enabled": p.enabled, "healthy": self.health[p.id].last_status == "healthy",
              "circuit_open": bool(self.health[p.id].circuit_open_until and self.health[p.id].circuit_open_until > now)}
             for p in self.providers
