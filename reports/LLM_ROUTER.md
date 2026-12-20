@@ -8,6 +8,8 @@
 The owner dashboard exposes the router activation switch, provider enablement, priority and OpenAI-compatible base URL under **Automation Settings → Multi-model LLM Router**. The router is off until the owner enables it there (or sets `AUTOPILOT_LLM_ROUTER_ENABLED=1`). The switch is stored in SQLite and the agent worker checks it when selecting its runner.
 Edit `microtask_monitor/llm_providers.json`. Hosted endpoint URLs are deliberately blank until the owner configures the vendor's documented OpenAI-compatible base URL and confirms the exact model identifier. Credentials are read from the provider-specific environment variable first, then the existing secret store under platform `llm_<provider_id>`, name `api_key`. Secrets are never stored in SQLite or the JSON file.
 
+Store a hosted key without putting it in source, JSON or SQLite with `py -3 -m microtask_monitor.llm_connect deepseek_v41_flash_uncensored` (replace the provider ID). The command uses a hidden prompt and Windows Credential Manager. Environment variables named in the JSON remain supported as an alternative.
+
 The local Ollama endpoint is `http://127.0.0.1:11434/v1`. The configured local model tags are examples and must exist locally (`ollama list`) before they can answer requests. A final local llama.cpp fallback is also configured for `http://127.0.0.1:9931/v1` using model `qwen3-0.6b` and the existing `QWEN_LOCAL_API_KEY` environment variable. This small model is a last-resort availability fallback, not a quality substitute for a larger local model.
 
 ## Reliability
