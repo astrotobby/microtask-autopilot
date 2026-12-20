@@ -694,3 +694,27 @@ class InboundProposalAutonomyTests(Base):
         cfg["autonomy"]["send_proposals_where_permitted"] = True
         self.assertEqual(be.send_ready_proposals(self.conn, cfg, mailer), [])
         self.assertEqual(mailer.sent, [])
+
+
+    def test_client_weekly_message_cap_blocks_an_extra_autoreply(self):
+        lead = self.lead()
+        proposal = bp.propose(self.conn, lead["id"])
+        client_id = lead.get("client_id")
+        self.conn.execute(
+            """INSERT INTO biz_communications(client_id,lead_id,direction,kind,channel,subject,body,status,idem_key,at)
+               VALUES(?,?,'out','proposal','email','Earlier contact','Earlier approved message','sent',?,?)""",
+            (client_id, lead["id"], f"existing-contact-{lead['id']}", db.now_iso()),
+        )
+
+        cfg = bc.load()
+        cfg["autonomy"]["send_inbound_proposals"] = True
+        cfg["autonomy"]["max_messages_per_client_per_week"] = 1
+        mailer = Mailer()
+        result = be.send_ready_proposals(self.conn, cfg, mailer)
+
+        self.assertEqual(len(result), 1)
+        self.assertIn("weekly client contact cap", result[0]["reason"].lower())
+        self.assertEqual(mailer.sent, [])
+        status = self.conn.execute("SELECT status FROM biz_proposals WHERE id=?",
+                                   (proposal["proposal_id"],)).fetchone()["status"]
+        self.assertEqual(status, "prepared")

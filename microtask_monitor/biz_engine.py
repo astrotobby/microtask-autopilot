@@ -12,7 +12,7 @@ Every step is idempotent: a restart repeats nothing that already happened.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -128,7 +128,9 @@ def send_ready_proposals(conn, cfg: dict[str, Any], mailer: Any = None) -> list[
     from email.utils import make_msgid, parseaddr
     import re
 
-    today = date.today().isoformat()
+    today = datetime.now(timezone.utc).date().isoformat()
+    week_cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    client_weekly_cap = max(1, min(10, int(autonomy.get("max_messages_per_client_per_week", 2))))
     sent_today = conn.execute(
         """SELECT COUNT(*) FROM biz_communications
            WHERE direction='out' AND kind='proposal' AND status IN ('sent','sending','send_unknown')
@@ -175,15 +177,30 @@ def send_ready_proposals(conn, cfg: dict[str, Any], mailer: Any = None) -> list[
         if r.get("do_not_contact"):
             continue
 
+        # Enforce the configured rolling weekly contact cap across all outgoing message kinds.
+        sent_for_client = conn.execute(
+            """SELECT COUNT(*) FROM biz_communications
+               WHERE direction='out' AND status IN ('sent','sending','send_unknown') AND at>=?
+                 AND ((? IS NOT NULL AND client_id=?) OR (? IS NULL AND lead_id=?))""",
+            (week_cutoff, r["client_id"], r["client_id"], r["client_id"], r["lead_id"]),
+        ).fetchone()[0]
+        if int(sent_for_client) >= client_weekly_cap:
+            out.append({"proposal": r["proposal_id"], "sent": False,
+                        "reason": f"Weekly client contact cap reached ({client_weekly_cap})."})
+            continue
+
         # Honour global suppression lists shared with the other outreach lanes.
+        # Missing optional tables are tolerated; query errors on an existing table fail closed.
         suppressed = False
+        tables = {x["name"] for x in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('goodluck_sales_suppression','outreach_suppression')"
+        ).fetchall()}
         for table, column in (("goodluck_sales_suppression", "address"), ("outreach_suppression", "email")):
-            try:
-                if conn.execute(f"SELECT 1 FROM {table} WHERE lower({column})=? LIMIT 1", (address,)).fetchone():
-                    suppressed = True
-                    break
-            except Exception:
-                pass
+            if table in tables and conn.execute(
+                f"SELECT 1 FROM {table} WHERE lower({column})=? LIMIT 1", (address,)
+            ).fetchone():
+                suppressed = True
+                break
         if suppressed:
             out.append({"proposal": r["proposal_id"], "sent": False, "reason": "Address is on a shared do-not-contact list."})
             continue
