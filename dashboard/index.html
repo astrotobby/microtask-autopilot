@@ -1295,7 +1295,8 @@ async function loadAutomation() {
 }
 async function loadLlmSettings() {
   const d = await api("GET", "/api/engine/llm").catch(() => null); if (!d) return;
-  E("llmRouterEnabled").checked = !!d.router_enabled;\n  const providers = d.providers || [];
+  E("llmRouterEnabled").checked = !!d.router_enabled;
+  const providers = d.providers || [];
   E("llmProviderSettings").innerHTML = '<div class="table-wrap"><table><thead><tr><th>Provider</th><th>Enabled</th><th>Priority</th><th>Model</th><th>OpenAI base URL</th></tr></thead><tbody>' +
     providers.map(p => '<tr><td><b>' + esc(p.name) + '</b><div class="muted">' + esc(p.provider_id) + '</div></td><td><input type="checkbox" data-llm-enabled="' + esc(p.provider_id) + '"' + (p.enabled ? ' checked' : '') + '></td><td><input type="number" min="1" max="100" data-llm-priority="' + esc(p.provider_id) + '" value="' + Number(p.priority) + '" style="width:76px"></td><td>' + esc(p.model) + '</td><td><input type="url" data-llm-url="' + esc(p.provider_id) + '" value="' + esc(p.base_url || '') + '" placeholder="https://provider.example/v1" style="min-width:220px"></td></tr>').join("") + '</tbody></table></div>';
   E("llmHealth").innerHTML = '<p class="muted">Active model: <b>' + esc(d.active_model || "None yet") + '</b></p>' +
@@ -1306,7 +1307,8 @@ async function saveLlmSettings() {
   const ids = [...document.querySelectorAll("[data-llm-enabled]")].map(x => x.dataset.llmEnabled);
   const providers = ids.map(id => ({id, enabled: E("llmProviderSettings").querySelector('[data-llm-enabled="' + id + '"]').checked,
     priority: Number(E("llmProviderSettings").querySelector('[data-llm-priority="' + id + '"]').value), base_url: E("llmProviderSettings").querySelector('[data-llm-url="' + id + '"]').value.trim()}));
-  const enabled = E("llmRouterEnabled").checked;\n  const r = await act(() => api("PUT", "/api/engine/llm/providers", {enabled, providers}), "LLM provider settings saved");
+  const enabled = E("llmRouterEnabled").checked;
+  const r = await act(() => api("PUT", "/api/engine/llm/providers", {enabled, providers}), "LLM provider settings saved");
   if (r) loadLlmSettings();
 }
 
