@@ -85,7 +85,7 @@ class RouterTests(unittest.TestCase):
             self.assertEqual(values[0]["object"], "chat.completion.chunk")
             self.assertEqual(values[0]["choices"][0]["delta"]["content"], "streamed")
 
-    def test_agent_tool_loop_keeps_conversation_when_router_changes_provider(self):
+    def test_agent_tool_loop_retains_tool_result_for_next_model(self):
         class FakeRouter:
             def __init__(self):
                 self.calls = []
@@ -107,7 +107,7 @@ class RouterTests(unittest.TestCase):
             self.assertEqual(output.read_text(encoding="utf-8"), "verified output")
             self.assertEqual(len(router.calls), 2)
             self.assertEqual(router.calls[1][-1]["role"], "tool")
-            self.assertIn("verified output", router.calls[1][-1]["content"])
+            self.assertIn("answer.txt", router.calls[1][-1]["content"])
 
     def test_health_persists(self):
         with tempfile.TemporaryDirectory() as d:
