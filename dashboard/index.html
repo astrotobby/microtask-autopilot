@@ -418,6 +418,12 @@ footer{padding:22px 0;color:#778398;font-size:12px}
     <div><label>Keep temporary files (days)</label><input id="as_retention_days" type="number" min="1"></div>
    </div>
   </div>
+  <div class="card" style="margin-top:12px">
+   <div class="section-head"><h2>Multi-model LLM Router</h2><button class="btn small" onclick="loadLlmSettings()">Refresh model health</button></div>
+   <p class="muted">Ordered failover across configured hosted providers and local Ollama models. Hosted endpoints must be configured with their documented HTTPS URL; API keys stay in the credential vault/environment and are never shown here.</p>
+   <div id="llmProviderSettings"></div><div id="llmHealth"></div>
+   <div class="right" style="margin-top:10px"><button class="btn primary" onclick="saveLlmSettings()">Save model order and enabled providers</button></div>
+  </div>
   <div class="split" style="margin-top:12px"><div class="card"><h3>Permitted task categories</h3><div id="as_categories"></div></div>
    <div><div class="card"><h3>Excluded task types</h3><div id="as_excluded"></div></div>
    <div class="card" style="margin-top:12px"><h3>Permitted submission actions</h3><p class="muted">Automatic submission can be ticked only for a platform verified to permit it.</p><div id="as_submit"></div></div></div></div>
@@ -1274,6 +1280,7 @@ async function setRoute(pid) {
 // ---------------------------------------------------------------- 7. automation settings
 async function loadAutomation() {
   const d = await act(() => api("GET", "/api/engine/control")); if (!d) return;
+  loadLlmSettings();
   const s = d.settings;
   for (const k of ["auto_execute", "ai_runs_preauthorized", "auto_approve_clean_qa", "paused", "owner_shorts_enabled", "owner_outreach_enabled"]) E("as_" + k).checked = !!s[k];
   for (const k of ["max_concurrency", "max_task_value_usd", "min_hourly_rate_usd", "max_daily_execution_minutes", "min_free_disk_mb", "min_free_memory_mb", "job_timeout_seconds", "retention_days"]) E("as_" + k).value = s[k];
@@ -1286,6 +1293,23 @@ async function loadAutomation() {
     return '<label class="check"><input type="checkbox" name="as_sub" value="' + esc(p.platform_id) + '"' + (s.auto_submit_platforms[p.platform_id] ? " checked" : "") + (can ? "" : " disabled") + "><span>" + esc(p.name) + " — " + esc(r.replace(/_/g, " ")) + "</span></label>"; }).join("") +
     '<p class="muted">Never automated, whatever is ticked: ' + m.never_automated.map(n => esc(n.label)).join("; ") + ".</p>";
 }
+async function loadLlmSettings() {
+  const d = await api("GET", "/api/engine/llm").catch(() => null); if (!d) return;
+  const providers = d.providers || [];
+  E("llmProviderSettings").innerHTML = '<div class="table-wrap"><table><thead><tr><th>Provider</th><th>Enabled</th><th>Priority</th><th>Model</th></tr></thead><tbody>' +
+    providers.map(p => '<tr><td><b>' + esc(p.name) + '</b><div class="muted">' + esc(p.provider_id) + '</div></td><td><input type="checkbox" data-llm-enabled="' + esc(p.provider_id) + '"' + (p.enabled ? ' checked' : '') + '></td><td><input type="number" min="1" max="100" data-llm-priority="' + esc(p.provider_id) + '" value="' + Number(p.priority) + '" style="width:76px"></td><td>' + esc(p.model) + '</td></tr>').join("") + '</tbody></table></div>';
+  E("llmHealth").innerHTML = '<p class="muted">Active model: <b>' + esc(d.active_model || "None yet") + '</b></p>' +
+    '<div class="table-wrap"><table><thead><tr><th>Model</th><th>Health</th><th>Success / failures</th><th>Latency</th><th>Last error</th></tr></thead><tbody>' +
+    providers.map(p => '<tr><td>' + esc(p.name) + '</td><td>' + (p.healthy ? tag("healthy", "ok") : p.circuit_open ? tag("circuit open", "bad") : tag(p.last_status || "not tested", "info")) + '</td><td>' + p.success_count + ' / ' + p.failure_count + '</td><td>' + Math.round(p.average_latency_ms || 0) + ' ms</td><td>' + esc(p.last_error || "—") + '</td></tr>').join("") + '</tbody></table></div>';
+}
+async function saveLlmSettings() {
+  const ids = [...document.querySelectorAll("[data-llm-enabled]")].map(x => x.dataset.llmEnabled);
+  const providers = ids.map(id => ({id, enabled: E("llmProviderSettings").querySelector('[data-llm-enabled="' + id + '"]').checked,
+    priority: Number(E("llmProviderSettings").querySelector('[data-llm-priority="' + id + '"]').value)}));
+  const r = await act(() => api("PUT", "/api/engine/llm/providers", {providers}), "LLM provider settings saved");
+  if (r) loadLlmSettings();
+}
+
 async function saveAutomation() {
   const body = {}, picked = name => [...document.querySelectorAll('input[name="' + name + '"]:checked')].map(i => i.value);
   for (const k of ["auto_execute", "ai_runs_preauthorized", "auto_approve_clean_qa", "paused", "owner_shorts_enabled", "owner_outreach_enabled"]) body[k] = E("as_" + k).checked;
