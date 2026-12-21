@@ -29,6 +29,7 @@ $env:QWEN_LOCAL_API_KEY = $QwenApiKey
 
 # Free-first hybrid worker: LLMRouter (Gemini Flash Lite, then OpenRouter Free), followed by the configured OpenCode fallback. Paid providers stay disabled in the LLM worker config.
 $env:AUTOPILOT_AI_STRATEGY = "hybrid"
+$env:AUTOPILOT_LLM_ROUTER_ENABLED = "1"
 $env:AUTOPILOT_AI_RUNNER = "opencode"
 $env:AUTOPILOT_OPENCODE_MODEL = "opencode/deepseek-v4.1-flash-free"
 $env:AUTOPILOT_ALLOW_PAID_RUNNER = "0"

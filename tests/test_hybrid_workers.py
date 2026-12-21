@@ -46,7 +46,7 @@ class FakeHttpResponse:
 
 class HybridWorkerTests(unittest.TestCase):
     def test_free_local_model_is_primary_and_paid_fallback_is_not_loaded(self):
-        env = {"AUTOPILOT_RUNTIME": "local", "AUTOPILOT_AI_STRATEGY": "hybrid"}
+        env = {"AUTOPILOT_RUNTIME": "local", "AUTOPILOT_AI_STRATEGY": "hybrid", "AUTOPILOT_LLM_ROUTER_ENABLED": "1"}
         with mock.patch.dict(os.environ, env, clear=True):
             with mock.patch.object(workers, "opencode_executable", return_value="opencode.exe"), \
                  mock.patch.object(workers.shutil, "which", side_effect=lambda name: None):
@@ -103,6 +103,7 @@ class HybridWorkerTests(unittest.TestCase):
         env = {
             "AUTOPILOT_RUNTIME": "local",
             "AUTOPILOT_AI_STRATEGY": "hybrid",
+            "AUTOPILOT_LLM_ROUTER_ENABLED": "1",
             "AUTOPILOT_LLAMACPP_URL": "http://127.0.0.1:9931/v1",
             "AUTOPILOT_LLAMACPP_API_KEY": "local-test-key",
             "AUTOPILOT_LLAMACPP_MODEL": "qwen3-0.6b",

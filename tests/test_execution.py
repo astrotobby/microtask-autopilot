@@ -601,7 +601,7 @@ class ComplianceTests(unittest.TestCase):
             config = Path(d) / ".config" / "opencode" / "opencode.json"
             config.parent.mkdir(parents=True)
             config.write_text(json.dumps({"model": "bedrock-opus/claude-opus-4-6"}), encoding="utf-8")
-            with mock.patch.object(Path, "home", return_value=Path(d)), mock.patch.object(workers, "opencode_executable", return_value="/bin/opencode"), mock.patch.dict(os.environ, {"AUTOPILOT_AI_RUNNER": "opencode", "AUTOPILOT_AI_STRATEGY": "hybrid"}, clear=True):
+            with mock.patch.object(Path, "home", return_value=Path(d)), mock.patch.object(workers, "opencode_executable", return_value="/bin/opencode"), mock.patch.dict(os.environ, {"AUTOPILOT_AI_RUNNER": "opencode", "AUTOPILOT_AI_STRATEGY": "hybrid", "AUTOPILOT_LLM_ROUTER_ENABLED": "1"}, clear=True):
                 runner = workers.available_runner()
                 self.assertIsInstance(runner, workers.HybridRunner)
                 self.assertEqual([x.kind for x in runner.runners[:2]], ["llm_router", "opencode"])
