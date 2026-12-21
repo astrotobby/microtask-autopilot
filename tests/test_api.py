@@ -1,4 +1,4 @@
-import base64
+﻿import base64
 import http.client
 import json
 import os
@@ -361,3 +361,41 @@ class BackendPolicyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChromeBridgePolicyTests(ApiBase):
+    def test_chrome_status_reports_verified_browser_permissions(self):
+        status, payload = self.get("/api/chrome")
+        self.assertEqual(status, 200)
+        self.assertIn("browser", payload)
+        self.assertEqual(payload["platform_count"], 22)
+        self.assertEqual(payload["browser_execution_platforms"], [])
+        self.assertFalse(payload["browser_execution_ready"])
+
+    def test_manual_only_platform_cannot_inspect_chrome_tab(self):
+        with mock.patch("microtask_monitor.chrome_executor.client") as browser:
+            status, payload = self.get("/api/chrome/tabs?platform_id=clickworker")
+            self.assertEqual(status, 403)
+            self.assertTrue(payload["blocked"])
+            self.assertIn("prohibited_or_unverified", payload["error"])
+            browser.assert_not_called()
+
+    def test_manual_only_platform_cannot_create_chrome_task(self):
+        with mock.patch("microtask_monitor.chrome_executor.client") as browser:
+            status, payload = self.post("/api/chrome/runs", {
+                "platform_id": "clickworker",
+                "title": "Test task",
+                "instructions": "This is a policy-gate test, not a real task.",
+                "task_url": "https://www.clickworker.com/tasks/test",
+                "external_id": "chrome-policy-unit-test",
+            })
+            self.assertEqual(status, 403)
+            self.assertTrue(payload["blocked"])
+            browser.assert_not_called()
+
+    def test_unknown_platform_cannot_inspect_chrome_tab(self):
+        with mock.patch("microtask_monitor.chrome_executor.client") as browser:
+            status, payload = self.get("/api/chrome/tabs?platform_id=unknown_platform")
+            self.assertEqual(status, 403)
+            self.assertTrue(payload["blocked"])
+            browser.assert_not_called()

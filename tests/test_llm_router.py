@@ -40,14 +40,42 @@ class RouterTests(unittest.TestCase):
     def test_default_provider_order_matches_requested_priority(self):
         router = LLMRouter()
         self.assertEqual([p.priority for p in router.providers], sorted(p.priority for p in router.providers))
-        self.assertEqual([p.id for p in router.providers[:6]], [
-            "openai_direct_gpt6_2_sol", "openai_via_openrouter",
-            "deepseek_v41_uncensored_chainless", "glm53_fast_uncensored_chainless",
-            "glm53_uncensored_chainless", "kimi_k31_pro_uncensored_chainless"])
-        self.assertEqual(router.providers[-1].id, "openrouter_free_gateway")
+        enabled = [p.id for p in router.providers if p.enabled]
+        self.assertEqual(enabled, ["gemini_flash_lite_local", "openrouter_free_gateway"])
+        self.assertIn("openrouter_free_gateway", [p.id for p in router.providers])
+        self.assertIn("venice_uncensored_openrouter", [p.id for p in router.providers])
+        self.assertIn("cydonia_24b_uncensored_openrouter", [p.id for p in router.providers])
         shared = [p for p in router.providers if p.id.endswith("_chainless")]
         self.assertEqual(len(shared), 4)
         self.assertEqual({p.secret_platform for p in shared}, {"llm_chainless_uncensored"})
+
+    def test_provider_without_native_tools_uses_validated_json_tool_emulation(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / "providers.json"
+            cfg.write_text(json.dumps({"providers": [{
+                "id": "text_only", "name": "Text-only model", "model": "m0",
+                "base_url": "https://example.invalid/v1", "priority": 1, "enabled": True,
+                "api_key_env": "TEXT_ONLY_KEY", "secret_name": "api_key",
+                "supports_tools": False, "local": False, "timeout": 2}]}), encoding="utf-8")
+            import os
+            os.environ["TEXT_ONLY_KEY"] = "test"
+            seen = []
+            def transport(provider, payload, headers, timeout):
+                seen.append(payload)
+                self.assertNotIn("tools", payload)
+                self.assertIn('"tool"', payload["messages"][0]["content"])
+                return {"choices": [{"message": {"role": "assistant", "content": json.dumps({
+                    "tool": "write_output", "arguments": {"path": "demo.txt", "content": "emulated"}})}}]}
+            router = LLMRouter(config_path=cfg, transport=transport)
+            tools = [{"type": "function", "function": {"name": "write_output", "description": "Write a file",
+                      "parameters": {"type": "object", "properties": {"path": {"type": "string"},
+                      "content": {"type": "string"}}}}}]
+            result = asyncio.run(router.chat_completion([{"role": "user", "content": "write it"}], tools=tools))
+            call = result["choices"][0]["message"]["tool_calls"][0]
+            self.assertEqual(call["function"]["name"], "write_output")
+            self.assertEqual(json.loads(call["function"]["arguments"])["content"], "emulated")
+            self.assertEqual(router.active_provider, "text_only")
+            self.assertEqual(len(seen), 1)
 
     def test_first_fails_second_succeeds(self):
         with tempfile.TemporaryDirectory() as d:

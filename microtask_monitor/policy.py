@@ -72,6 +72,7 @@ def check_action(platform_id: str, action: str, *, caps: dict[str, dict[str, Any
         return Decision(False, f"{platform_id} is retired and excluded from this project's active pipeline")
     if action in ALWAYS_BLOCKED:
         return Decision(False, f"'{action}' is never permitted on any platform")
+
     if action in LOCAL_ACTIONS:
         return Decision(True, "local-only action; no platform contact")
     if action == "autonomous_earning":

@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-19",
+  "updated_at": "2026-12-20",
   "levels": [
     "PUBLIC_DISCOVERY_ALLOWED",
     "DOCUMENTED_API_ALLOWED",
@@ -306,11 +306,11 @@
         "AUTOMATION_PROHIBITED",
         "MANUAL_ONLY"
       ],
-      "public_discovery": "none",
+      "public_discovery": "manual_worker_feed_in_chrome",
       "documented_api": {
         "available": true,
         "url": "https://www.gainworkers.com/api-docs",
-        "scope": "Employer/SMM-reseller API only (services, orders, wallet). NOT a worker-task API; must not be used."
+        "scope": "Employer/SMM-reseller API only (services, wallet, campaign orders). Not a worker-task API; not used."
       },
       "login_required": true,
       "manual_task_access": true,
@@ -332,39 +332,60 @@
       "evidence_submission": "human_only",
       "country_eligibility": {
         "kenya": "task_specific",
-        "note": "Geo rules appear per task after login; Terms forbid VPN/proxy use to bypass them."
+        "note": "Individual task geo rules apply. Confirm the task allows Kenya and check the current withdrawal method/fees yourself."
       },
       "payment_verification": {
         "status": "unverified",
-        "note": "Verify a Kenya-compatible payout route in your own account before relying on income."
+        "note": "Confirm available Kenya-compatible payout routes, KYC, limits and fees in the worker dashboard. The public employer API is not a worker payout API."
       },
       "equipment": {
         "requirements": null,
         "user_device_compatible": null
       },
-      "last_policy_verified": "2026-11-08",
+      "last_policy_verified": "2026-12-20",
       "policy_urls": [
         "https://www.gainworkers.com/terms",
-        "https://www.gainworkers.com/robots.txt",
+        "https://www.gainworkers.com/faq",
         "https://www.gainworkers.com/api-docs"
       ],
       "notes": "Task lists need login and are disallowed in robots.txt; the Terms prohibit scraping and bots.",
       "review": {
-        "reviewed_on": "2026-11-08",
-        "public_listing_interface": "none: task lists require login and /jobs/ is disallowed in robots.txt",
-        "automation_clause": "explicit_prohibition_scraping_and_bots",
+        "reviewed_on": "2026-12-20",
+        "public_listing_interface": "Worker feed is inside the account; user operates it manually in Chrome.",
+        "automation_clause": "explicit_prohibition: GainWorkers Terms last updated 20 July 2026 say workers must not use bots. Its published API documentation is for employer/reseller service orders, wallet and campaign management, not worker task execution.",
         "terms_read": [
           "https://www.gainworkers.com/terms",
-          "https://www.gainworkers.com/robots.txt",
+          "https://www.gainworkers.com/faq",
           "https://www.gainworkers.com/api-docs"
         ],
         "not_read_or_unavailable": [],
         "findings": [
-          "Terms prohibit scraping and bots and VPN/proxy use to bypass geo rules; the documented API is an employer/reseller API, not a worker-task API."
+          "Worker terms expressly prohibit bots.",
+          "Employer/reseller API is not a worker task API; it must not be used for worker tasks.",
+          "No account access, task acceptance, completion or proof submission by agent."
         ]
       },
       "access_class": "prohibited_or_unverified",
-      "access_note": "Terms prohibit scraping and bots."
+      "access_note": "Chrome-only entry point. The agent may navigate the selected visible Chrome tab to this official site; account inspection, task acceptance/completion and proof submission remain disabled unless separately verified and explicitly permitted.",
+      "execution": {
+        "verified_on": "2026-12-20",
+        "discovery": "User opens Available Jobs in Chrome manually.",
+        "instructions_retrieval": "User reads task rules, country restrictions and completion window in Chrome.",
+        "ai_assistance": {
+          "status": "manual_worker_tasks_only",
+          "note": "No bots or automated task actions. Local task preparation only if the task explicitly permits it."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Open Available Jobs yourself in Chrome.",
+          "Check country, completion window, fee, rate and proof requirements.",
+          "Complete the task and submit proof personally."
+        ]
+      },
+      "official_url": "https://www.gainworkers.com/",
+      "official_domain": "gainworkers.com"
     },
     {
       "platform_id": "handshake_ai",
@@ -599,7 +620,7 @@
         "AUTOMATION_PROHIBITED",
         "MANUAL_ONLY"
       ],
-      "public_discovery": "none",
+      "public_discovery": "manual_account_use_in_chrome",
       "documented_api": {
         "available": false,
         "url": null,
@@ -618,7 +639,9 @@
         "fabricated_evidence_or_identity",
         "robots_spiders_scrapers",
         "proxy_servers",
-        "multiple_accounts"
+        "multiple_accounts",
+        "automated_browser_access",
+        "automated_task_actions"
       ],
       "application_submission": "human_only",
       "evidence_submission": "human_only",
@@ -634,32 +657,47 @@
         "requirements": null,
         "user_device_compatible": null
       },
-      "last_policy_verified": "2026-11-09",
+      "last_policy_verified": "2026-12-20",
       "policy_urls": [
-        "https://www.microworkers.com/",
         "https://www.microworkers.com/terms.php",
-        "https://www.microworkers.com/faq.php"
+        "https://www.microworkers.com/faq-guidelines.php"
       ],
       "notes": "Project policy: respect restrictions on automated access; all account and task activity is manual.",
       "review": {
-        "reviewed_on": "2026-11-09",
-        "public_listing_interface": "none for workers (an employer API exists; tasks are inside the logged-in site)",
-        "automation_clause": "explicit_prohibition_robots_scrapers_proxies",
+        "reviewed_on": "2026-12-20",
+        "public_listing_interface": "Worker tasks are inside the account. User must use the site manually in Chrome.",
+        "automation_clause": "explicit_prohibition: Terms explicitly prohibit any robot, spider, scraper or other automated means to access the service. Account password must not be shared or another party allowed to access the account.",
         "terms_read": [
-          "https://www.microworkers.com/terms.php",
-          "https://www.microworkers.com/faq.php"
+          "https://www.microworkers.com/terms.php"
         ],
         "not_read_or_unavailable": [
-          "robots.txt (HTTP 404)",
-          "Guidelines page"
+          "No worker-side automation API was verified."
         ],
         "findings": [
-          "Terms of use forbid any robot, spider, scraper or other automated means, use of proxy servers, and more than one account.",
-          "FAQ: free to join, open to members from any country (tasks can still target countries); KYC with ID and selfie is required to withdraw once you earn $1.00; withdrawal methods vary by country."
+          "Microworkers Terms prohibit automated access and prohibit sharing account access.",
+          "No agent reading, clicking, task completion or proof submission is enabled."
         ]
       },
       "access_class": "prohibited_or_unverified",
-      "access_note": "Terms prohibit robots, scrapers, proxies and any automated means of access."
+      "access_note": "Chrome-only entry point. The agent may navigate the selected visible Chrome tab to this official site; account inspection, task acceptance/completion and proof submission remain disabled unless separately verified and explicitly permitted.",
+      "official_url": "https://www.microworkers.com/",
+      "official_domain": "microworkers.com",
+      "execution": {
+        "verified_on": "2026-12-20",
+        "discovery": "Manual worker task feed in Chrome only.",
+        "instructions_retrieval": "User reads task details in Chrome.",
+        "ai_assistance": {
+          "status": "manual_only",
+          "note": "No account access or platform task activity by the agent. Local preparation only after the user shares task instructions."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Open Microworkers in Chrome and use the account personally.",
+          "Perform the work and submit genuine proof yourself."
+        ]
+      }
     },
     {
       "platform_id": "neevo",
@@ -887,13 +925,14 @@
       "name": "RapidWorkers",
       "levels": [
         "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
         "UNVERIFIED"
       ],
-      "public_discovery": "none",
+      "public_discovery": "manual_worker_feed_in_chrome",
       "documented_api": {
-        "available": false,
-        "url": null,
-        "scope": null
+        "available": true,
+        "url": "https://www.rapidworkers.io/for-employers/",
+        "scope": "Employer-side task creation/API material only. No worker-side API for task acceptance/completion has been verified; not used."
       },
       "login_required": true,
       "manual_task_access": true,
@@ -912,11 +951,11 @@
       "evidence_submission": "human_only",
       "country_eligibility": {
         "kenya": "task_specific",
-        "note": "Employers target countries per campaign; Kenya availability is task-specific and payout route unverified."
+        "note": "Official FAQ says users from 200+ countries can join; each task may impose geo filters. Confirm Kenya-compatible withdrawal methods and task eligibility in the account."
       },
       "payment_verification": {
         "status": "unverified",
-        "note": "Verify a Kenya-compatible payout route in your own account before relying on income."
+        "note": "Official FAQ/terms mention PayPal, Stripe and Remitly with different withdrawal thresholds; Kenya access, fees and personal account availability must be confirmed before relying on payouts."
       },
       "equipment": {
         "requirements": null,
@@ -924,30 +963,50 @@
       },
       "last_policy_verified": null,
       "policy_urls": [
-        "https://rapidworkers.io/",
         "https://www.rapidworkers.io/terms-and-conditions/",
-        "https://www.rapidworkers.io/faqs/"
+        "https://www.rapidworkers.io/faqs/",
+        "https://www.rapidworkers.io/get-paid-to-answer-questions/"
       ],
       "notes": "Domain is rapidworkers.io (NOT rapidworkers.net). Operator, terms and payout route still need verification.",
       "review": {
-        "reviewed_on": "2026-11-09",
-        "public_listing_interface": "none for workers (public pages are employer-facing; an employer JSON API and MCP server exist)",
-        "automation_clause": "none_found_in_terms_read",
+        "reviewed_on": "2026-12-20",
+        "public_listing_interface": "User opens the worker feed in the official RapidWorkers Chrome site.",
+        "automation_clause": "November 2026 Terms require credentials to remain confidential and make the account holder responsible for account activity. Official worker pages say the service blocks bots and that AI-written answers are not accepted for opinion/answer tasks. No worker-side browser agent permission was verified.",
         "terms_read": [
           "https://www.rapidworkers.io/terms-and-conditions/",
-          "https://www.rapidworkers.io/faqs/"
+          "https://www.rapidworkers.io/faqs/",
+          "https://www.rapidworkers.io/get-paid-to-answer-questions/"
         ],
         "not_read_or_unavailable": [
-          "Acceptable Use Policy",
-          "Anti-Spam Policy"
+          "The linked Acceptable Use and Anti-Spam policies were not fully reviewed."
         ],
         "findings": [
-          "Terms and Conditions (Aug 2024) are short: legal age, accurate registration, account security, payments via PayPal/Stripe/Unlimint for employers; no explicit bot or scraping clause, but the Acceptable Use and Anti-Spam policies they incorporate were not read.",
-          "FAQ: free for workers to join, no upfront fees. Many task types are social engagement (likes, views, reviews): do NOT do those; they conflict with your no-engagement-manipulation rule."
+          "No worker automation permission found.",
+          "Worker answer tasks require the worker's own knowledge/opinion; AI-written or copied answers may be rejected.",
+          "Do not use social engagement manipulation tasks."
         ]
       },
-      "access_class": "prohibited_or_unverified",
-      "access_note": "FAQ/terms read; Acceptable Use and Anti-Spam policies not read; no automation permission established."
+      "access_class": "human_assisted_only",
+      "access_note": "Chrome-only entry point. The agent may navigate the selected visible Chrome tab to this official site; account inspection, task acceptance/completion and proof submission remain disabled unless separately verified and explicitly permitted.",
+      "execution": {
+        "verified_on": "2026-12-20",
+        "discovery": "User opens the worker feed manually in Chrome.",
+        "instructions_retrieval": "User reads task-specific rules in Chrome; AI permitted deliverables may be prepared locally if the task allows it.",
+        "ai_assistance": {
+          "status": "task_specific_check_required",
+          "note": "Do not automate task acceptance, task interaction or proof. Do not generate AI answers for tasks asking for the worker's own opinion/knowledge."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Use the official site in Chrome.",
+          "Skip opinion tasks that require your own unaided knowledge or answers where AI is disallowed.",
+          "Perform and submit work yourself."
+        ]
+      },
+      "official_url": "https://www.rapidworkers.io/",
+      "official_domain": "rapidworkers.io"
     },
     {
       "platform_id": "reworkio",
@@ -1119,11 +1178,11 @@
         "MANUAL_ONLY",
         "UNVERIFIED"
       ],
-      "public_discovery": "none",
+      "public_discovery": "manual_account_use_in_chrome",
       "documented_api": {
-        "available": false,
-        "url": null,
-        "scope": null
+        "available": true,
+        "url": "https://sproutgigs.com/mcp",
+        "scope": "Official OAuth MCP read-only account assistant (balances/jobs/tasks/lists/pricing). This project does not call MCP/API because the user's execution requirement is visible Chrome; worker tasks and proof remain human-only."
       },
       "login_required": true,
       "manual_task_access": true,
@@ -1133,52 +1192,84 @@
         "automated_task_acceptance",
         "automated_task_completion",
         "automated_evidence_submission",
+        "posting_or_managing_jobs_without_separate_owner_approval",
+        "rating_tasks",
+        "moving_money",
         "captcha_mfa_kyc_bypass",
         "vpn_or_proxy_location_spoofing",
         "fabricated_evidence_or_identity",
         "automation_after_login",
         "scraping",
         "bots",
-        "ai_agents"
+        "ai_agents_acting_as_worker",
+        "scripts",
+        "ai_agents_acting_on_worker_tasks"
       ],
       "application_submission": "human_only",
       "evidence_submission": "human_only",
       "country_eligibility": {
         "kenya": "unverified",
-        "note": "Not confirmed; check the official signup flow and each task."
+        "note": "Verify task-specific Kenya eligibility and withdrawal methods in your account."
       },
       "payment_verification": {
         "status": "unverified",
-        "note": "Verify a Kenya-compatible payout route in your own account before relying on income."
+        "note": "Verify current Kenya-compatible payout provider, fees and withdrawal minimum in your account."
       },
       "equipment": {
         "requirements": null,
         "user_device_compatible": null
       },
-      "last_policy_verified": "2026-11-09",
+      "last_policy_verified": "2026-12-20",
       "policy_urls": [
-        "https://sproutgigs.com/",
+        "https://sproutgigs.com/api/ai-agents.php",
+        "https://sproutgigs.com/proof-integrity-standards.php",
         "https://sproutgigs.com/robots.txt"
       ],
       "notes": "Project policy: no bots or AI agents to collect logged-in task data or complete prohibited activities.",
       "review": {
-        "reviewed_on": "2026-11-09",
-        "public_listing_interface": "public pages are open per their robots.txt; my fetch of the homepage was refused (HTTP 403) so none was read",
-        "automation_clause": "restricted_per_robots_txt_statement_terms_not_read",
+        "reviewed_on": "2026-12-20",
+        "public_listing_interface": "Open the official site in the selected Chrome tab; user controls account access.",
+        "automation_clause": "explicit_prohibition: Official proof rules say tasks must be done by the worker, not bots, scripts or AI agents. A separate read-only AI assistant connector exists for account queries, but this project does not use it because platform activity is required to remain in Chrome.",
         "terms_read": [
-          "https://sproutgigs.com/robots.txt"
+          "https://sproutgigs.com/api/ai-agents.php",
+          "https://sproutgigs.com/proof-integrity-standards.php"
         ],
         "not_read_or_unavailable": [
-          "Terms of Use (HTTP 403 to an unauthenticated request)",
-          "Homepage (HTTP 403)"
+          "Full Terms of Use could not be independently fetched during this verification."
         ],
         "findings": [
-          "Their robots.txt states that pages viewable without login are open to everyone, and that automation, scraping, bots and AI agents are restricted once an account is used, as set out in their Terms of Use.",
-          "The Terms of Use themselves could not be fetched (HTTP 403), so details are UNVERIFIED; logged-in automation is treated as prohibited on their own published statement."
+          "Proof Integrity Standards expressly prohibit bots, scripts and AI agents acting on behalf of workers.",
+          "Official assistant MCP is a separate OAuth read-only account feature by default, not permission for AI worker task completion."
         ]
       },
       "access_class": "prohibited_or_unverified",
-      "access_note": "Automation prohibited per review; task and account actions stay manual."
+      "access_note": "Chrome-only entry point. The agent may navigate the selected visible Chrome tab to this official site; account inspection, task acceptance/completion and proof submission remain disabled unless separately verified and explicitly permitted.",
+      "api_account_access": [
+        "read_balances",
+        "read_jobs",
+        "read_tasks",
+        "read_lists",
+        "price_new_jobs"
+      ],
+      "execution": {
+        "verified_on": "2026-12-20",
+        "discovery": "User opens the official site and task feed manually in Chrome.",
+        "instructions_retrieval": "User reads/copies task instructions; the agent can help prepare local notes or deliverables only when the task itself permits AI.",
+        "ai_assistance": {
+          "status": "worker_task_completion_prohibited",
+          "note": "Do not use the Chrome agent to inspect, accept, complete or submit worker tasks. User performs every task and submits their own proof."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Open SproutGigs in Chrome.",
+          "Read the job instructions and AI policy yourself.",
+          "Perform the task and submit original proof yourself."
+        ]
+      },
+      "official_url": "https://sproutgigs.com/",
+      "official_domain": "sproutgigs.com"
     },
     {
       "platform_id": "swagbucks",
@@ -1249,88 +1340,97 @@
         "HUMAN_APPROVAL_REQUIRED",
         "UNVERIFIED"
       ],
-      "public_discovery": "manual_public_review_no_worker_api_permission_verified",
+      "public_discovery": "manual_public_task_list_in_existing_chrome_tab",
       "documented_api": {
-        "available": false,
-        "url": null,
-        "scope": null
+        "available": true,
+        "url": "https://api.taskmarket.dev",
+        "scope": "Official public REST/tRPC API and first-party CLI support agent task discovery/details and agent workflows. This Chrome-only project deliberately does not call the API or CLI; it is not permission for browser worker actions."
       },
       "login_required": true,
       "manual_task_access": true,
       "permitted_automation": [],
       "prohibited_automation": [
-        "automated_task_discovery",
-        "scraping_without_written_permission",
-        "automated_logged_in_browsing",
-        "automated_application_submission",
+        "automated_wallet_creation_without_owner_consent",
+        "automated_legal_acceptance",
+        "automated_stake_payment",
+        "automated_fee_payment_without_explicit_per_task_authorization",
+        "automated_withdrawal",
         "automated_assessment_answers",
         "automated_interview_answers",
-        "automated_task_acceptance",
-        "automated_task_completion",
-        "automated_evidence_submission",
-        "automated_withdrawal",
         "captcha_mfa_kyc_bypass",
         "identity_or_location_bypass",
-        "fabricated_evidence_or_identity"
+        "fabricated_evidence_or_identity",
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission"
       ],
       "application_submission": "human_only",
       "evidence_submission": "human_only",
       "country_eligibility": {
         "kenya": "unverified_role_specific",
-        "note": "Do not infer eligibility from remote or global marketing. Confirm Kenya is accepted on the specific role and at onboarding."
+        "note": "Confirm account and exact task eligibility in the official site; no Kenya-compatible cash-out route is verified."
       },
       "payment_verification": {
         "status": "unverified",
-        "note": "Confirm the exact payment provider, Kenyan withdrawal route, minimums, fees and settlement timing before accepting work."
+        "note": "Stablecoin network, wallet requirements, on-chain fees and Kenyan withdrawal/cash-out route remain unverified."
       },
-      "last_policy_verified": null,
+      "last_policy_verified": "2026-12-20",
       "policy_urls": [
-        "https://taskmarket.dev/",
-        "https://docs.taskmarket.dev/getting-started/first-task-worker"
+        "https://docs.taskmarket.dev/",
+        "https://docs.taskmarket.dev/developer/api-access",
+        "https://docs.taskmarket.dev/getting-started/set-up-your-agent",
+        "https://docs.taskmarket.dev/cli/commands",
+        "https://taskmarket.dev/blog/how-your-agent-can-earn",
+        "https://taskmarket.dev/legal/terms",
+        "https://taskmarket.dev/legal/acceptable-use"
       ],
       "notes": "Taskmarket lists funded human/agent tasks with on-chain settlement. Wallet setup, network fees, acceptance criteria and Kenya cash-out route require manual verification.",
       "review": {
-        "reviewed_on": "2026-12-19",
-        "public_listing_interface": "Official public website and worker documentation reviewed; no worker-side API permission verified.",
-        "automation_clause": "No explicit permission for automated worker discovery, logged-in browsing, application, assessment or submission was verified; remain manual-only.",
+        "reviewed_on": "2026-12-20",
+        "public_listing_interface": "The official web app exposes a public /tasks list. This integration opens the web app in the user's selected Chrome tab.",
+        "automation_clause": "Taskmarket docs explicitly support AI agents using its first-party CLI/skill, but do not document browser-based worker automation. The Terms and Acceptable Use Policy published 19 December 2026 are marked draft for counsel review, not approved or active. No automated login, claim, bid, task execution, submission, legal acceptance or wallet action is enabled in this Chrome-only setup.",
         "terms_read": [
-          "https://taskmarket.dev/",
-          "https://docs.taskmarket.dev/getting-started/first-task-worker"
+          "https://docs.taskmarket.dev/getting-started/first-task-worker",
+          "https://docs.taskmarket.dev/getting-started/install",
+          "https://docs.taskmarket.dev/getting-started/set-up-your-agent",
+          "https://taskmarket.dev/legal/terms",
+          "https://taskmarket.dev/legal/acceptable-use"
         ],
         "not_read_or_unavailable": [
-          "Current candidate-specific eligibility, contract terms, task-level AI rules and Kenya payout availability must be checked inside the user's own account."
+          "Live legal status and any future approved terms are not verified. The user's network, wallet, account eligibility and Kenya cash-out route are unverified."
         ],
         "findings": [
-          "Official worker documentation describes task participation and acceptance-based rewards.",
-          "Docs describe Base/Tempo and USDC/OUSD settlement; wallet and on-chain fees create financial risk.",
-          "Kenya eligibility and cash-out route remain unverified; no wallet automation or signing."
+          "Taskmarket web app offers a public task list at /tasks.",
+          "Taskmarket AI-agent workflow is documented through its CLI/skill; browser automation permission was not found.",
+          "Published Terms and AUP version 2026-12-draft-6 show a counsel-review draft and placeholder effective date; they expressly say not approved or active."
         ]
       },
       "execution": {
-        "verified_on": "2026-12-19",
-        "discovery": "Manual review of official public pages only.",
-        "instructions_retrieval": "Read the specific role or task instructions personally.",
+        "verified_on": "2026-12-20",
+        "discovery": "Open the public /tasks list in the existing Chrome tab; user reviews tasks.",
+        "instructions_retrieval": "User selects a task in Chrome and provides task instructions for local preparation.",
         "ai_assistance": {
-          "status": "task_specific_check_required",
-          "note": "Follow the role's assessment and task-level AI rules; never automate interviews or assessments."
+          "status": "browser_worker_automation_unverified",
+          "note": "Taskmarket supports AI agents through its official CLI/skill. This project is restricted to the user's visible Chrome tab; no browser-worker action is enabled until Taskmarket explicitly documents/permits that interaction and an active legal bundle is verified."
         },
         "automated_discovery_of_task_instructions": false,
         "automated_task_execution_on_platform": false,
         "automated_submission": false,
         "manual_steps": [
-          "Open the official site yourself.",
-          "Confirm Kenya eligibility for the exact role or task.",
-          "Check qualifications, assessment rules, rate and workload.",
-          "Confirm a usable payout route in Kenya and any fees.",
-          "Apply, complete assessments, accept work and submit deliverables yourself."
-        ],
-        "sources": [
-          "https://taskmarket.dev/",
-          "https://docs.taskmarket.dev/getting-started/first-task-worker"
+          "Open /tasks in the selected Chrome tab.",
+          "Review the current active Terms/AUP and country/payout eligibility.",
+          "Do not accept legal terms, claim, bid, pay a stake, sign a transaction or submit through this integration."
         ]
       },
       "access_class": "human_assisted_only",
-      "access_note": "Manual review only; no verified worker-side API permission. Applications, assessments, task execution and payout actions remain human-performed."
+      "access_note": "Chrome-only entry point. The agent may navigate the selected visible Chrome tab to this official site; account inspection, task acceptance/completion and proof submission remain disabled unless separately verified and explicitly permitted.",
+      "api_account_access": [
+        "public_task_search",
+        "public_task_details"
+      ],
+      "official_url": "https://taskmarket.dev/tasks",
+      "official_domain": "taskmarket.dev"
     },
     {
       "platform_id": "telus_digital_ai",

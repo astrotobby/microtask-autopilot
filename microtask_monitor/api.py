@@ -18,9 +18,9 @@ from typing import Any, Callable
 
 try:
     from microtask_monitor import (control, engine_api, ledger, lifecycle, permissions, submission, assignments as asg, secret_store as ss, whop, actions, assistant, autonomy, connections as cx, execution as ex, workers as exec_workers, daily, db, guidance, intelligence as ig, notify, packets, policy, profile_answers as pa, credential_store as credential_store,
-                                   reminders, workflow as wf)
+                                   reminders, workflow as wf, chrome_api)
 except ImportError:  # pragma: no cover
-    import control, engine_api, ledger, lifecycle, permissions, submission, assignments as asg, secret_store as ss, whop, actions, assistant, autonomy, connections as cx, execution as ex, workers as exec_workers, daily, db, guidance, intelligence as ig, notify, packets, policy, profile_answers as pa, credential_store as credential_store, reminders, workflow as wf
+    import control, engine_api, ledger, lifecycle, permissions, submission, assignments as asg, secret_store as ss, whop, actions, assistant, autonomy, connections as cx, execution as ex, workers as exec_workers, daily, db, guidance, intelligence as ig, notify, packets, policy, profile_answers as pa, credential_store as credential_store, reminders, workflow as wf, chrome_api
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORMS_PATH = ROOT / "microtask_monitor" / "platforms.json"
@@ -83,6 +83,8 @@ class Api:
             return 409, {"ok": False, "error": str(exc), "blocked": True}
         except policy.PermissionDenied as exc:
             return 403, {"ok": False, "error": str(exc), "blocked": True}
+        except chrome_api.ChromeApiError as exc:
+            return exc.status, {"ok": False, "error": exc.message, "blocked": exc.status == 403}
         except cx.SessionRequired as exc:
             return 409, {"ok": False, "error": str(exc), "needs_user_action": True}
         except whop.NotAuthorized as exc:
@@ -113,6 +115,8 @@ class Api:
             return self.list_opportunities(conn, q)
         if key == ("GET", "platforms"):
             return self.platforms(conn)
+        if parts[:1] == ["chrome"]:
+            return chrome_api.route(self, conn, method, parts[1:], q, body)
         if parts[:1] == ["engine"]:
             return engine_api.route(self, conn, method, parts[1:], q, body)
         if parts[:1] == ["business"]:

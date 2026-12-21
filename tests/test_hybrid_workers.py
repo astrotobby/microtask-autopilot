@@ -52,8 +52,9 @@ class HybridWorkerTests(unittest.TestCase):
                  mock.patch.object(workers.shutil, "which", side_effect=lambda name: None):
                 runner = workers.available_runner()
         self.assertIsInstance(runner, workers.HybridRunner)
-        self.assertEqual([x.kind for x in runner.runners], ["opencode"])
-        self.assertEqual(runner.runners[0].model, workers.OPENCODE_MODEL_DEFAULT)
+        self.assertEqual([x.kind for x in runner.runners], ["llm_router", "opencode"])
+        self.assertNotIn("paid", [x.kind for x in runner.runners])
+        self.assertEqual(runner.runners[1].model, workers.OPENCODE_MODEL_DEFAULT)
 
     def test_global_paid_model_is_ignored_without_paid_opt_in(self):
         env = {"AUTOPILOT_RUNTIME": "local", "AUTOPILOT_AI_STRATEGY": "hybrid",
@@ -111,8 +112,8 @@ class HybridWorkerTests(unittest.TestCase):
                  mock.patch.object(workers.shutil, "which", return_value=None):
                 runner = workers.available_runner()
         self.assertIsInstance(runner, workers.HybridRunner)
-        self.assertEqual([x.kind for x in runner.runners], ["opencode", "qwen"])
-        self.assertEqual(runner.runners[1].endpoint, "http://127.0.0.1:9931/v1/chat/completions")
+        self.assertEqual([x.kind for x in runner.runners], ["llm_router", "opencode", "qwen"])
+        self.assertEqual(runner.runners[2].endpoint, "http://127.0.0.1:9931/v1/chat/completions")
 
     def test_local_qwen_rejects_non_loopback_endpoints(self):
         with self.assertRaises(ValueError):

@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 
 # Idempotent startup: reuse a healthy local agent instead of spawning duplicate schedulers.
@@ -27,7 +27,7 @@ if ([string]::IsNullOrWhiteSpace($QwenApiKey)) {
 }
 $env:QWEN_LOCAL_API_KEY = $QwenApiKey
 
-# Free-first hybrid task worker: OpenCode + the configured free DeepSeek model. Paid fallbacks stay disabled.
+# Free-first hybrid worker: LLMRouter (Gemini Flash Lite, then OpenRouter Free), followed by the configured OpenCode fallback. Paid providers stay disabled in the LLM worker config.
 $env:AUTOPILOT_AI_STRATEGY = "hybrid"
 $env:AUTOPILOT_AI_RUNNER = "opencode"
 $env:AUTOPILOT_OPENCODE_MODEL = "opencode/deepseek-v4.1-flash-free"
@@ -61,7 +61,7 @@ if ($QwenListener) {
     Write-Output ("Qwen autostart deferred: only {0} GB RAM is free (requires {1} GB). OpenCode remains primary." -f $QwenFreeMemoryGB, $QwenMinimumFreeMemoryGB)
 }
 
-Write-Output "Microtask Autopilot worker runner: free-first hybrid (OpenCode / DeepSeek)"
+Write-Output "Microtask Autopilot worker runner: Gemini Flash Lite / OpenRouter Free first, OpenCode / DeepSeek fallback"
 Write-Output "Application drafting assistant: local Qwen3-0.6B via llama.cpp (rules fallback if unavailable)"
 Write-Output "Paid model fallback: disabled (set AUTOPILOT_ALLOW_PAID_RUNNER=1 only when deliberately funding API usage)"
 

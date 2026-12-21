@@ -604,11 +604,11 @@ class ComplianceTests(unittest.TestCase):
             with mock.patch.object(Path, "home", return_value=Path(d)), mock.patch.object(workers, "opencode_executable", return_value="/bin/opencode"), mock.patch.dict(os.environ, {"AUTOPILOT_AI_RUNNER": "opencode", "AUTOPILOT_AI_STRATEGY": "hybrid"}, clear=True):
                 runner = workers.available_runner()
                 self.assertIsInstance(runner, workers.HybridRunner)
-                self.assertEqual(runner.runners[0].kind, "opencode")
-                self.assertEqual(runner.runners[0].model, workers.OPENCODE_MODEL_DEFAULT)
+                self.assertEqual([x.kind for x in runner.runners[:2]], ["llm_router", "opencode"])
+                self.assertEqual(runner.runners[1].model, workers.OPENCODE_MODEL_DEFAULT)
                 with mock.patch.dict(os.environ, {"AUTOPILOT_OPENCODE_MODEL": "bedrock-mantle/deepseek.v3.2", "AUTOPILOT_ALLOW_PAID_RUNNER": "1"}):
                     paid = workers.available_runner("opencode")
-                    self.assertEqual(paid.runners[0].model, "bedrock-mantle/deepseek.v3.2")
+                    self.assertEqual(paid.runners[-1].model, "bedrock-mantle/deepseek.v3.2")
 
     def test_opencode_run_is_confined_to_the_workspace_and_denies_everything_else(self):
         with tempfile.TemporaryDirectory() as d:

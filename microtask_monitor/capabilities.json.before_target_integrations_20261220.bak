@@ -1,0 +1,1645 @@
+{
+  "updated_at": "2026-12-19",
+  "levels": [
+    "PUBLIC_DISCOVERY_ALLOWED",
+    "DOCUMENTED_API_ALLOWED",
+    "MANUAL_ONLY",
+    "HUMAN_APPROVAL_REQUIRED",
+    "AUTOMATION_PROHIBITED",
+    "UNVERIFIED"
+  ],
+  "platforms": [
+    {
+      "platform_id": "blend",
+      "name": "BLEND (Tasq.ai)",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none_manual_portal_review_only",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "Translator/voice projects depend on language pair, location and client requirements. Kenya participation and payout availability must be checked in the project dashboard."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Official help describes Payoneer, PayPal and Payoneer-managed bank transfers subject to country availability; payment terms vary by project. Help pages report a USD 20 (2,000 credit) withdrawal minimum; verify current dashboard rules."
+      },
+      "last_policy_verified": "2026-11-12",
+      "policy_urls": [
+        "https://www.getblend.com/",
+        "https://help.getblend.com/"
+      ],
+      "notes": "Manual portal review and local record import only. Do not infer Kenya eligibility or payout availability from a public homepage.",
+      "review": {
+        "reviewed_on": "2026-11-12",
+        "public_listing_interface": "Professional language-service projects through the official BLEND/Tasq.ai contributor network; manual project review only.",
+        "automation_clause": "not_verified_manual_only_no_supported_worker_api",
+        "terms_read": [
+          "https://www.getblend.com/",
+          "https://help.getblend.com/"
+        ],
+        "not_read_or_unavailable": [
+          "Full contributor terms and any platform-specific written permission for automated worker-side access were not independently verified; no scraper or logged-in browser integration is enabled."
+        ],
+        "findings": [
+          "BLEND is part of Tasq.ai and connects translators, voice talent, linguistics experts and content creators to language-service projects; it is not a general microtask panel.",
+          "Official help describes project-specific rates and payment via Payoneer, PayPal or Payoneer-managed bank transfer, with a stated 2,000-credit (USD 20) withdrawal minimum. Current Kenya availability remains unconfirmed."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Manual use only: no supported public worker API or permission for account automation has been verified."
+    },
+    {
+      "platform_id": "braintrust",
+      "name": "Braintrust",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED"
+      ],
+      "public_discovery": "manual_links_only",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity",
+        "misrepresenting_experience_or_identity",
+        "falsifying_time_or_activity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "job_specific",
+        "note": "Kenya is not on Braintrust's restricted-territory list (terms updated Feb 2025); role-specific limits and your payout method still need confirming."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Verify a Kenya-compatible payout route in your own account before relying on income."
+      },
+      "equipment": {
+        "requirements": null,
+        "user_device_compatible": null
+      },
+      "last_policy_verified": "2026-11-09",
+      "policy_urls": [
+        "https://app.usebraintrust.com/talent/dashboard/welcome/",
+        "https://www.usebraintrust.com/terms",
+        "https://www.usebraintrust.com/talent-terms"
+      ],
+      "notes": "Professional talent marketplace: profile, vetting, applications and contracts are manual.",
+      "review": {
+        "reviewed_on": "2026-11-09",
+        "public_listing_interface": "none: /jobs is a marketing page with no listings in its public HTML",
+        "automation_clause": "none_found_in_terms_read",
+        "terms_read": [
+          "https://www.usebraintrust.com/terms",
+          "https://www.usebraintrust.com/talent-terms"
+        ],
+        "not_read_or_unavailable": [
+          "Network Standards and Code of Conduct",
+          "Site Service Fees terms"
+        ],
+        "findings": [
+          "Terms of Service (updated Feb 6, 2025) restrict only Cuba, Iran, North Korea, Syria and the Crimea/Donetsk/Luhansk regions: Kenya is not named. Using a VPN to evade the restriction is prohibited.",
+          "Talent terms (Jul 19, 2023) forbid falsifying time or keystrokes and misrepresenting your experience or skills or another person's profile.",
+          "The public /jobs page shows no job listings, so there is nothing to discover automatically. Role-specific eligibility and the payout method for Kenya remain unverified."
+        ]
+      },
+      "execution": {
+        "verified_on": "2026-11-09",
+        "discovery": "No public listing interface: /jobs is a marketing page. Roles are inside your account.",
+        "instructions_retrieval": "manual_copy from the client's job post and contract in your own account.",
+        "ai_assistance": {
+          "status": "unverified",
+          "note": "The talent terms I read forbid misrepresenting experience and falsifying hours or activity. They did not state an AI rule I could extract. The CLIENT's brief decides: disclose AI use where the client expects it."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Read the client's brief and contract for any AI rule; ask the client if unclear.",
+          "Deliver through the platform yourself; keep communication on the platform.",
+          "Only bill time that was actually worked."
+        ],
+        "sources": [
+          "https://www.usebraintrust.com/talent-terms",
+          "https://www.usebraintrust.com/terms"
+        ]
+      },
+      "access_class": "human_assisted_only",
+      "access_note": "Terms read: no automation permission found; misrepresentation and falsified time are prohibited. You act in your account; this program prepares and tracks."
+    },
+    {
+      "platform_id": "clickworker",
+      "name": "Clickworker",
+      "levels": [
+        "MANUAL_ONLY",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "Not confirmed; check the official signup flow and each task."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Verify a Kenya-compatible payout route in your own account before relying on income."
+      },
+      "equipment": {
+        "requirements": null,
+        "user_device_compatible": null
+      },
+      "last_policy_verified": null,
+      "policy_urls": [
+        "https://www.clickworker.com/"
+      ],
+      "notes": "Keep account work manual unless current official terms expressly allow automation. Registration can pause by country.",
+      "review": {
+        "reviewed_on": "2026-11-09",
+        "public_listing_interface": "none found (tasks sit inside the logged-in marketplace; robots.txt only blocks admin paths and a few named bots)",
+        "automation_clause": "not_read",
+        "terms_read": [],
+        "not_read_or_unavailable": [
+          "Worker terms and conditions (the URL tried returned the homepage; no terms link was found)"
+        ],
+        "findings": [
+          "The worker terms could not be located, so automation rules are UNVERIFIED. robots.txt does not block public pages, but no public task list exists.",
+          "Not classified as automation-prohibited without evidence; it simply has no permitted automated interface."
+        ]
+      },
+      "execution": {
+        "verified_on": "2026-11-09",
+        "discovery": "None: tasks sit inside the logged-in marketplace. Worker terms could not be located.",
+        "instructions_retrieval": "manual_copy from the task page in your own account.",
+        "ai_assistance": {
+          "status": "unverified",
+          "note": "Worker terms were not found. Treat AI assistance as NOT allowed until the task's own rules say otherwise. Many microtasks check for human judgement."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Open the task in your own account and read its rules.",
+          "Complete and submit it yourself unless the task explicitly permits assistance.",
+          "Check Payment details for a Kenya-compatible payout before relying on income."
+        ],
+        "sources": []
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Worker terms could not be located; no automation permission established."
+    },
+    {
+      "platform_id": "crowdgen",
+      "name": "CrowdGen by Appen",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none_manual_portal_review_only",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "project_specific",
+        "note": "Every project has its own target countries and qualification criteria; an account's access must be verified."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "CrowdGen Dots payment methods vary by country; official help lists options including PayPal, local bank transfer, Airtm, SWIFT and Payoneer. Current availability must be checked in the account. Official guidance describes payment by the 14th for the prior month's approved work."
+      },
+      "last_policy_verified": "2026-11-12",
+      "policy_urls": [
+        "https://crowdgen.com/",
+        "https://crowdgen.com/payments/"
+      ],
+      "notes": "Manual portal review and local record import only. Do not infer Kenya eligibility or payout availability from a public homepage.",
+      "review": {
+        "reviewed_on": "2026-11-12",
+        "public_listing_interface": "Official public project landing page links through to contributor account projects; do not scrape private project pages.",
+        "automation_clause": "not_verified_manual_only_no_supported_worker_api",
+        "terms_read": [
+          "https://crowdgen.com/",
+          "https://crowdgen.com/payments/"
+        ],
+        "not_read_or_unavailable": [
+          "Full contributor terms and any platform-specific written permission for automated worker-side access were not independently verified; no scraper or logged-in browser integration is enabled."
+        ],
+        "findings": [
+          "CrowdGen says projects have their own qualification process and displayed rates; account payment methods are country-specific. Payment help gives a monthly schedule, normally by the 14th for the previous month's approved work.",
+          "The Dots payment methods shown to a contributor depend on account country and verification. No public worker API or account automation permission was confirmed."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Manual use only: no supported public worker API or permission for account automation has been verified."
+    },
+    {
+      "platform_id": "gainworkers",
+      "name": "GainWorkers",
+      "levels": [
+        "AUTOMATION_PROHIBITED",
+        "MANUAL_ONLY"
+      ],
+      "public_discovery": "none",
+      "documented_api": {
+        "available": true,
+        "url": "https://www.gainworkers.com/api-docs",
+        "scope": "Employer/SMM-reseller API only (services, orders, wallet). NOT a worker-task API; must not be used."
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity",
+        "scraping",
+        "bots",
+        "employer_api_misuse",
+        "authenticated_dashboard_scraping"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "task_specific",
+        "note": "Geo rules appear per task after login; Terms forbid VPN/proxy use to bypass them."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Verify a Kenya-compatible payout route in your own account before relying on income."
+      },
+      "equipment": {
+        "requirements": null,
+        "user_device_compatible": null
+      },
+      "last_policy_verified": "2026-11-08",
+      "policy_urls": [
+        "https://www.gainworkers.com/terms",
+        "https://www.gainworkers.com/robots.txt",
+        "https://www.gainworkers.com/api-docs"
+      ],
+      "notes": "Task lists need login and are disallowed in robots.txt; the Terms prohibit scraping and bots.",
+      "review": {
+        "reviewed_on": "2026-11-08",
+        "public_listing_interface": "none: task lists require login and /jobs/ is disallowed in robots.txt",
+        "automation_clause": "explicit_prohibition_scraping_and_bots",
+        "terms_read": [
+          "https://www.gainworkers.com/terms",
+          "https://www.gainworkers.com/robots.txt",
+          "https://www.gainworkers.com/api-docs"
+        ],
+        "not_read_or_unavailable": [],
+        "findings": [
+          "Terms prohibit scraping and bots and VPN/proxy use to bypass geo rules; the documented API is an employer/reseller API, not a worker-task API."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Terms prohibit scraping and bots."
+    },
+    {
+      "platform_id": "handshake_ai",
+      "name": "Handshake AI",
+      "levels": [
+        "AUTOMATION_PROHIBITED",
+        "MANUAL_ONLY"
+      ],
+      "public_discovery": "none",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity",
+        "scraping",
+        "bulk_collection_of_listings",
+        "bot_or_script_account_creation",
+        "multiple_accounts"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "Not confirmed; check the official signup flow and each task."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Verify a Kenya-compatible payout route in your own account before relying on income."
+      },
+      "equipment": {
+        "requirements": null,
+        "user_device_compatible": null
+      },
+      "last_policy_verified": "2026-11-09",
+      "policy_urls": [
+        "https://joinhandshake.com/ai/opportunities/",
+        "https://ai.joinhandshake.com/terms-of-service",
+        "https://joinhandshake.com/legal/tos/"
+      ],
+      "notes": "Confirm the exact service; do not confuse with the Handshake student recruiting platform. Work authorization may apply.",
+      "review": {
+        "reviewed_on": "2026-11-09",
+        "public_listing_interface": "public AI opportunity pages exist (joinhandshake.com/ai/opportunities) but bulk collection by scripts is prohibited",
+        "automation_clause": "explicit_prohibition_scraping_and_bot_accounts",
+        "terms_read": [
+          "https://ai.joinhandshake.com/terms-of-service",
+          "https://joinhandshake.com/legal/tos/"
+        ],
+        "not_read_or_unavailable": [
+          "Task-level rules shown only after login"
+        ],
+        "findings": [
+          "Terms prohibit bulk collection of data or listings with automated scripts (scraping) and creating accounts with scripts, bots or crawlers; one account per person.",
+          "Public listing pages may be read by you manually; no automated discovery is permitted."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Terms prohibit scripts, bots and crawlers and creating accounts by automated means."
+    },
+    {
+      "platform_id": "hivemicro",
+      "name": "Hive Micro",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none_manual_portal_review_only",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "account_check",
+        "note": "Official site claims broad country coverage but Kenya must be confirmed in signup and per-job qualification. PayPal country support must also be checked."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Official help lists PayPal (USD 10 minimum) and Bitcoin (USD 20 minimum), with payment batches after review. Confirm live eligibility and account thresholds."
+      },
+      "last_policy_verified": "2026-11-12",
+      "policy_urls": [
+        "https://hivemicro.com/",
+        "https://help.hivemicro.com/"
+      ],
+      "notes": "Manual portal review and local record import only. Do not infer Kenya eligibility or payout availability from a public homepage.",
+      "review": {
+        "reviewed_on": "2026-11-12",
+        "public_listing_interface": "Work/jobs inside the contributor account; keep project/job review manual.",
+        "automation_clause": "not_verified_manual_only_no_supported_worker_api",
+        "terms_read": [
+          "https://hivemicro.com/",
+          "https://help.hivemicro.com/"
+        ],
+        "not_read_or_unavailable": [
+          "Full contributor terms and any platform-specific written permission for automated worker-side access were not independently verified; no scraper or logged-in browser integration is enabled."
+        ],
+        "findings": [
+          "Official worker pages describe image categorization, bounding boxes, transcription and segmentation tasks. Official help lists PayPal and Bitcoin withdrawal methods, with minimums of USD 10 and USD 20 respectively.",
+          "Country and job qualification rules are checked in the worker account; no permitted API or automated task execution was established."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Manual use only: no supported public worker API or permission for account automation has been verified."
+    },
+    {
+      "platform_id": "micro1_talent",
+      "name": "micro1 Talent",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "manual_review_only_official_opportunities_portal",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_task_discovery",
+        "scraping",
+        "automated_scripts",
+        "automated_logged_in_browsing",
+        "automated_application_submission",
+        "automated_interview_answers",
+        "automated_assessment_answers",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "credential_sharing",
+        "impersonation",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "role_specific_not_in_published_exclusion_list",
+        "note": "Kenya is not on micro1's published global exclusion list, but verify country/location eligibility on every role."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Verify the specific contract's rate, payout provider, minimums, fees and Kenya payout route in the candidate account before accepting."
+      },
+      "last_policy_verified": "2026-11-20",
+      "policy_urls": [
+        "https://www.micro1.ai/experts/opportunities",
+        "https://www.micro1.ai/experts",
+        "https://www.micro1.ai/legal/terms-candidates",
+        "https://talent.micro1.ai/dashboard"
+      ],
+      "notes": "Official listings can be reviewed manually. Do not scrape or run scripts against the portal.",
+      "review": {
+        "reviewed_on": "2026-11-20",
+        "public_listing_interface": "Official public Opportunities page; talent dashboard for candidate-specific status. Manual review only.",
+        "automation_clause": "Candidate Terms expressly prohibit automated scripts, crawling and scraping; interview answers must be original and unaided unless interviewer/instructions explicitly permit assistance.",
+        "terms_read": [
+          "https://www.micro1.ai/legal/terms-candidates",
+          "https://www.micro1.ai/experts",
+          "https://www.micro1.ai/experts/opportunities"
+        ],
+        "not_read_or_unavailable": [
+          "Candidate-specific dashboard terms and any project-specific work instructions are only available in the candidate's own signed-in account."
+        ],
+        "findings": [
+          "The official candidate Terms (2026-07-21) prohibit sending spam, running automated scripts, and crawling/scraping platform pages or data.",
+          "The terms protect interview content as confidential and require original answers without third-party assistance unless explicitly permitted.",
+          "The official expert page says hiring is global except for a published exclusion list; Kenya is not listed, but job-level restrictions still apply.",
+          "A current indexed official listing for Adobe Video Editor (Premiere Pro & After Effects) advertises USD 15-80/hour, remote; its live country eligibility and application status must be checked manually."
+        ]
+      },
+      "execution": {
+        "verified_on": "2026-11-20",
+        "discovery": "Manual review of official public opportunity pages and candidate dashboard only; automated discovery is prohibited by candidate terms.",
+        "instructions_retrieval": "Manual review in the candidate's own account.",
+        "ai_assistance": {
+          "status": "prohibited_for_interviews_unless_explicitly_allowed",
+          "note": "Interview content is confidential and answers must be the candidate's original work without third-party assistance unless the interviewer or interview instructions explicitly allow it. Task-specific AI rules must be checked separately."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Open official opportunities and review a role yourself.",
+          "Check that the specific position accepts residents of Kenya and review its contract terms.",
+          "Complete any interview or assessment yourself, unaided unless the platform explicitly permits assistance.",
+          "Review project instructions and AI-use rules before starting paid work.",
+          "Verify the payout method and account requirements for Kenya before accepting a contract."
+        ],
+        "sources": [
+          "https://www.micro1.ai/legal/terms-candidates",
+          "https://www.micro1.ai/experts"
+        ]
+      },
+      "access_class": "human_assisted_only",
+      "access_note": "Manual candidate access only; automated scripts and scraping are expressly prohibited by Candidate Terms."
+    },
+    {
+      "platform_id": "microworkers",
+      "name": "Microworkers",
+      "levels": [
+        "AUTOMATION_PROHIBITED",
+        "MANUAL_ONLY"
+      ],
+      "public_discovery": "none",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity",
+        "robots_spiders_scrapers",
+        "proxy_servers",
+        "multiple_accounts"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "task_specific",
+        "note": "FAQ says anyone from any country can be a member; individual tasks and withdrawal methods can be country-limited."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Verify a Kenya-compatible payout route in your own account before relying on income."
+      },
+      "equipment": {
+        "requirements": null,
+        "user_device_compatible": null
+      },
+      "last_policy_verified": "2026-11-09",
+      "policy_urls": [
+        "https://www.microworkers.com/",
+        "https://www.microworkers.com/terms.php",
+        "https://www.microworkers.com/faq.php"
+      ],
+      "notes": "Project policy: respect restrictions on automated access; all account and task activity is manual.",
+      "review": {
+        "reviewed_on": "2026-11-09",
+        "public_listing_interface": "none for workers (an employer API exists; tasks are inside the logged-in site)",
+        "automation_clause": "explicit_prohibition_robots_scrapers_proxies",
+        "terms_read": [
+          "https://www.microworkers.com/terms.php",
+          "https://www.microworkers.com/faq.php"
+        ],
+        "not_read_or_unavailable": [
+          "robots.txt (HTTP 404)",
+          "Guidelines page"
+        ],
+        "findings": [
+          "Terms of use forbid any robot, spider, scraper or other automated means, use of proxy servers, and more than one account.",
+          "FAQ: free to join, open to members from any country (tasks can still target countries); KYC with ID and selfie is required to withdraw once you earn $1.00; withdrawal methods vary by country."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Terms prohibit robots, scrapers, proxies and any automated means of access."
+    },
+    {
+      "platform_id": "neevo",
+      "name": "Neevo",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none_manual_portal_review_only",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "project_specific",
+        "note": "Task availability depends on profile language, country and specific job requirements; Kenya access is unverified until a matching project appears in the account."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Official support requires a verified PayPal account. Payment follows job completion, the deadline and quality validation; rate and processing timing are job-dependent."
+      },
+      "last_policy_verified": "2026-11-12",
+      "policy_urls": [
+        "https://www.neevo.ai/",
+        "https://help.neevo.ai/"
+      ],
+      "notes": "Manual portal review and local record import only. Do not infer Kenya eligibility or payout availability from a public homepage.",
+      "review": {
+        "reviewed_on": "2026-11-12",
+        "public_listing_interface": "Job matching and tasks shown in contributor account; no public job API permission confirmed.",
+        "automation_clause": "not_verified_manual_only_no_supported_worker_api",
+        "terms_read": [
+          "https://www.neevo.ai/",
+          "https://help.neevo.ai/"
+        ],
+        "not_read_or_unavailable": [
+          "Full contributor terms and any platform-specific written permission for automated worker-side access were not independently verified; no scraper or logged-in browser integration is enabled."
+        ],
+        "findings": [
+          "Official Neevo information describes text, audio, image and video data tasks; verified PayPal is required for payment. Payout occurs after job completion and quality validation, and pay varies by job.",
+          "Country/language matching is project-specific. No automated account or task interface was verified."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Manual use only: no supported public worker API or permission for account automation has been verified."
+    },
+    {
+      "platform_id": "opentrain_ai",
+      "name": "OpenTrain AI",
+      "levels": [
+        "DOCUMENTED_API_ALLOWED",
+        "PUBLIC_DISCOVERY_ALLOWED",
+        "HUMAN_APPROVAL_REQUIRED"
+      ],
+      "public_discovery": "documented_public_api",
+      "documented_api": {
+        "available": true,
+        "url": "https://app.opentrain.ai/api/public/v1/openapi.json",
+        "scope": "GET /jobs (anonymous, per-IP rate limit documented at 120 requests/minute)"
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [
+        "api_read"
+      ],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "job_specific",
+        "note": "Each job lists eligible countries; an empty list is NOT assumed open to Kenya."
+      },
+      "payment_verification": {
+        "status": "documented",
+        "note": "Kenya appears on OpenTrain's payout-country list (checked 2026-11-08)."
+      },
+      "equipment": {
+        "requirements": null,
+        "user_device_compatible": null
+      },
+      "last_policy_verified": "2026-11-08",
+      "policy_urls": [
+        "https://www.opentrain.ai/docs/",
+        "https://app.opentrain.ai/api/public/v1/openapi.json",
+        "https://www.opentrain.ai/docs/payments/payout-country-availability/"
+      ],
+      "notes": "Applications, AI interview, location checks, identity verification and contracts are human-performed.",
+      "review": {
+        "reviewed_on": "2026-11-08",
+        "public_listing_interface": "documented anonymous API: GET /api/public/v1/jobs (120 requests/minute/IP)",
+        "automation_clause": "documented_api_read_only_permitted",
+        "terms_read": [
+          "https://www.opentrain.ai/docs/",
+          "https://app.opentrain.ai/api/public/v1/openapi.json",
+          "https://www.opentrain.ai/docs/trainers/faq/"
+        ],
+        "not_read_or_unavailable": [],
+        "findings": [
+          "The public jobs endpoint needs no key and is documented for search; applying, messaging and interviews stay human-performed.",
+          "A job with no country list does not mean open worldwide (their FAQ)."
+        ]
+      },
+      "execution": {
+        "verified_on": "2026-11-09",
+        "discovery": "Job LISTINGS only, via the documented public API (GET /api/public/v1/jobs). Work instructions after hiring are inside your logged-in account (Project Instructions, Project To-dos): no documented API for them.",
+        "instructions_retrieval": "manual_copy: open Project Instructions in your own account and paste them into the Execution Centre.",
+        "ai_assistance": {
+          "status": "unverified",
+          "note": "The public docs I could read state no general AI-assistance rule. The job's Project Instructions and any AI-interview rules govern. AI interviews and identity checks must be done by you personally. Confirm per job and record where it says so."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Open the job in your own OpenTrain account and read Project Instructions and Project To-dos first.",
+          "Upload or paste the deliverables from the package yourself, following the milestone or tracking-tool rules in the project.",
+          "If time tracking is used, only the assigned tool counts; do not log time for AI work you did not supervise.",
+          "Request payout yourself (Complete & Request Payout) only when the milestone work is really delivered."
+        ],
+        "sources": [
+          "https://www.opentrain.ai/docs/trainers/finding-jobs/",
+          "https://www.opentrain.ai/docs/trainers/time-tracking/",
+          "https://www.opentrain.ai/docs/trainers/payments-payouts/"
+        ]
+      },
+      "access_class": "official_api_permitted",
+      "access_note": "Documented public API for job LISTINGS only (anonymous, read-only). Applying, project work, time tracking and payouts happen in your own account by you."
+    },
+    {
+      "platform_id": "paidviewpoint",
+      "name": "PaidViewpoint",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "automated_screener_answers",
+        "automated_survey_answers",
+        "automated_test_completion",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity",
+        "scrape_logged_in",
+        "probe_private_endpoints"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "dynamic_signup_country_gate_unverified_kenya"
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "PayPal required; first cashout USD 15, later USD 10 then USD 5 if eligible and in good standing; stated processing within 72 hours. Kenya signup is unverified."
+      },
+      "equipment": {
+        "requirements": null,
+        "user_device_compatible": null,
+        "note": null
+      },
+      "last_policy_verified": "2026-11-12",
+      "policy_urls": [
+        "https://paidviewpoint.com/",
+        "https://paidviewpoint.com/support",
+        "https://paidviewpoint.com/legal/terms-of-service"
+      ],
+      "notes": "PaidViewpoint says it operates in 50 countries but does not publish a fixed list; the registration flow asks the country and confirms whether signup can continue or a future-country email waitlist is available. Kenya eligibility must therefore be checked in the actual signup flow. It requires PayPal for cashout; first withdrawal threshold is USD 15, then USD 10 and USD 5 for subsequent withdrawals when the account remains in good standing. Official FAQ says processing is expected within 72 hours. Survey volume is not guaranteed and PaidViewpoint says it should not be considered a job or work-from-home opportunity.",
+      "review": {
+        "reviewed_on": "2026-11-12",
+        "public_listing_interface": "No verified public participant-task feed/API or permission for automated participant-task discovery.",
+        "automation_clause": "No permission for automated account activity or task completion established; keep manual.",
+        "terms_read": [
+          "https://paidviewpoint.com/",
+          "https://paidviewpoint.com/support",
+          "https://paidviewpoint.com/legal/terms-of-service"
+        ],
+        "not_read_or_unavailable": [],
+        "findings": [
+          "PaidViewpoint says it operates in 50 countries but does not publish a fixed list; the registration flow asks the country and confirms whether signup can continue or a future-country email waitlist is available. Kenya eligibility must therefore be checked in the actual signup flow. It requires PayPal for cashout; first withdrawal threshold is USD 15, then USD 10 and USD 5 for subsequent withdrawals when the account remains in good standing. Official FAQ says processing is expected within 72 hours. Survey volume is not guaranteed and PaidViewpoint says it should not be considered a job or work-from-home opportunity."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "PaidViewpoint says it operates in 50 countries but does not publish a fixed list; the registration flow asks the country and confirms whether signup can continue or a future-country email waitlist is available. Kenya eligibility must therefore be checked in the actual signup flow. It requires PayPal for cashout; first withdrawal threshold is USD 15, then USD 10 and USD 5 for subsequent withdrawals when the account remains in good standing. Official FAQ says processing is expected within 72 hours. Survey volume is not guaranteed and PaidViewpoint says it should not be considered a job or work-from-home opportunity."
+    },
+    {
+      "platform_id": "rapidworkers",
+      "name": "RapidWorkers",
+      "levels": [
+        "MANUAL_ONLY",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity",
+        "social_engagement_manipulation_tasks"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "task_specific",
+        "note": "Employers target countries per campaign; Kenya availability is task-specific and payout route unverified."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Verify a Kenya-compatible payout route in your own account before relying on income."
+      },
+      "equipment": {
+        "requirements": null,
+        "user_device_compatible": null
+      },
+      "last_policy_verified": null,
+      "policy_urls": [
+        "https://rapidworkers.io/",
+        "https://www.rapidworkers.io/terms-and-conditions/",
+        "https://www.rapidworkers.io/faqs/"
+      ],
+      "notes": "Domain is rapidworkers.io (NOT rapidworkers.net). Operator, terms and payout route still need verification.",
+      "review": {
+        "reviewed_on": "2026-11-09",
+        "public_listing_interface": "none for workers (public pages are employer-facing; an employer JSON API and MCP server exist)",
+        "automation_clause": "none_found_in_terms_read",
+        "terms_read": [
+          "https://www.rapidworkers.io/terms-and-conditions/",
+          "https://www.rapidworkers.io/faqs/"
+        ],
+        "not_read_or_unavailable": [
+          "Acceptable Use Policy",
+          "Anti-Spam Policy"
+        ],
+        "findings": [
+          "Terms and Conditions (Aug 2024) are short: legal age, accurate registration, account security, payments via PayPal/Stripe/Unlimint for employers; no explicit bot or scraping clause, but the Acceptable Use and Anti-Spam policies they incorporate were not read.",
+          "FAQ: free for workers to join, no upfront fees. Many task types are social engagement (likes, views, reviews): do NOT do those; they conflict with your no-engagement-manipulation rule."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "FAQ/terms read; Acceptable Use and Anti-Spam policies not read; no automation permission established."
+    },
+    {
+      "platform_id": "reworkio",
+      "name": "REWORKIO",
+      "levels": [
+        "AUTOMATION_PROHIBITED",
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED"
+      ],
+      "public_discovery": "unavailable",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity",
+        "reverse_engineering_private_endpoints",
+        "automated_logged_in_browsing"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "Claims 160+ countries; Kenya eligibility and payout route are unverified."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Verify a Kenya-compatible payout route in your own account before relying on income."
+      },
+      "equipment": {
+        "requirements": null,
+        "user_device_compatible": null
+      },
+      "last_policy_verified": "2026-11-08",
+      "policy_urls": [
+        "https://reworkio.com/faq/",
+        "https://reworkio.com/robots.txt",
+        "https://reworkio.com/dashboard/"
+      ],
+      "notes": "/projects/ and /opportunities/ are client-rendered over an undocumented backend; dashboard needs sign-in. Watch for paid membership, deposits or escrow funding.",
+      "review": {
+        "reviewed_on": "2026-11-08",
+        "public_listing_interface": "none: /projects/ and /opportunities/ are client-rendered shells over an undocumented backend",
+        "automation_clause": "undocumented_private_endpoints_not_to_be_used",
+        "terms_read": [
+          "https://reworkio.com/robots.txt",
+          "https://reworkio.com/faq/"
+        ],
+        "not_read_or_unavailable": [
+          "FAQ answers are rendered client-side",
+          "Terms of service"
+        ],
+        "findings": [
+          "No supported public discovery interface; the dashboard needs sign-in. Watch for paid membership, deposits or escrow funding."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "No automation permission; watch for fees or deposits."
+    },
+    {
+      "platform_id": "sovrano_ai",
+      "name": "Sovrano AI",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "manual_public_opportunities_page_no_documented_api",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": false,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_assessment_answers",
+        "automated_interview_answers",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_or_identity_bypass",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "role_specific",
+        "note": "Public listings vary by country. Roles limited to US, CA, UK, AU, IE, EU or other named regions must not be treated as Kenya-eligible."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Help articles describe Deel payouts but also state that payment policy is being updated and older details may be out of date. Confirm the actual contract invitation and Kenya-compatible method before accepting."
+      },
+      "last_policy_verified": "2026-11-20",
+      "policy_urls": [
+        "https://app.sovrano.ai/opportunities",
+        "https://sovrano.ai/support/students/find-apply-projects/",
+        "https://sovrano.ai/support/students/how-assessments-work/",
+        "https://sovrano.ai/support/payments/payments-deel-setup/",
+        "https://sovrano.ai/support/students/earnings-dashboard/",
+        "https://app.sovrano.ai/terms"
+      ],
+      "notes": "Public opportunities may be browsed without login. Sign-in, applications, assessments, project work and payments require the candidate's own account and manual review.",
+      "review": {
+        "reviewed_on": "2026-11-20",
+        "public_listing_interface": "Public opportunities page; official help confirms listings are viewable without an account. No documented worker-facing API found.",
+        "automation_clause": "No written permission for programmatic listing extraction was found; no scraper or undocumented API access enabled.",
+        "terms_read": [
+          "https://sovrano.ai/support/students/find-apply-projects/",
+          "https://sovrano.ai/support/students/how-assessments-work/",
+          "https://sovrano.ai/support/payments/payments-deel-setup/",
+          "https://sovrano.ai/support/students/earnings-dashboard/"
+        ],
+        "not_read_or_unavailable": [
+          "https://app.sovrano.ai/terms served a JavaScript application shell without readable terms text; legal terms and robots policy remain unverified."
+        ],
+        "findings": [
+          "Official help says public opportunity listings can be browsed without an account but applications require a signed-in account.",
+          "Official assessment guidance says AI/LLM tools are strictly prohibited in assessments unless explicitly allowed.",
+          "Official help pages describing Deel and earnings say payment policy is being updated and may be out of date; payout details remain unverified.",
+          "The current public listing board includes many roles restricted to named countries/regions; no listing was confirmed Kenya-eligible in this review."
+        ]
+      },
+      "execution": {
+        "verified_on": "2026-11-20",
+        "discovery": "Manual public listing review only; no documented worker API or explicit permission for automated extraction was found.",
+        "instructions_retrieval": "Manual review in the signed-in candidate account.",
+        "ai_assistance": {
+          "status": "task_specific_and_assessment_restricted",
+          "note": "AI tools are prohibited during assessments unless explicitly allowed. Some projects may also prohibit AI-produced work; verify each project's instructions."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Browse public opportunities and confirm exact location eligibility before applying.",
+          "Sign in yourself to apply and complete prerequisite checklists.",
+          "Complete assessments personally without AI tools unless the assessment explicitly permits them.",
+          "Read the contract and task-level AI-use rules before accepting or performing work.",
+          "Confirm the exact payout provider and Kenya-compatible payment option during onboarding."
+        ],
+        "sources": [
+          "https://sovrano.ai/support/students/find-apply-projects/",
+          "https://sovrano.ai/support/students/how-assessments-work/",
+          "https://sovrano.ai/support/payments/payments-deel-setup/"
+        ]
+      },
+      "access_class": "human_assisted_only",
+      "access_note": "Public listings are browseable, but no documented worker API or permission for automatic extraction was verified; applications and assessments remain manual."
+    },
+    {
+      "platform_id": "sproutgigs",
+      "name": "SproutGigs",
+      "levels": [
+        "AUTOMATION_PROHIBITED",
+        "MANUAL_ONLY",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity",
+        "automation_after_login",
+        "scraping",
+        "bots",
+        "ai_agents"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "Not confirmed; check the official signup flow and each task."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Verify a Kenya-compatible payout route in your own account before relying on income."
+      },
+      "equipment": {
+        "requirements": null,
+        "user_device_compatible": null
+      },
+      "last_policy_verified": "2026-11-09",
+      "policy_urls": [
+        "https://sproutgigs.com/",
+        "https://sproutgigs.com/robots.txt"
+      ],
+      "notes": "Project policy: no bots or AI agents to collect logged-in task data or complete prohibited activities.",
+      "review": {
+        "reviewed_on": "2026-11-09",
+        "public_listing_interface": "public pages are open per their robots.txt; my fetch of the homepage was refused (HTTP 403) so none was read",
+        "automation_clause": "restricted_per_robots_txt_statement_terms_not_read",
+        "terms_read": [
+          "https://sproutgigs.com/robots.txt"
+        ],
+        "not_read_or_unavailable": [
+          "Terms of Use (HTTP 403 to an unauthenticated request)",
+          "Homepage (HTTP 403)"
+        ],
+        "findings": [
+          "Their robots.txt states that pages viewable without login are open to everyone, and that automation, scraping, bots and AI agents are restricted once an account is used, as set out in their Terms of Use.",
+          "The Terms of Use themselves could not be fetched (HTTP 403), so details are UNVERIFIED; logged-in automation is treated as prohibited on their own published statement."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Automation prohibited per review; task and account actions stay manual."
+    },
+    {
+      "platform_id": "swagbucks",
+      "name": "Swagbucks",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none_manual_portal_review_only",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "Official help says the service is available in some countries in Africa but does not establish Kenya specifically. Verify live registration and account eligibility."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Reward-store choices depend on country/account; PayPal or electronic gift cards may be offered. Electronic rewards may take up to five business days after redemption; points are not cash received until paid."
+      },
+      "last_policy_verified": "2026-11-12",
+      "policy_urls": [
+        "https://www.swagbucks.com/",
+        "https://help.swagbucks.com/"
+      ],
+      "notes": "Manual portal review and local record import only. Do not infer Kenya eligibility or payout availability from a public homepage.",
+      "review": {
+        "reviewed_on": "2026-11-12",
+        "public_listing_interface": "Surveys and offers are personalized account content; manual review only.",
+        "automation_clause": "not_verified_manual_only_no_supported_worker_api",
+        "terms_read": [
+          "https://www.swagbucks.com/",
+          "https://help.swagbucks.com/"
+        ],
+        "not_read_or_unavailable": [
+          "Full contributor terms and any platform-specific written permission for automated worker-side access were not independently verified; no scraper or logged-in browser integration is enabled."
+        ],
+        "findings": [
+          "Official availability guidance says Swagbucks supports some African countries but does not confirm Kenya specifically. Unsupported users may be asked to register interest or wait.",
+          "Reward-store items vary by location; electronic gift cards and PayPal rewards, where offered, may take up to five business days after redemption. No account automation is enabled."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Manual use only: no supported public worker API or permission for account automation has been verified."
+    },
+    {
+      "platform_id": "taskmarket",
+      "name": "Taskmarket (Daydreams Labs)",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "manual_public_review_no_worker_api_permission_verified",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_task_discovery",
+        "scraping_without_written_permission",
+        "automated_logged_in_browsing",
+        "automated_application_submission",
+        "automated_assessment_answers",
+        "automated_interview_answers",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "automated_withdrawal",
+        "captcha_mfa_kyc_bypass",
+        "identity_or_location_bypass",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified_role_specific",
+        "note": "Do not infer eligibility from remote or global marketing. Confirm Kenya is accepted on the specific role and at onboarding."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Confirm the exact payment provider, Kenyan withdrawal route, minimums, fees and settlement timing before accepting work."
+      },
+      "last_policy_verified": null,
+      "policy_urls": [
+        "https://taskmarket.dev/",
+        "https://docs.taskmarket.dev/getting-started/first-task-worker"
+      ],
+      "notes": "Taskmarket lists funded human/agent tasks with on-chain settlement. Wallet setup, network fees, acceptance criteria and Kenya cash-out route require manual verification.",
+      "review": {
+        "reviewed_on": "2026-12-19",
+        "public_listing_interface": "Official public website and worker documentation reviewed; no worker-side API permission verified.",
+        "automation_clause": "No explicit permission for automated worker discovery, logged-in browsing, application, assessment or submission was verified; remain manual-only.",
+        "terms_read": [
+          "https://taskmarket.dev/",
+          "https://docs.taskmarket.dev/getting-started/first-task-worker"
+        ],
+        "not_read_or_unavailable": [
+          "Current candidate-specific eligibility, contract terms, task-level AI rules and Kenya payout availability must be checked inside the user's own account."
+        ],
+        "findings": [
+          "Official worker documentation describes task participation and acceptance-based rewards.",
+          "Docs describe Base/Tempo and USDC/OUSD settlement; wallet and on-chain fees create financial risk.",
+          "Kenya eligibility and cash-out route remain unverified; no wallet automation or signing."
+        ]
+      },
+      "execution": {
+        "verified_on": "2026-12-19",
+        "discovery": "Manual review of official public pages only.",
+        "instructions_retrieval": "Read the specific role or task instructions personally.",
+        "ai_assistance": {
+          "status": "task_specific_check_required",
+          "note": "Follow the role's assessment and task-level AI rules; never automate interviews or assessments."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Open the official site yourself.",
+          "Confirm Kenya eligibility for the exact role or task.",
+          "Check qualifications, assessment rules, rate and workload.",
+          "Confirm a usable payout route in Kenya and any fees.",
+          "Apply, complete assessments, accept work and submit deliverables yourself."
+        ],
+        "sources": [
+          "https://taskmarket.dev/",
+          "https://docs.taskmarket.dev/getting-started/first-task-worker"
+        ]
+      },
+      "access_class": "human_assisted_only",
+      "access_note": "Manual review only; no verified worker-side API permission. Applications, assessments, task execution and payout actions remain human-performed."
+    },
+    {
+      "platform_id": "telus_digital_ai",
+      "name": "TELUS Digital AI Community",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none_manual_portal_review_only",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "role_specific",
+        "note": "A Kenya-specific Personalized Internet Assessor result has appeared on the official careers board, but current availability must be checked live. Other roles may exclude Kenya."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Role/contract-specific. Confirm payment terms, minimums and Kenya payout route in the contributor account before accepting work."
+      },
+      "last_policy_verified": "2026-11-12",
+      "policy_urls": [
+        "https://app.telusinternational.ai/contributor/jobs",
+        "https://jobs.telusdigital.com/search/jobs/in/kenya?cfm5=AI+Community&ns_category=ai-community",
+        "https://www.telusdigital.com/careers/ai-community"
+      ],
+      "notes": "Manual portal review and local record import only. Do not infer Kenya eligibility or payout availability from a public homepage.",
+      "review": {
+        "reviewed_on": "2026-11-12",
+        "public_listing_interface": "Contributor jobs portal and public careers board; job/qualification pages and account-specific projects require manual review.",
+        "automation_clause": "not_verified_manual_only_no_supported_worker_api",
+        "terms_read": [
+          "https://app.telusinternational.ai/contributor/jobs",
+          "https://www.telusdigital.com/careers/ai-community"
+        ],
+        "not_read_or_unavailable": [
+          "Full contributor terms and any platform-specific written permission for automated worker-side access were not independently verified; no scraper or logged-in browser integration is enabled."
+        ],
+        "findings": [
+          "Official careers information describes AI Community project roles with role-specific locations and qualifications. A Kenya-specific assessor role has appeared in official search results, but this is not proof that it remains open now.",
+          "No public worker-task API or permission for account automation has been established. Assessments, identity checks, contracts, task execution and delivery remain manual."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Manual use only: no supported public worker API or permission for account automation has been verified."
+    },
+    {
+      "platform_id": "timebucks",
+      "name": "TimeBucks",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none_manual_portal_review_only",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "account_check",
+        "note": "Available offers and payout methods are generated by country and account verification state. Kenya and the actual cashout options remain account-level checks."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Official payout guidance says payout methods are selected/generated for the contributor's country and account verification state, with a USD 3 minimum and country-dependent fees; PayPal may cost 4% (minimum USD 0.25)."
+      },
+      "last_policy_verified": "2026-11-12",
+      "policy_urls": [
+        "https://timebucks.com/",
+        "https://timebucks.com/terms",
+        "https://timebucks.com/payouts"
+      ],
+      "notes": "Manual portal review and local record import only. Do not infer Kenya eligibility or payout availability from a public homepage.",
+      "review": {
+        "reviewed_on": "2026-11-12",
+        "public_listing_interface": "Offers and surveys are account-facing. No permitted discovery endpoint established; only manually observed entries may be imported.",
+        "automation_clause": "not_verified_manual_only_no_supported_worker_api",
+        "terms_read": [
+          "https://timebucks.com/",
+          "https://timebucks.com/terms",
+          "https://timebucks.com/payouts"
+        ],
+        "not_read_or_unavailable": [
+          "Full contributor terms and any platform-specific written permission for automated worker-side access were not independently verified; no scraper or logged-in browser integration is enabled."
+        ],
+        "findings": [
+          "Official payout guidance describes a USD 3 minimum and country-dependent payout methods and fees.",
+          "Terms and anti-fraud rules require truthful account details; location spoofing, duplicate accounts and automation are not used. No public worker-task API was verified."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Manual use only: no supported public worker API or permission for account automation has been verified."
+    },
+    {
+      "platform_id": "user_interviews",
+      "name": "User Interviews",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": false,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "automated_screener_answers",
+        "automated_survey_answers",
+        "automated_test_completion",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity",
+        "scrape_logged_in",
+        "probe_private_endpoints"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unsupported",
+        "note": "currently_unsupported_country_list_kenya_not_listed"
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Participant incentive options vary by study. Platform-distributed rewards use Tremendous; researcher-paid incentives vary. Kenya participation is currently not supported under the published participant-country list."
+      },
+      "equipment": {
+        "requirements": null,
+        "user_device_compatible": null,
+        "note": null
+      },
+      "last_policy_verified": "2026-11-12",
+      "policy_urls": [
+        "https://www.userinterviews.com/",
+        "https://support.userinterviews.com/hc/en-us/articles/51535822654099-Countries-where-you-can-participate-in-studies",
+        "https://support.userinterviews.com/hc/en-us/articles/51535828055699-Learn-how-and-when-you-ll-receive-your-incentive-payment"
+      ],
+      "notes": "The current official participant country list does not include Kenya and says people in unlisted countries cannot yet participate in studies. Do not apply or attempt country workarounds while that policy remains. Some User Interviews-distributed incentives use Tremendous digital rewards; researcher-paid study incentives vary and may be selected by the researcher. Neither route overrides the country restriction.",
+      "review": {
+        "reviewed_on": "2026-11-12",
+        "public_listing_interface": "No verified public participant-task feed/API or permission for automated participant-task discovery.",
+        "automation_clause": "No permission for automated account activity or task completion established; keep manual.",
+        "terms_read": [
+          "https://www.userinterviews.com/",
+          "https://support.userinterviews.com/hc/en-us/articles/51535822654099-Countries-where-you-can-participate-in-studies",
+          "https://support.userinterviews.com/hc/en-us/articles/51535828055699-Learn-how-and-when-you-ll-receive-your-incentive-payment"
+        ],
+        "not_read_or_unavailable": [],
+        "findings": [
+          "The current official participant country list does not include Kenya and says people in unlisted countries cannot yet participate in studies. Do not apply or attempt country workarounds while that policy remains. Some User Interviews-distributed incentives use Tremendous digital rewards; researcher-paid study incentives vary and may be selected by the researcher. Neither route overrides the country restriction."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "The current official participant country list does not include Kenya and says people in unlisted countries cannot yet participate in studies. Do not apply or attempt country workarounds while that policy remains. Some User Interviews-distributed incentives use Tremendous digital rewards; researcher-paid study incentives vary and may be selected by the researcher. Neither route overrides the country restriction."
+    },
+    {
+      "platform_id": "whop_workforce",
+      "name": "Whop Workforce",
+      "levels": [
+        "DOCUMENTED_API_ALLOWED",
+        "HUMAN_APPROVAL_REQUIRED"
+      ],
+      "public_discovery": "none",
+      "documented_api": {
+        "available": true,
+        "url": "https://docs.whop.com/api-reference/bounties/list-bounties",
+        "scope": "GET /bounties and GET /bounty_submissions with user OAuth scope bounty:basic:read; POST /bounty_submissions with user OAuth scope bounty:submission:create"
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [
+        "api_read"
+      ],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "website_scraping_or_page_monitoring",
+        "automated_likes_follows_comments_views",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_withdrawal",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "automation_permitted",
+      "country_eligibility": {
+        "kenya": "task_specific",
+        "note": "Every bounty carries allowed_country_codes. KE must be listed, or the list must be empty (documented as worldwide). Opening a listing proves nothing."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Payout terms name ACH, push-to-card, wire and cheque 'subject to jurisdiction' and list no countries. Confirm the payout methods your own Whop account offers in Kenya, and finish any identity check, before relying on a reward."
+      },
+      "equipment": {
+        "requirements": "Data-capture bounties are recorded in the Whop iOS app (iPhone); some also need a head mount. Other bounty types state their own needs.",
+        "user_device_compatible": null,
+        "note": "Samsung Galaxy A05 (Android): iPhone/data-capture bounties are excluded automatically; other bounties are checked one by one."
+      },
+      "last_policy_verified": "2026-11-10",
+      "policy_urls": [
+        "https://whop.com/whop-workforce/",
+        "https://docs.whop.com/api-reference/bounties/bounty",
+        "https://docs.whop.com/api-reference/bounties/list-bounties",
+        "https://whop.com/earnings-terms/",
+        "https://whop.com/payout-terms/"
+      ],
+      "notes": "Bounties are read and completed through the official API where the action and scope are authorized. The platform's task instructions and the participant's real-world obligations still govern; the app never fabricates personal proof, accepts a task automatically, withdraws money, or bypasses identity checks.",
+      "review": {
+        "reviewed_on": "2026-11-10",
+        "public_listing_interface": "documented API: GET https://api.whop.com/api/v1/bounties (user OAuth token; 403 without the bounty-read scope)",
+        "automation_clause": "documented_api_with_user_oauth_permitted__website_automation_prohibited",
+        "terms_read": [
+          "https://docs.whop.com/api-reference/bounties/bounty",
+          "https://docs.whop.com/api-reference/bounties/list-bounties",
+          "https://docs.whop.com/api-reference/bounty-submissions/bounty-submission",
+          "https://docs.whop.com/developer/guides/oauth",
+          "https://whop.com/earnings-terms/",
+          "https://whop.com/payout-terms/"
+        ],
+        "not_read_or_unavailable": [
+          "https://whop.com/terms-of-service/ returned 404 on 2026-11-10: the clause against robots, spiders and scrapers is recorded from the owner's reading and was not re-read here",
+          "A separate Whop Developer Terms page was not located"
+        ],
+        "findings": [
+          "List Bounties: 'for a user token, the bounties the user can see and work'. allowed_country_codes: 'Empty means worldwide'.",
+          "A submission is authored with a user credential (POST /bounty_submissions, scope bounty:submission:create). This program does not request that scope: submitting stays manual.",
+          "Bounty Program terms: participants must be 18+ with an account in good standing; the seller approves the proof, then the reward is sent to the participant's account. Fraudulent activity can end participation.",
+          "data_capture bounties: proof is clips recorded in the Whop app; they are never workable from an Android phone here."
+        ]
+      },
+      "execution": {
+        "verified_on": "2026-11-10",
+        "discovery": "Open bounties and your own submissions, via the documented API with your OAuth token.",
+        "instructions_retrieval": "official_api: the bounty's description field is the task instruction.",
+        "ai_assistance": {
+          "status": "task_specific",
+          "note": "No platform-wide AI rule was found in the pages read. Each bounty's own instructions govern (several demand raw, unedited, personally recorded material). AI is never used to imitate a real person, review, recording or engagement."
+        },
+        "automated_discovery_of_task_instructions": true,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": {
+          "evidence_url": "https://docs.whop.com/api-reference/bounty-submissions/create-bounty-submission",
+          "clause": "The official Bounty Submission API supports worker-authored POST /bounty_submissions with a user OAuth credential and the bounty:submission:create scope. This permits submission of an existing completed deliverable; it does not authorize automated task acceptance, task execution, physical capture, account engagement, or withdrawal.",
+          "scope": "user OAuth: bounty:submission:create",
+          "verified_on": "2026-12-19",
+          "status": "permitted"
+        },
+        "manual_steps": [
+          "Open the bounty on Whop from your own account and start the attempt yourself.",
+          "Do the real-world part yourself (post from your own account, record your own footage). Nothing is simulated.",
+          "Submit the proof (links or files) in Whop yourself.",
+          "After approval, check the credited amount in your Whop balance and record it here.",
+          "Withdraw yourself; record the payout reference only when the money has arrived."
+        ],
+        "sources": [
+          "https://docs.whop.com/api-reference/bounty-submissions/create-bounty-submission",
+          "https://whop.com/earnings-terms/",
+          "https://whop.com/payout-terms/"
+        ]
+      },
+      "access_class": "official_api_permitted",
+      "api_account_access": [
+        "read open bounties",
+        "read your own submissions and their review status",
+        "submit completed deliverables through POST /bounty_submissions with the user's explicit OAuth grant"
+      ],
+      "access_note": "Official API discovery/monitoring plus user-authorized bounty submission. Task acceptance and task execution remain separately permission-gated; no browser automation."
+    }
+  ]
+}

@@ -44,10 +44,12 @@ class CapabilityRecordTests(unittest.TestCase):
         for pid in ("clickworker", "rapidworkers"):
             self.assertIsNone(CAPS[pid]["last_policy_verified"], pid)
             self.assertIn("UNVERIFIED", CAPS[pid]["levels"], pid)
-        for pid in ("opentrain_ai", "gainworkers", "reworkio"):
+        for pid in ("opentrain_ai", "reworkio"):
             self.assertEqual(CAPS[pid]["last_policy_verified"], "2026-11-08")
             self.assertTrue(CAPS[pid]["policy_urls"])
-        for pid in ("microworkers", "sproutgigs", "handshake_ai", "braintrust"):
+        for pid in ("gainworkers", "microworkers", "sproutgigs"):
+            self.assertEqual(CAPS[pid]["last_policy_verified"], "2026-12-20", pid)
+        for pid in ("handshake_ai", "braintrust"):
             self.assertEqual(CAPS[pid]["last_policy_verified"], "2026-11-09", pid)
 
     def test_rapidworkers_domain_is_io_not_net(self):
@@ -85,6 +87,14 @@ class IndividualReviewTests(unittest.TestCase):
     def test_unread_terms_are_listed_not_hidden(self):
         for pid in ("clickworker", "sproutgigs", "rapidworkers"):
             self.assertTrue(CAPS[pid]["review"]["not_read_or_unavailable"], pid)
+
+    def test_five_target_platforms_deny_agent_account_and_task_actions(self):
+        targets = ("taskmarket", "sproutgigs", "microworkers", "rapidworkers", "gainworkers")
+        for pid in targets:
+            for action in ("authenticated_inspect", "initiate_task", "browser_task_execution",
+                           "submit_via_workflow", "auto_accept_task", "auto_complete_task",
+                           "auto_submit_evidence"):
+                self.assertFalse(policy.check_action(pid, action, user_authorized=True).allowed, f"{pid}:{action}")
 
     def test_rapidworkers_social_engagement_tasks_are_flagged_as_not_to_do(self):
         self.assertIn("social_engagement_manipulation_tasks", CAPS["rapidworkers"]["prohibited_automation"])

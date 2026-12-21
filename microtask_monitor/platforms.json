@@ -48,7 +48,8 @@
         "captcha_or_identity_bypass",
         "vpn_or_proxy_geo_bypass"
       ],
-      "notes": "Reviewed 2026-11-08. Task listings are behind login (/jobs redirects to /login; robots.txt disallows /jobs/ and other work areas). The Terms of Service prohibit scraping and bots and VPN/proxy use to bypass geo rules. The documented API (/api/v2) is an employer/SMM-reseller API (services, orders, wallet) and is not a worker-task discovery API, so it is not used. Review tasks manually in your own signed-in session; optionally record them in data/manual/gainworkers_tasks.json for scoring."
+      "notes": "Reviewed 2026-11-08. Task listings are behind login (/jobs redirects to /login; robots.txt disallows /jobs/ and other work areas). The Terms of Service prohibit scraping and bots and VPN/proxy use to bypass geo rules. The documented API (/api/v2) is an employer/SMM-reseller API (services, orders, wallet) and is not a worker-task discovery API, so it is not used. Review tasks manually in your own signed-in session; optionally record them in data/manual/gainworkers_tasks.json for scoring.",
+      "dashboard_url": "https://www.gainworkers.com/"
     },
     {
       "id": "hivemicro",
@@ -93,12 +94,13 @@
         "captcha_or_identity_bypass"
       ],
       "notes": "Keep logged-in work manual unless current official rules explicitly permit a specific integration.",
-      "platform_type": "microtask"
+      "platform_type": "microtask",
+      "dashboard_url": "https://www.microworkers.com/"
     },
     {
       "id": "rapidworkers",
       "name": "RapidWorkers",
-      "official_url": "https://rapidworkers.io/",
+      "official_url": "https://www.rapidworkers.io/",
       "identity_status": "user_confirmed_domain",
       "kenya_eligibility": "unverified",
       "automation_status": "manual_only_pending_current_terms_review",
@@ -112,7 +114,8 @@
         "captcha_or_identity_bypass"
       ],
       "notes": "Domain supplied by user. Verify current terms, operator identity, payment rules and task eligibility before any account connection.",
-      "platform_type": "microtask"
+      "platform_type": "microtask",
+      "dashboard_url": "https://www.rapidworkers.io/"
     },
     {
       "id": "sproutgigs",
@@ -132,7 +135,8 @@
         "captcha_or_identity_bypass"
       ],
       "notes": "Treat as manual-only until current official policy confirms otherwise.",
-      "platform_type": "microtask"
+      "platform_type": "microtask",
+      "dashboard_url": "https://sproutgigs.com/"
     },
     {
       "id": "timebucks",
@@ -510,8 +514,8 @@
       "id": "taskmarket",
       "name": "Taskmarket (Daydreams Labs)",
       "platform_type": "bounty_marketplace",
-      "official_url": "https://taskmarket.dev/",
-      "dashboard_url": "https://taskmarket.dev/",
+      "official_url": "https://taskmarket.dev/tasks",
+      "dashboard_url": "https://taskmarket.dev/tasks",
       "identity_status": "official_site_and_worker_documentation_reviewed",
       "kenya_eligibility": "unverified_wallet_network_and_payout_availability_check_required",
       "automation_status": "manual_wallet_setup_and_task_selection_agent_integration_not_enabled",

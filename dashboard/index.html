@@ -208,7 +208,23 @@ footer{padding:22px 0;color:#778398;font-size:12px}
 
  <section id="execution" class="panel">
   <h1>Execution Centre</h1>
-  <p class="muted">Turn REAL task instructions from your own account into checked deliverables. Paste the instructions (and upload any input files); the right specialist does the work in an isolated folder, independent quality checks run, and you review, approve and submit yourself. AI tools only run when the platform/client rules allow it and you approve each run. Nothing here logs in, accepts work, submits or handles money.</p>
+  <p class="muted">Turn real task instructions from your own account into checked deliverables. The local worker prepares files in an isolated workspace and independent quality checks run. The separate Chrome bridge can inspect and execute task steps only on platforms whose verified capability record explicitly permits those actions; otherwise the platform interaction remains yours. AI assistance is task-specific. This agent does not bypass CAPTCHAs, MFA, KYC, location restrictions, or platform rules, and never handles withdrawals.</p>
+  <div class="card" id="chromeBridgeCard" style="margin:12px 0">
+   <div class="section-head"><div><h2>Google Chrome task execution bridge</h2><p class="muted">Connect your existing Google Chrome Default profile through the Playwright extension. The platform cards are normal links that open in this same tab, preserving your one-tab workflow. The agent does not inspect or act on account pages unless that exact platform action is separately permitted.</p></div><div class="row" style="flex:0 0 auto"><button class="btn primary" id="chromeConnectBtn" onclick="connectChromeBridge()">Connect existing Chrome</button><button class="btn" onclick="loadChromeBridge()">Refresh</button></div></div>
+   <div id="chromeBridgeState" class="banner warn">Chrome bridge is not connected.</div>
+   <div id="chromeBridgeGate" class="muted" style="margin-top:8px">Checking platform execution permissions…</div>
+  </div>
+  <div class="card" id="platformChromePanel" style="margin:12px 0">
+   <div class="section-head"><div><h2>Open a task platform in this Chrome tab</h2><p class="muted">Each button navigates the single tab selected in your Playwright Chrome extension to that platform's official website. Sign in and perform all task actions yourself wherever the rules require manual work. The agent will not read passwords, accept tasks, complete prohibited work or submit proof.</p></div><span class="tag info">Chrome only · one tab</span></div>
+   <div class="grid" id="platformChromeLinks" style="margin:10px 0">
+    <div class="card"><h3>Taskmarket</h3><p class="muted">AI-agent support is documented through its CLI; browser task automation is not yet verified. Public task page and account activity open in Chrome only.</p><div id="credential-status-taskmarket" class="muted">Checking saved login…</div><a class="btn primary" href="https://taskmarket.dev/tasks" target="_self" rel="noopener">Open in current Chrome tab</a></div>
+    <div class="card"><h3>SproutGigs</h3><p class="muted">Worker tasks and proof must be completed by you, not bots, scripts or AI agents.</p><div id="credential-status-sproutgigs" class="muted">Checking saved login…</div><a class="btn" href="https://sproutgigs.com/" target="_self" rel="noopener">Open in current Chrome tab</a></div>
+    <div class="card"><h3>Microworkers</h3><p class="muted">Terms prohibit automated access. Manual account use only.</p><div id="credential-status-microworkers" class="muted">Checking saved login…</div><a class="btn" href="https://www.microworkers.com/" target="_self" rel="noopener">Open in current Chrome tab</a></div>
+    <div class="card"><h3>RapidWorkers</h3><p class="muted">Worker feed is manual. AI-written opinion answers and bot activity are excluded.</p><div id="credential-status-rapidworkers" class="muted">Checking saved login…</div><a class="btn" href="https://www.rapidworkers.io/" target="_self" rel="noopener">Open in current Chrome tab</a></div>
+    <div class="card"><h3>GainWorkers</h3><p class="muted">Worker terms prohibit bots. Employer API is not a worker-task API.</p><div id="credential-status-gainworkers" class="muted">Checking saved login…</div><a class="btn" href="https://www.gainworkers.com/" target="_self" rel="noopener">Open in current Chrome tab</a></div>
+   </div>
+   <div id="platformChromeState" class="muted">Connect the Playwright extension and select this dashboard tab before opening a platform.</div>
+  </div>
   <div class="section-head"><h2>Real work, counted separately</h2><span class="muted">Each number counts a different real record. Quoted rewards are never income.</span></div>
   <div class="grid" id="centreFunnel" style="margin:12px 0"></div>
   <div class="split" style="margin:12px 0">
@@ -913,8 +929,41 @@ function renderWhop(){
 }
 $("whopFilter").addEventListener("change",renderWhop);
 function connText(s){return ({connected_verified:"verified (API answered your authorization)",connected_user_confirmed:"signed in (confirmed by you)",check_due:"check due",needs_user_action:"needs you",login_in_progress:"login in progress",not_connected:"not connected",blocked:"blocked"})[s]||s}
+async function loadPlatformCredentialStatus(){
+ const r=await act(()=>api("GET","/api/connections"));if(!r)return;
+ const byId=new Map((r.connections||[]).map(x=>[x.platform_id,x]));
+ for(const pid of ["taskmarket","sproutgigs","microworkers","rapidworkers","gainworkers"]){
+  const el=E("credential-status-"+pid);if(!el)continue;
+  const item=byId.get(pid);
+  el.textContent=item&&item.saved_login
+   ?"Saved login record detected in local Windows credential vault; its value is never sent to the browser agent."
+   :"No saved login record detected in the local vault.";
+ }
+}
+
+async function loadChromeBridge(){
+ const r=await act(()=>api("GET","/api/chrome"));if(!r)return;
+ const b=r.browser||{};
+ E("chromeBridgeState").className="banner "+(b.running?"ok":"warn");
+ E("chromeBridgeState").textContent=(b.running?"CONNECTED":"NOT CONNECTED")+" · "+(b.browser||"Google Chrome")+" · "+(b.profile||"Default")+" · "+(b.transport||"Playwright Chrome Extension");
+ if(r.browser_execution_ready){
+  E("chromeBridgeGate").textContent="Verified browser-execution platforms: "+(r.browser_execution_platforms||[]).join(", ")+".";
+ }else{
+  E("chromeBridgeGate").textContent="Platform gate: 0 of "+Number(r.platform_count||0)+" registered platforms currently authorize authenticated browser task execution. Chrome can be connected, but task tabs/actions remain locked until a platform's exact permission is verified and recorded.";
+ }
+}
+async function connectChromeBridge(){
+ const b=E("chromeConnectBtn");b.disabled=true;
+ const r=await act(()=>api("POST","/api/chrome/connect",{}),"Playwright extension bridge started in Google Chrome.");
+ b.disabled=false;
+ if(r){await loadChromeBridge();
+ loadPlatformCredentialStatus();toast("The platform cards are normal same-tab links. Click one to open it in this Chrome tab; sign in and complete verification yourself.")}
+}
+
 async function loadExecutions(){
  loadCentre();
+ loadChromeBridge();
+ loadPlatformCredentialStatus();
  const r=await act(()=>api("GET","/api/executions"));if(!r)return;execData=r;
  if($("execPlatform").options.length<2)$("execPlatform").innerHTML=platformOptions("(choose platform)");
  if($("execType").options.length<2)$("execType").innerHTML='<option value="">Detect from instructions</option>'+r.work_types.filter(w=>w!=="unknown").map(w=>'<option>'+w+'</option>').join("");

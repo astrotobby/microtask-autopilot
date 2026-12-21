@@ -1,4 +1,4 @@
-"""Multi-provider OpenAI-compatible LLM router with persistent health and circuit breakers.
+﻿"""Multi-provider OpenAI-compatible LLM router with persistent health and circuit breakers.
 
 The router is intentionally provider-agnostic: model names and endpoints are configuration,
 not claims that a vendor currently offers a particular uncensored model. Credentials are read
@@ -40,6 +40,7 @@ class Provider:
     api_key_env: str = ""
     secret_name: str = "api_key"
     secret_platform: str = ""
+    supports_tools: bool = True
     local: bool = False
     timeout: float = 45.0
 
@@ -165,6 +166,78 @@ class LLMRouter:
             return False, "API credential is not configured"
         return True, ""
 
+    @staticmethod
+    def _tool_emulation_messages(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Create a strict JSON tool protocol for providers without native function calling."""
+        specs = []
+        for item in tools:
+            fn = item.get("function") if isinstance(item, dict) else None
+            if isinstance(fn, dict) and isinstance(fn.get("name"), str):
+                specs.append({"name": fn["name"], "description": fn.get("description", ""),
+                              "parameters": fn.get("parameters", {"type": "object"})})
+        protocol = (
+            "You are using a model without native function calling. To invoke a tool, return ONLY one JSON object "
+            "with this exact shape: " + json.dumps({"tool": "TOOL_NAME", "arguments": {}}) + ". "
+            "Do not use Markdown fences. Available tools and schemas: " + json.dumps(specs, ensure_ascii=False) +
+            ". Never invent a tool name. If no tool is needed, return the final user-facing answer as normal text."
+        )
+        out = [dict(m) for m in messages]
+        if out and out[0].get("role") == "system":
+            out[0] = {**out[0], "content": str(out[0].get("content") or "") + chr(10) * 2 + protocol}
+        else:
+            out.insert(0, {"role": "system", "content": protocol})
+        return out
+
+    @staticmethod
+    def _normalize_emulated_tool_calls(response: dict[str, Any], tools: list[dict[str, Any]]) -> dict[str, Any]:
+        """Validate text-protocol tool requests and normalize them to OpenAI tool_calls."""
+        choices = response.get("choices") or []
+        if not choices:
+            return response
+        message = choices[0].get("message") or {}
+        content = message.get("content")
+        if not isinstance(content, str):
+            return response
+        raw = content.strip()
+        fence = chr(96) * 3
+        if raw.startswith(fence):
+            raw = raw.split(chr(10), 1)[1].rsplit(fence, 1)[0].strip()
+        try:
+            obj = json.loads(raw)
+        except (ValueError, TypeError):
+            return response
+        if not isinstance(obj, dict):
+            return response
+        requested = obj.get("tool_calls")
+        if requested is None and isinstance(obj.get("tool"), str):
+            requested = [{"name": obj.get("tool"), "arguments": obj.get("arguments", {})}]
+        if requested is None:
+            return response
+        if not isinstance(requested, list) or not requested:
+            raise ValueError("Text model returned an invalid tool_calls list")
+        allowed = {item.get("function", {}).get("name") for item in tools
+                   if isinstance(item, dict) and isinstance(item.get("function"), dict)}
+        normalized = []
+        for call in requested:
+            if not isinstance(call, dict):
+                raise ValueError("Text model returned a malformed tool call")
+            function = call.get("function") if isinstance(call.get("function"), dict) else call
+            name = function.get("name") or function.get("tool")
+            if name not in allowed:
+                raise ValueError("Text model requested an unavailable tool")
+            arguments = function.get("arguments", {})
+            if isinstance(arguments, str):
+                arguments = json.loads(arguments)
+            if not isinstance(arguments, dict):
+                raise ValueError("Text model tool arguments must be a JSON object")
+            normalized.append({"id": "call_" + uuid.uuid4().hex, "type": "function",
+                               "function": {"name": name, "arguments": json.dumps(arguments, ensure_ascii=False)}})
+        message["tool_calls"] = normalized
+        message["content"] = None
+        choices[0]["message"] = message
+        choices[0]["finish_reason"] = "tool_calls"
+        return response
+
     def _request(self, provider: Provider, messages: list[dict[str, Any]],
                  tools: list[dict[str, Any]] | None, kwargs: dict[str, Any]) -> dict[str, Any]:
         payload = {"model": provider.model, "messages": messages, **kwargs, "stream": False}
@@ -254,6 +327,9 @@ class LLMRouter:
         deadline = time.monotonic() + timeout
         reasons: list[str] = []
         for index, p in enumerate(candidates):
+            if tools and not p.supports_tools:
+                # Text-only providers can still use the validated JSON tool-emulation path below.
+                log.info("LLM router using JSON tool emulation for %s", p.id)
             ok, reason = self._eligible(p, time.time())
             if not ok:
                 reasons.append(f"{p.id}: {reason}")
@@ -265,9 +341,15 @@ class LLMRouter:
                 break
             started = time.monotonic()
             try:
+                emulated_tools = bool(tools and not p.supports_tools)
+                request_messages = self._tool_emulation_messages(messages, tools) if emulated_tools else messages
+                request_tools = None if emulated_tools else tools
+                request_kwargs = {k: v for k, v in kwargs.items() if k != "tool_choice"} if emulated_tools else kwargs
                 response = await asyncio.wait_for(
-                    asyncio.to_thread(self._request, p, messages, tools, kwargs),
+                    asyncio.to_thread(self._request, p, request_messages, request_tools, request_kwargs),
                     timeout=min(remaining, p.timeout))
+                if emulated_tools:
+                    response = self._normalize_emulated_tool_calls(response, tools)
                 self._validate(response)
                 self._record_success(p, (time.monotonic() - started) * 1000)
                 response.setdefault("id", "chatcmpl-" + uuid.uuid4().hex)
@@ -303,7 +385,7 @@ class LLMRouter:
                 "active_model": next((p.model for p in self.providers if p.id == self.active_provider), None),
                 "providers": [
             {**asdict(self.health[p.id]), "name": p.name, "model": p.model, "base_url": p.base_url, "priority": p.priority,
-             "enabled": p.enabled, "healthy": self.health[p.id].last_status == "healthy",
+             "enabled": p.enabled, "supports_tools": p.supports_tools, "healthy": self.health[p.id].last_status == "healthy",
              "success_rate": round(self.health[p.id].success_count * 100 / max(1, self.health[p.id].success_count + self.health[p.id].failure_count), 1),
              "failure_rate": round(self.health[p.id].failure_count * 100 / max(1, self.health[p.id].success_count + self.health[p.id].failure_count), 1),
              "circuit_open": bool(self.health[p.id].circuit_open_until and self.health[p.id].circuit_open_until > now)}
