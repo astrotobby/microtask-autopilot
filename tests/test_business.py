@@ -334,6 +334,18 @@ class ProposalTests(Base):
         self.assertEqual(bp.propose(self.conn, lead["id"])["mode"], "B")
         self.assertFalse(any(s["policy"]["automated_proposals"] == "allowed" and s["kind"] == "marketplace" for s in bc.sources()))   # no mode A today
 
+    def test_public_hn_freelancer_request_gets_direct_reply_mode_when_it_supplies_contact(self):
+        bl.ingest(self.conn, [{"title": "Seeking Freelancer: Python REST API integration",
+                               "description": "We need a freelancer to build a Python REST API with tests and documentation. Budget $500.",
+                               "contact": "founder@example.org", "url": "https://news.ycombinator.com/item?id=888001"}],
+                  "hn_seeking_freelancer")
+        lead = bl.ranked(self.conn, "qualified")[0]
+        cfg = bc.load()
+        cfg["autonomy"]["send_proposals_where_permitted"] = True
+        proposal = bp.propose(self.conn, lead["id"], cfg)
+        self.assertEqual(proposal["mode"], "C")
+        self.assertIn("publicly invited freelancer replies", proposal["mode_reason"])
+
     def test_idempotent_and_guarded(self):
         lead = self.lead()
         first = bp.propose(self.conn, lead["id"])
@@ -681,10 +693,58 @@ class InboundProposalAutonomyTests(Base):
         self.assertEqual(be.send_ready_proposals(self.conn, cfg, mailer), [])
         self.assertEqual(len(mailer.sent), 1)
 
+    def test_hn_who_is_hiring_contract_roles_are_not_auto_replied_to(self):
+        bl.ingest(self.conn, [{"title": "Acme | Contract Backend Engineer | Python",
+                               "description": "We are hiring a contract Python engineer to build a REST API with tests. Budget $500.",
+                               "contact": "hiring@example.org", "url": "https://news.ycombinator.com/item?id=888004"}],
+                  "hn_seeking_freelancer")
+        lead = bl.ranked(self.conn, "qualified")[0]
+        cfg = bc.load()
+        cfg["autonomy"]["send_proposals_where_permitted"] = True
+        proposal = bp.propose(self.conn, lead["id"], cfg)
+        self.assertEqual(proposal["mode"], "B")
+        mailer = Mailer()
+        self.assertEqual(be.send_ready_proposals(self.conn, cfg, mailer), [])
+        self.assertEqual(mailer.sent, [])
+
+    def test_public_hn_client_replies_send_under_permitted_source_authorization(self):
+        bl.ingest(self.conn, [{"title": "Seeking Freelancer: Python REST API integration",
+                               "description": "We need a freelancer to build a Python REST API with tests and documentation. Budget $500.",
+                               "contact": "founder@example.org", "url": "https://news.ycombinator.com/item?id=888002"}],
+                  "hn_seeking_freelancer")
+        lead = bl.ranked(self.conn, "qualified")[0]
+        cfg = bc.load()
+        cfg["autonomy"]["send_proposals_where_permitted"] = True
+        proposal = bp.propose(self.conn, lead["id"], cfg)
+        self.assertEqual(proposal["mode"], "C")
+        mailer = Mailer()
+        result = be.send_ready_proposals(self.conn, cfg, mailer)
+        self.assertEqual(len(result), 1)
+        self.assertTrue(result[0]["sent"])
+        self.assertEqual(mailer.sent[0]["To"], "founder@example.org")
+
+    def test_legacy_hn_draft_is_promoted_only_for_public_invited_reply(self):
+        bl.ingest(self.conn, [{"title": "Seeking Freelancer: Python REST API integration",
+                               "description": "We need a freelancer to build a Python REST API with tests and documentation. Budget $500.",
+                               "contact": "founder@example.org", "url": "https://news.ycombinator.com/item?id=888003"}],
+                  "hn_seeking_freelancer")
+        lead = bl.ranked(self.conn, "qualified")[0]
+        cfg = bc.load()
+        proposal = bp.propose(self.conn, lead["id"], cfg)
+        # Model a draft written before this direct-reply capability was added.
+        self.conn.execute("UPDATE biz_proposals SET mode='B' WHERE id=?", (proposal["proposal_id"],))
+        cfg["autonomy"]["send_proposals_where_permitted"] = True
+        mailer = Mailer()
+        result = be.send_ready_proposals(self.conn, cfg, mailer)
+        self.assertEqual(len(result), 1)
+        self.assertTrue(result[0]["sent"])
+        mode = self.conn.execute("SELECT mode FROM biz_proposals WHERE id=?", (proposal["proposal_id"],)).fetchone()["mode"]
+        self.assertEqual(mode, "C")
+
     def test_marketplace_mode_b_proposals_are_never_sent_by_inbound_sender(self):
         lead = self.lead()
         with db.tx(self.conn):
-            self.conn.execute("UPDATE biz_leads SET source_id='hn_seeking_freelancer' WHERE id=?",
+            self.conn.execute("UPDATE biz_leads SET source_id='freelancer_com' WHERE id=?",
                               (lead["id"],))
         proposal = bp.propose(self.conn, lead["id"])
         self.assertEqual(proposal["mode"], "B")

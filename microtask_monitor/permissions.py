@@ -260,11 +260,30 @@ def direct_profile() -> dict[str, Any]:
             "actions": a, "manual_import": True, "reviewed_on": today, "ai_use": "task_specific", "record_hash": "user_authority"}
 
 
-def record_hash(record: dict[str, Any]) -> str:
-    """Fingerprint of the policy-relevant part of a capability record. A change without a new review date suspends automation."""
-    keys = ("levels", "permitted_automation", "prohibited_automation", "application_submission", "evidence_submission", "documented_api",
-            "api_account_access", "access_class", "policy_urls", "execution", "country_eligibility")
-    return hashlib.sha256(json.dumps({k: record.get(k) for k in keys}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+ACTION_HASH_FIELDS = {
+    "public_discovery": ("levels", "prohibited_automation", "public_discovery", "documented_api", "policy_urls", "country_eligibility", "review"),
+    "policy_monitor": ("levels", "prohibited_automation", "permitted_automation", "policy_urls", "country_eligibility", "review"),
+    "account_monitoring": ("levels", "permitted_automation", "prohibited_automation", "documented_api", "api_account_access", "country_eligibility", "review"),
+    "task_preparation": ("levels", "permitted_automation", "prohibited_automation", "public_discovery", "documented_api", "api_account_access", "country_eligibility", "review"),
+    "task_execution": ("levels", "prohibited_automation", "execution", "access_class", "country_eligibility", "review"),
+    "auto_submission": ("levels", "prohibited_automation", "evidence_submission", "execution", "country_eligibility", "review"),
+}
+
+
+def record_hash(record: dict[str, Any], action: str | None = None) -> str:
+    """Fingerprint one action's policy evidence (or the legacy whole-record fingerprint).
+
+    Per-action hashes stop a new submission API scope from freezing an unrelated,
+    unchanged read-only scope. A legacy whole-record hash remains available for
+    migrating databases created before action-scoped evidence was introduced.
+    """
+    if action in ACTION_HASH_FIELDS:
+        keys = ACTION_HASH_FIELDS[action]
+    else:
+        keys = ("levels", "permitted_automation", "prohibited_automation", "application_submission", "evidence_submission", "documented_api",
+                "api_account_access", "access_class", "policy_urls", "execution", "country_eligibility")
+    payload = {k: record.get(k) for k in keys}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
 def profile(platform_id: str, caps: dict[str, dict[str, Any]] | None = None) -> dict[str, Any] | None:
@@ -281,37 +300,51 @@ def known(platform_id: str, caps: dict[str, dict[str, Any]] | None = None) -> bo
 
 # ------------------------------------------------------------------------------------------- evidence store
 def sync(conn, caps: dict[str, dict[str, Any]] | None = None) -> dict[str, Any]:
-    """Mirror every platform/action permission result into SQLite with its evidence. Detects records that changed without re-review."""
+    """Mirror per-action permissions and suspend only the action whose evidence changed without review."""
     caps = policy.load_capabilities() if caps is None else caps
-    now, suspended = db.now_iso(), []
+    now, suspended = db.now_iso(), set()
     with db.tx(conn):
         for pid, rec in caps.items():
             prof = derive(rec)
             old = {r["action"]: dict(r) for r in conn.execute("SELECT * FROM permission_evidence WHERE platform_id=?", (pid,))}
-            prior = next(iter(old.values()), None)
-            reason = prior["suspended_reason"] if prior else None
-            if prior and prior["record_hash"] and prior["record_hash"] != prof["record_hash"]:
-                if str(prof["reviewed_on"] or "") > str(prior["last_reviewed"] or ""):
-                    reason = None                                   # a newer dated review replaces the old evidence
-                else:
-                    reason = "The capability record changed without a new review date: automation is suspended until the terms are re-reviewed"
-                    suspended.append(pid)
+            legacy_hash = record_hash(rec)
             for action, e in prof["actions"].items():
+                prior = old.get(action)
+                fingerprint = record_hash(rec, action)
+                verified_on = e.get("verified_on") or prof.get("reviewed_on")
+                reason = prior.get("suspended_reason") if prior else None
+                previous_hash = (prior or {}).get("record_hash")
+                previous_review = str((prior or {}).get("last_reviewed") or "")
+                # A matching legacy hash is a schema migration, not a policy change.
+                changed = bool(previous_hash and previous_hash not in (fingerprint, legacy_hash))
+                newer_review = bool(verified_on and str(verified_on) > previous_review)
+                if changed and not newer_review:
+                    reason = "This action's capability evidence changed without a newer review date; it must be re-reviewed before automation resumes"
+                    suspended.add(pid)
+                elif newer_review:
+                    reason = None
                 conn.execute("""INSERT INTO permission_evidence(platform_id,action,result,evidence_url,clause,scope,verified_on,last_reviewed,source,record_hash,suspended_reason,updated_at)
                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(platform_id,action) DO UPDATE SET result=excluded.result, evidence_url=excluded.evidence_url,
                     clause=excluded.clause, scope=excluded.scope, verified_on=excluded.verified_on, last_reviewed=excluded.last_reviewed, source=excluded.source,
                     record_hash=excluded.record_hash, suspended_reason=excluded.suspended_reason, updated_at=excluded.updated_at""",
-                             (pid, action, e["result"], e["evidence_url"], e["clause"] or e["why"], e["scope"], e["verified_on"], prof["reviewed_on"],
-                              "capability_record", prof["record_hash"], reason, now))
+                             (pid, action, e["result"], e["evidence_url"], e["clause"] or e["why"], e["scope"], e["verified_on"], verified_on,
+                              "capability_record", fingerprint, reason, now))
         if suspended:
-            db.audit(conn, "permission.suspended", "platform", ",".join(suspended), {"reason": "record_changed_without_review"}, actor="system")
-    return {"platforms": len(caps), "suspended": suspended}
+            db.audit(conn, "permission.suspended", "platform", ",".join(sorted(suspended)),
+                     {"reason": "action_record_changed_without_newer_review", "scope": "per_action"}, actor="system")
+    return {"platforms": len(caps), "suspended": sorted(suspended)}
 
 
-def suspension(conn, platform_id: str) -> str | None:
+def suspension(conn, platform_id: str, action: str | None = None) -> str | None:
+    """Return a platform-wide or action-specific suspension reason."""
     if conn is None or platform_id == DIRECT_LANE:
         return None
-    r = conn.execute("SELECT suspended_reason FROM permission_evidence WHERE platform_id=? AND suspended_reason IS NOT NULL LIMIT 1", (platform_id,)).fetchone()
+    if action:
+        r = conn.execute("SELECT suspended_reason FROM permission_evidence WHERE platform_id=? AND action=? AND suspended_reason IS NOT NULL LIMIT 1",
+                         (platform_id, action)).fetchone()
+    else:
+        r = conn.execute("SELECT suspended_reason FROM permission_evidence WHERE platform_id=? AND suspended_reason IS NOT NULL LIMIT 1",
+                         (platform_id,)).fetchone()
     return r[0] if r else None
 
 
@@ -359,7 +392,7 @@ def decide(conn, platform_id: str, action: str, task: dict[str, Any] | None = No
         reasons.append("the global stop is engaged")
     if prof["disabled_reason"] and action != "policy_monitor":
         reasons.append(prof["disabled_reason"])
-    held = suspension(conn, platform_id)
+    held = suspension(conn, platform_id, action)
     if held:
         reasons.append(held)
     if entry["result"] != "permitted":

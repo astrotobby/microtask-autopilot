@@ -171,6 +171,10 @@ def mode_for(lead: dict[str, Any], cfg: dict[str, Any]) -> tuple[str, str]:
     auto = src["policy"].get("automated_proposals")
     if src["kind"] == "inbound":
         return "C", "The client contacted you: a reply inside your configured pricing and rules"
+    if (src["id"] == "hn_seeking_freelancer" and src["policy"].get("direct_email_reply") == "allowed"
+            and re.match(r"^\s*seeking\s+freelancer\b", lead.get("title") or "", re.I)
+            and lead.get("contact") and cfg["autonomy"].get("send_proposals_where_permitted")):
+        return "C", "The client publicly invited freelancer replies and supplied a contact address; direct reply is owner-authorized"
     if auto == "allowed" and cfg["autonomy"].get("send_proposals_where_permitted"):
         return "A", f"{src['name']} permits automated applications ({src['policy'].get('evidence_url')}) and you switched it on"
     return "B", f"{src['name']}: automated applications are {auto.replace('_', ' ')}. The proposal is prepared for you to submit"

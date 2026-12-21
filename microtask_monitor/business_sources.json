@@ -3,7 +3,7 @@
   "reviewed_on": "2026-11-16",
   "sources": [
     {"id": "hn_seeking_freelancer", "name": "Hacker News monthly threads: contract and freelance client posts", "kind": "official_api", "fetch": "hn_thread", "url": "https://hacker-news.firebaseio.com/v0/user/whoishiring.json",
-     "policy": {"discovery": "allowed", "automated_proposals": "not_applicable", "evidence_url": "https://github.com/HackerNews/API", "note": "Official public read-only API, no key. Only client posts: SEEKING FREELANCER, and Who is hiring posts headed contract, freelance or part-time. Clients give their own contact details; you reply yourself (mode B)."},
+     "policy": {"discovery": "allowed", "automated_proposals": "not_applicable", "evidence_url": "https://github.com/HackerNews/API", "note": "Official public read-only API. Client-authored SEEKING FREELANCER posts publish their own contact details for replies. Only respond to client-authored posts headed SEEKING FREELANCER in the dedicated freelancer thread; contract roles from the separate Who is hiring thread remain prepared applications.", "direct_email_reply": "allowed"},
      "kenya": "open (direct clients)", "fees": "none", "min_interval_hours": 12},
     {"id": "wwr_programming", "name": "We Work Remotely: programming (RSS)", "kind": "rss", "fetch": "rss", "url": "https://weworkremotely.com/categories/remote-programming-jobs.rss",
      "policy": {"discovery": "allowed", "automated_proposals": "not_applicable", "evidence_url": "https://weworkremotely.com/api-terms-and-guidelines", "note": "Published RSS feed; attribute We Work Remotely. Mostly employment roles: supplementary."},

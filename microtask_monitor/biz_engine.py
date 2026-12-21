@@ -124,6 +124,25 @@ def send_ready_proposals(conn, cfg: dict[str, Any], mailer: Any = None) -> list[
         except Exception as exc:  # noqa: BLE001 - fail before creating a send attempt
             return [{"sent": False, "reason": f"SMTP preflight failed: {type(exc).__name__}: {str(exc)[:160]}"}]
 
+    # Existing HN client-response drafts were historically labelled mode B. Promote
+    # only client-authored public requests with a supplied contact, never job-board
+    # applications or general cold outreach.
+    if permitted_enabled:
+        rows_to_promote = conn.execute(
+            """SELECT p.id proposal_id,l.id lead_id FROM biz_proposals p JOIN biz_leads l ON l.id=p.lead_id
+               WHERE p.status='prepared' AND p.mode='B' AND l.source_id='hn_seeking_freelancer' ORDER BY p.id"""
+        ).fetchall()
+        for row in rows_to_promote:
+            lead = bl.get(conn, row["lead_id"])
+            mode, why = bp.mode_for(lead, cfg)
+            if mode != "C":
+                continue
+            with db.tx(conn):
+                conn.execute("UPDATE biz_proposals SET mode='C',updated_at=? WHERE id=? AND status='prepared' AND mode='B'",
+                             (db.now_iso(), row["proposal_id"]))
+                bc.audit(conn, "proposal.promote_public_client_reply", "proposal", row["proposal_id"],
+                         {"lead": row["lead_id"]}, permission=why)
+
     from email.message import EmailMessage
     from email.utils import make_msgid, parseaddr
     import re
@@ -156,7 +175,18 @@ def send_ready_proposals(conn, cfg: dict[str, Any], mailer: Any = None) -> list[
             break
         r = dict(row)
         if r["mode"] == "C":
-            if not inbound_enabled or r["source_id"] not in {"website_enquiry", "email_enquiry"}:
+            if r["source_id"] in {"website_enquiry", "email_enquiry"}:
+                if not inbound_enabled:
+                    continue
+            elif r["source_id"] == "hn_seeking_freelancer":
+                if not permitted_enabled:
+                    continue
+                try:
+                    if bc.source(r["source_id"]).get("policy", {}).get("direct_email_reply") != "allowed":
+                        continue
+                except bc.BizError:
+                    continue
+            else:
                 continue
         elif r["mode"] == "A":
             if not permitted_enabled:

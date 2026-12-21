@@ -161,7 +161,7 @@ def connection_state(conn, pid: str, caps: dict | None = None, now: datetime | N
         session = "NOT_CONNECTED"
     prof = permissions.profile(pid, caps) or {"actions": {}, "level": 0}
     account = (prof["actions"].get("account_monitoring") or {}).get("result", "unverified")
-    if permissions.suspension(conn, pid):
+    if permissions.suspension(conn, pid, "account_monitoring"):
         automation = "POLICY_UNVERIFIED"
     elif account == "permitted":
         automation = "AUTOMATION_PERMITTED"

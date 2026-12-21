@@ -159,7 +159,7 @@ class PermissionTests(Base):
     def test_changed_record_without_new_review_suspends_until_user_review(self):
         caps = copy.deepcopy(policy.load_capabilities())
         permissions.sync(self.conn, caps)
-        caps["opentrain_ai"]["permitted_automation"] = caps["opentrain_ai"]["permitted_automation"] + ["something_new"]
+        caps["opentrain_ai"]["public_discovery"] = "changed_public_listing_contract"
         self.assertEqual(permissions.sync(self.conn, caps)["suspended"], ["opentrain_ai"])
         d = permissions.decide(self.conn, "opentrain_ai", "public_discovery")
         self.assertFalse(d["allowed"])
@@ -175,6 +175,22 @@ class PermissionTests(Base):
         caps["whop_workforce"]["policy_urls"].append("https://whop.com/tos")
         caps["whop_workforce"]["last_policy_verified"] = "2099-01-01"
         self.assertEqual(permissions.sync(self.conn, caps)["suspended"], [])
+
+    def test_whop_submission_review_is_scoped_to_submission_permission(self):
+        caps = copy.deepcopy(policy.load_capabilities())
+        permissions.sync(self.conn, caps)
+        # Simulate the older database's blanket suspension after the new submission
+        # endpoint was added to the reviewed Whop capability record.
+        self.conn.execute(
+            "UPDATE permission_evidence SET suspended_reason='legacy platform-wide suspension', last_reviewed='2026-11-10', record_hash='older-record-hash' WHERE platform_id='whop_workforce'"
+        )
+        permissions.sync(self.conn, caps)
+        self.assertIsNone(permissions.suspension(self.conn, 'whop_workforce', 'auto_submission'))
+        self.assertIsNotNone(permissions.suspension(self.conn, 'whop_workforce', 'account_monitoring'))
+        task = {"title": "Submit completed data-cleaning file", "instructions": "Upload the finished CSV deliverable.", "ai_use": "allowed"}
+        settings = {"auto_execute": True, "auto_submit_platforms": {"whop_workforce": True}}
+        self.assertTrue(permissions.decide(self.conn, 'whop_workforce', 'auto_submission', task=task, settings=settings)["allowed"])
+        self.assertFalse(permissions.decide(self.conn, 'whop_workforce', 'account_monitoring')["allowed"])
 
     def test_hard_restrictions_are_never_executable_even_with_full_permission(self):
         self.use_caps(permissive_caps())
