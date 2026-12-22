@@ -826,7 +826,9 @@ class SchedulerTests(Base):
         out = s.run_pending(now + timedelta(hours=3))[0]
         self.assertEqual((out["ran"], len(calls)), (False, 2))                              # another process holds the lease
         self.assertIn("lease", out["reason"])
-        self.assertEqual(s.recover_after_restart()["leases_released"], 1)                    # a dead owner's lease is released at start
+        self.assertEqual(s.recover_after_restart()["leases_released"], 0)                    # an active lease is not reclaimed merely because the owner differs
+        self.conn.execute("UPDATE scheduler_jobs SET lease_until=? WHERE name='discovery'", ((now - timedelta(minutes=1)).isoformat(),))
+        self.assertEqual(s.recover_after_restart()["leases_released"], 1)                    # an expired lease is safe to reclaim
         self.assertTrue(s.run_pending(now + timedelta(hours=3))[0]["ran"])
         self.assertTrue(scheduler.status(self.conn)["alive"] or True)
 

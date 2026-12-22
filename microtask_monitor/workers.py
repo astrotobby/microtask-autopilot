@@ -674,13 +674,30 @@ class AgentWorker(Worker):
 # ---- deterministic data worker -------------------------------------------------------------------
 def load_spec(paths: dict[str, Path]) -> dict[str, Any] | None:
     f = paths["input"] / "spec.json"
-    if not f.exists():
+    if f.is_symlink() or not f.exists():
         return None
     try:
         spec = json.loads(f.read_text(encoding="utf-8"))
     except ValueError:
         return {"_error": "spec.json is not valid JSON"}
     return spec if isinstance(spec, dict) else {"_error": "spec.json must be an object"}
+
+
+def _workspace_file(folder: Path, value: Any, default: str | None = None) -> Path:
+    name = str(value or default or "")
+    candidate = Path(name)
+    if not name or candidate.is_absolute() or any(part == ".." for part in candidate.parts):
+        raise WorkerError("Data specification paths must stay inside the job workspace")
+    target = (folder / candidate).resolve(strict=False)
+    base = folder.resolve()
+    if target != base and base not in target.parents:
+        raise WorkerError("Data specification path escapes the job workspace")
+    current = base
+    for part in candidate.parts:
+        current = current / part
+        if current.is_symlink():
+            raise WorkerError("Symlinks are not allowed in data-worker paths")
+    return target
 
 
 def _case(value: str, mode: str) -> str:
@@ -701,8 +718,11 @@ class DataWorker(Worker):
             return super().preflight(job, paths) or None
         if "_error" in spec:
             return spec["_error"]
-        src = paths["input"] / str(spec.get("input", ""))
-        if not spec.get("input") or not src.is_file():
+        try:
+            src = _workspace_file(paths["input"], spec.get("input"))
+        except WorkerError:
+            src = paths["input"] / "__invalid__"
+        if not spec.get("input") or not src.is_file() or src.is_symlink():
             return f"spec.json names input '{spec.get('input')}' which is not among the uploaded files."
         return None
 
@@ -710,7 +730,9 @@ class DataWorker(Worker):
         spec = load_spec(paths)
         if not spec or "_error" in spec:
             return AgentWorker("data worker (AI)", "data").run(job, paths, runner, log, should_stop)
-        src = paths["input"] / spec["input"]
+        src = _workspace_file(paths["input"], spec["input"])
+        if not src.is_file() or src.is_symlink():
+            raise WorkerError("The data input is missing or is a symlink")
         with open(src, newline="", encoding="utf-8-sig") as fh:
             reader = csv.DictReader(fh)
             fields = reader.fieldnames or []
@@ -749,7 +771,7 @@ class DataWorker(Worker):
                 clean[cat["column"]] = next((label for label, kws in cat.get("rules", {}).items() if any(k.lower() in text for k in kws)), cat.get("default", "uncategorized"))
             kept.append(clean)
         columns = spec.get("columns") or (fields + ([spec["categorize"]["column"]] if spec.get("categorize") and spec["categorize"]["column"] not in fields else []))
-        out = paths["output"] / spec.get("output", "cleaned.csv")
+        out = _workspace_file(paths["output"], spec.get("output"), "cleaned.csv")
         out.parent.mkdir(parents=True, exist_ok=True)
         with open(out, "w", newline="", encoding="utf-8") as fh:
             w = csv.DictWriter(fh, fieldnames=columns, extrasaction="ignore")

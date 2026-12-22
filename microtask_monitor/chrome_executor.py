@@ -106,6 +106,7 @@ class ChromeMCPClient:
         self.reader: threading.Thread | None = None
         self.responses: dict[int, queue.Queue] = {}
         self.lock = threading.Lock()
+        self.write_lock = threading.Lock()
         self.next_id = 1
         self.tools: list[dict] = []
         self.stderr_tail: queue.Queue[str] = queue.Queue(maxsize=80)
@@ -151,8 +152,11 @@ class ChromeMCPClient:
             self.responses[request_id] = waiter
         message = {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params or {}}
         try:
-            self.process.stdin.write(json.dumps(message) + "\n")
-            self.process.stdin.flush()
+            with self.write_lock:
+                if not self.process or self.process.poll() is not None:
+                    raise ChromeExecutorError("Chrome extension transport stopped while sending the request.")
+                self.process.stdin.write(json.dumps(message) + "\n")
+                self.process.stdin.flush()
             response = waiter.get(timeout=timeout)
         except queue.Empty:
             raise ChromeExecutorError("Timed out waiting for Chrome browser transport.") from None
@@ -165,11 +169,12 @@ class ChromeMCPClient:
         return response.get("result", {})
 
     def notify(self, method: str, params: dict | None = None) -> None:
-        if self.process and self.process.stdin and self.process.poll() is None:
-            self.process.stdin.write(json.dumps({
-                "jsonrpc": "2.0", "method": method, "params": params or {}
-            }) + "\n")
-            self.process.stdin.flush()
+        with self.write_lock:
+            if self.process and self.process.stdin and self.process.poll() is None:
+                self.process.stdin.write(json.dumps({
+                    "jsonrpc": "2.0", "method": method, "params": params or {}
+                }) + "\n")
+                self.process.stdin.flush()
 
     def start(self) -> dict[str, Any]:
         if self.process and self.process.poll() is None:
@@ -549,8 +554,21 @@ def run_task(conn, run_id: str, router, max_steps: int = 25) -> dict:
     if host != _host(run["task_url"]):
         raise ChromeExecutorError("Open the task page in the selected Chrome tab before running this task.")
 
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        claimed = conn.execute(
+            "UPDATE chrome_task_runs SET status='running', updated_at=? WHERE id=? AND status IN ('queued','paused')",
+            (utc_now(), run_id),
+        ).rowcount
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    if claimed != 1:
+        raise ChromeExecutorError("This Chrome task was claimed by another worker.")
+    run = get_run(conn, run_id) or run
+
     actions: list[dict] = []
-    _update_run(conn, run_id, "running", actions)
     _run_event(conn, run_id, "started", {"browser": "Google Chrome", "profile": "Default"})
     system = (
         "You are operating the user's existing logged-in Google Chrome task page. "
@@ -681,11 +699,6 @@ def finalize_submission_with_router(conn, run_id: str, router) -> dict:
         raise ChromeExecutorError("Task has not passed the independent QA gate.")
     check_permission(run["platform_id"], "submit_via_workflow")
     check_permission(run["platform_id"], "auto_submit_evidence")
-    if conn.execute(
-        "SELECT 1 FROM chrome_task_events WHERE run_id=? AND event_type='submit_attempted' LIMIT 1",
-        (run_id,),
-    ).fetchone():
-        raise ChromeExecutorError("A final submission was already attempted. Automatic retry is disabled.")
     page_info = snapshot(run["platform_id"])
     page = page_info["snapshot"]
     system = (
@@ -707,7 +720,25 @@ def finalize_submission_with_router(conn, run_id: str, router) -> dict:
         raise ChromeExecutorError("A final submission button could not be verified.")
     if not re.search(r"\[ref\s*=\s*['\"]?" + re.escape(target) + r"['\"]?\]", page):
         raise ChromeExecutorError("The final submission control is not in the latest snapshot.")
-    _run_event(conn, run_id, "submit_attempted", {"label": label, "target": target})
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        if conn.execute(
+            "SELECT 1 FROM chrome_task_events WHERE run_id=? AND event_type='submit_attempted' LIMIT 1",
+            (run_id,),
+        ).fetchone():
+            conn.rollback()
+            raise ChromeExecutorError("A final submission was already attempted. Automatic retry is disabled.")
+        conn.execute(
+            "INSERT INTO chrome_task_events(run_id,event_type,detail_json,created_at) VALUES(?,?,?,?)",
+            (run_id, "submit_attempted", "{}", utc_now()),
+        )
+        conn.commit()
+    except ChromeExecutorError:
+        raise
+    except Exception:
+        conn.rollback()
+        raise
+    _run_event(conn, run_id, "submit_button_selected", {"label": label, "target": target})
     try:
         client().call_tool("browser_click", {"target": target, "element": label}, timeout=30)
         client().call_tool("browser_wait_for", {"time": 3}, timeout=10)

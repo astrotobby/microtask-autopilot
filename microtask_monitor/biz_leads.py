@@ -280,8 +280,14 @@ def http_get(url: str, timeout: int = 30) -> bytes:
     host = (urlparse(url).hostname or "").lower()
     if not url.startswith("https://") or any(d in host for d in bc.excluded_domains()):
         raise bc.BizError(f"Refused to fetch {url}")
+    try:
+        from microtask_monitor.source_registry import validate_public_https_url
+        validate_public_https_url(url, resolve_dns=True)
+    except Exception as exc:
+        raise bc.BizError(f"Refused to fetch non-public source: {exc}") from None
     req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json, application/rss+xml, text/xml"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:          # noqa: S310 - https only, fixed published sources
+    with urllib.request.urlopen(req, timeout=timeout) as r:          # noqa: S310 - destination validated above
+        validate_public_https_url(r.geturl(), resolve_dns=True)
         return r.read(MAX_BYTES)
 
 

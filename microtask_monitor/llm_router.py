@@ -240,6 +240,18 @@ class LLMRouter:
 
     def _request(self, provider: Provider, messages: list[dict[str, Any]],
                  tools: list[dict[str, Any]] | None, kwargs: dict[str, Any]) -> dict[str, Any]:
+        if self.transport is not None:
+            # Test/in-process transports do not perform network I/O and may use
+            # intentionally non-resolvable fixture URLs.
+            pass
+        elif provider.local:
+            from urllib.parse import urlparse
+            host = (urlparse(provider.base_url).hostname or "").lower()
+            if host not in {"127.0.0.1", "localhost", "::1"}:
+                raise ValueError("Local LLM providers must use a loopback endpoint")
+        else:
+            from microtask_monitor.source_registry import validate_public_https_url
+            validate_public_https_url(provider.base_url, resolve_dns=True)
         payload = {"model": provider.model, "messages": messages, **kwargs, "stream": False}
         if tools is not None:
             payload["tools"] = tools

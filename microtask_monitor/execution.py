@@ -119,6 +119,25 @@ def workspace_paths(job: dict[str, Any]) -> dict[str, Path]:
     return {"base": base, "input": base / "input", "output": base / "output", "logs": base / "logs", "package": base / "package"}
 
 
+def confined_path(base: Path, candidate: Path, *, must_exist: bool = False) -> Path:
+    """Resolve a workspace path and reject traversal and symlink escapes."""
+    base = Path(base).resolve()
+    candidate = Path(candidate)
+    if candidate.is_absolute():
+        raise ExecutionError("Absolute workspace paths are not allowed")
+    resolved = (base / candidate).resolve(strict=False)
+    if resolved != base and base not in resolved.parents:
+        raise ExecutionError("Workspace path escapes the job directory")
+    current = base
+    for part in candidate.parts:
+        current = current / part
+        if current.is_symlink():
+            raise ExecutionError("Symlinks are not allowed in execution workspaces")
+    if must_exist and not resolved.exists():
+        raise ExecutionError("Workspace path does not exist")
+    return resolved
+
+
 def _sha(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as fh:
@@ -130,6 +149,8 @@ def _sha(path: Path) -> str:
 def register_files(conn, job_id: int, role: str, folder: Path, base: Path) -> int:
     n = 0
     for p in sorted(folder.rglob("*")) if folder.exists() else []:
+        if p.is_symlink():
+            raise ExecutionError(f"Symlinks are not allowed in execution outputs: {p.name}")
         if p.is_file():
             rel = p.relative_to(base).as_posix()
             conn.execute("""INSERT INTO execution_files(job_id,role,rel_path,sha256,size_bytes,created_at) VALUES(?,?,?,?,?,?)
@@ -181,11 +202,16 @@ def create_job(conn, title: str, instructions: str, platform_id: str | None = No
             (ws / sub).mkdir(parents=True, exist_ok=True)
         conn.execute("UPDATE execution_jobs SET workspace=? WHERE id=?", (str(ws), jid))
         (ws / "INSTRUCTIONS.md").write_text(f"# {title.strip()}\n\n(Provided by the user; source: {instructions_source})\n\n{instructions}\n", encoding="utf-8")
+        seen_names: set[str] = set()
         for name, content in (inputs or {}).items():
             if len(content) > MAX_INPUT_BYTES:
                 raise ExecutionError(f"Input file {name} is larger than 10 MB")
             safe = re.sub(r"[^A-Za-z0-9._-]+", "_", Path(name).name).strip("._") or "input"
-            (ws / "input" / safe[:100]).write_bytes(content)
+            safe = safe[:100]
+            if safe in seen_names:
+                raise ExecutionError(f"Input filenames collide after sanitisation: {name}")
+            seen_names.add(safe)
+            confined_path(ws, Path("input") / safe).write_bytes(content)
         register_files(conn, jid, "input", ws / "input", ws)
         event(conn, jid, "created", f"Job created for {cls['work_type']} work ({cls['confidence']} confidence); worker: {worker.name}")
         db.audit(conn, "execution.create", "execution_job", jid, {"work_type": cls["work_type"], "platform": platform_id})
@@ -278,8 +304,14 @@ def start(conn, job_id: int, approve_ai_run: bool = False, runner: Any = None, d
             raise ExecutionError("Confirm the run (approve_ai_run=true): it starts an AI coding/writing tool on your computer using your own subscription.")
     path = db_path or db.DB_PATH
     with db.tx(conn):
-        _set(conn, job_id, "running", "Working", runner=_owner(), attempts=job["attempts"] + 1, started_at=job["started_at"] or _now(), pause_requested=0, cancel_requested=0,
-             ai_run_approved_at=_now() if needs_ai else None, error=None)
+        claimed = conn.execute(
+            """UPDATE execution_jobs SET status='running', status_reason='Working', runner=?, attempts=attempts+1,
+               started_at=COALESCE(started_at, ?), updated_at=?, pause_requested=0, cancel_requested=0,
+               ai_run_approved_at=?, error=NULL WHERE id=? AND status IN ('ready','paused','interrupted','qa_failed')""",
+            (_owner(), job["started_at"] or _now(), _now(), _now() if needs_ai else None, job_id),
+        ).rowcount
+        if claimed != 1:
+            raise ExecutionError("This execution was claimed by another worker; no duplicate run was started")
         event(conn, job_id, "start", f"Attempt {job['attempts'] + 1} started" + (" with your approval for the AI run" if needs_ai else " (no AI involved)"))
     if background:
         t = threading.Thread(target=_run_in_thread, args=(str(path), job_id, runner), daemon=True, name=f"exec-{job_id}")
@@ -446,7 +478,13 @@ def prepare_submission(conn, job_id: int) -> dict[str, Any]:
     if job["status"] not in ("approved", "ready_for_submission"):
         raise ExecutionError("Only approved work can be packaged")
     paths = workspace_paths(job)
-    outputs = [p for p in sorted(paths["output"].rglob("*")) if p.is_file()]
+    outputs = []
+    for p in sorted(paths["output"].rglob("*")):
+        if p.is_symlink():
+            raise ExecutionError(f"Symlinks are not allowed in deliverables: {p.name}")
+        if p.is_file():
+            confined_path(paths["output"], p.relative_to(paths["output"]), must_exist=True)
+            outputs.append(p)
     if not outputs:
         raise ExecutionError("There are no deliverables to package")
     qa_rows = db.rows(conn.execute("SELECT * FROM execution_qa WHERE job_id=? AND attempt=? ORDER BY id", (job_id, job["attempts"])))

@@ -335,6 +335,12 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
                     raise EngineApiError(400, "Hosted provider URLs must use HTTPS")
                 if base.get("local") and parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
                     raise EngineApiError(400, "Local providers must use loopback URLs")
+                if not base.get("local"):
+                    try:
+                        from microtask_monitor.source_registry import validate_public_https_url
+                        validate_public_https_url(url, resolve_dns=True)
+                    except Exception as exc:
+                        raise EngineApiError(400, f"Hosted provider URL is not a public destination: {exc}") from None
                 base["base_url"] = url
             updated.append(base)
         if "enabled" in body:

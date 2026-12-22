@@ -7,9 +7,13 @@ from __future__ import annotations
 
 import json
 import sys
-import tkinter as tk
 from pathlib import Path
-from tkinter import messagebox, ttk
+
+try:  # Tk is an optional desktop dependency; registry loading is headless-safe.
+    import tkinter as tk
+    from tkinter import messagebox, ttk
+except ModuleNotFoundError:  # pragma: no cover - exercised on minimal CI images
+    tk = messagebox = ttk = None
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -18,6 +22,17 @@ if str(ROOT) not in sys.path:
 from microtask_monitor import connections, credential_store, policy  # noqa: E402
 
 PLATFORMS_FILE = ROOT / "microtask_monitor" / "platforms.json"
+
+
+def _require_tk() -> None:
+    global tk, messagebox, ttk
+    if tk is None:
+        try:
+            import tkinter as tk_module
+            from tkinter import messagebox as messagebox_module, ttk as ttk_module
+        except ModuleNotFoundError as exc:
+            raise RuntimeError("The credential vault GUI requires the optional Python Tkinter package") from exc
+        tk, messagebox, ttk = tk_module, messagebox_module, ttk_module
 
 
 def load_platforms() -> list[dict]:
@@ -63,6 +78,7 @@ def load_platforms() -> list[dict]:
 
 class CredentialVaultApp:
     def __init__(self, root: tk.Tk):
+        _require_tk()
         self.root = root
         self.platforms = load_platforms()
         self.by_id = {p["id"]: p for p in self.platforms}
@@ -325,6 +341,7 @@ class CredentialVaultApp:
 
 
 def main() -> None:
+    _require_tk()
     root = tk.Tk()
     CredentialVaultApp(root)
     root.mainloop()

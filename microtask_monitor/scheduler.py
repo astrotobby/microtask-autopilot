@@ -270,7 +270,16 @@ class Scheduler:
         """Called once at start: leases held by a dead process are released, interrupted jobs and unknown submissions are marked."""
         with closing(db.connect(self.db_path)) as conn:
             with db.tx(conn):
-                released = conn.execute("UPDATE scheduler_jobs SET lease_owner=NULL, lease_until=NULL WHERE lease_owner IS NOT NULL AND lease_owner<>?", (owner(),)).rowcount
+                # A different PID is not proof that its work is dead. Only reclaim
+                # leases whose expiry has actually passed; otherwise two schedulers
+                # can run the same job concurrently during startup/recovery.
+                now = datetime.now(timezone.utc).isoformat()
+                released = conn.execute(
+                    """UPDATE scheduler_jobs SET lease_owner=NULL, lease_until=NULL
+                       WHERE lease_owner IS NOT NULL AND lease_owner<>?
+                         AND (lease_until IS NULL OR lease_until < ?)""",
+                    (owner(), now),
+                ).rowcount
             return {"leases_released": released, **orchestrator.recover(conn), "submissions_marked_unknown": submission.recover(conn)}
 
     def loop(self, stop: threading.Event | None = None, tick: int = TICK_SECONDS) -> None:
