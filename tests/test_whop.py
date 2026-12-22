@@ -9,14 +9,14 @@ import os
 import tempfile
 import unittest
 import urllib.parse
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 os.environ.setdefault("AUTOPILOT_NO_SLEEP", "1")
 os.environ.setdefault("AUTOPILOT_NO_NOTIFY", "1")
 os.environ.setdefault("AUTOPILOT_SQLITE_SYNCHRONOUS", "OFF")
 
-from microtask_monitor import assignments as asg, connections as cx, db, policy, permissions, secret_store as ss, whop
+from microtask_monitor import assignments as asg, connections as cx, db, discovery, policy, permissions, secret_store as ss, whop
 from tests.test_api import ApiBase
 
 ACCESS = "eyJhbGciOiJSUzI1NiJ9.ACCESSTOKENpayloadpayloadpayload.sigsigsigsig"
@@ -377,6 +377,18 @@ class SyncTests(Base):
         self.http = FakeWhop(self.bounties)
         self.authorize(self.http)
         self.http.calls.clear()
+
+    def test_authorized_adapter_returns_safe_sync_aggregates(self):
+        out = discovery.WhopAdapter(store=self.store, http=self.http).discover_authorized_account_opportunities(
+            self.conn, datetime.fromisoformat("2026-11-10T12:00:00+00:00"))
+        self.assertEqual(out["items"], [])
+        report = out["report"]
+        self.assertEqual((report["authorization_status"], report["account_authorized"], report["sync_complete"]),
+                         ("authorized", True, True))
+        self.assertEqual(report["bounties"]["received"], 5)  # official sync requests the Kenya-eligible subset
+        self.assertIn("received", report["submissions"])
+        self.assertNotIn("access", json.dumps(report).lower())
+        self.assertNotIn(ACCESS, json.dumps(report))
 
     def test_pagination_follows_cursors_and_sends_the_bearer_token(self):
         out = whop.sync(self.conn, self.store, self.http)

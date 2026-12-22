@@ -234,7 +234,7 @@ def parse_feed(feed):
 
 def run_integrations(platforms):
     """Run every platform adapter. One adapter failing never stops the others."""
-    from microtask_monitor import opentrain, manual_review
+    from microtask_monitor import db, discovery, opentrain, manual_review
     modes = json.loads(INTEGRATIONS.read_text(encoding="utf-8")).get("platforms", {})
     health, items, eligibility = {}, [], {}
     for platform in platforms:
@@ -248,7 +248,6 @@ def run_integrations(platforms):
         "gainworkers": lambda: manual_review.scan("gainworkers"),
         "reworkio": lambda: manual_review.scan("reworkio"),
         "paidviewpoint": lambda: manual_review.scan("paidviewpoint"),
-        "whop_workforce": lambda: manual_review.scan("whop_workforce"),
         "telus_digital_ai": lambda: manual_review.scan("telus_digital_ai"),
         "crowdgen": lambda: manual_review.scan("crowdgen"),
         "hivemicro": lambda: manual_review.scan("hivemicro"),
@@ -274,6 +273,24 @@ def run_integrations(platforms):
             health[pid].update(status=result["eligibility"].get("health", "policy_monitor"),
                                last_successful_scan=result["eligibility"].get("checked_at") if ok else None,
                                error=result["eligibility"].get("error"))
+    # Whop is the only account-facing integration with a reviewed official API. Reuse the
+    # authorized adapter and its policy/token checks; an unconfigured local store returns
+    # needs_user without contacting Whop. The adapter persists only aggregate health/report
+    # data, never access or refresh tokens.
+    if "whop_workforce" in health:
+        try:
+            now = datetime.now(timezone.utc)
+            with db.session(db.DB_PATH) as conn:
+                result = discovery._run_adapter(conn, discovery.WhopAdapter(), now, force=True)
+            outcome = result.get("outcome", {})
+            health["whop_workforce"].update(outcome)
+            health["whop_workforce"]["status"] = outcome.get("status", health["whop_workforce"]["status"])
+            health["whop_workforce"]["last_successful_scan"] = outcome.get("last_success")
+            health["whop_workforce"]["error"] = outcome.get("error")
+            if outcome.get("report") is not None:
+                health["whop_workforce"]["report"] = outcome["report"]
+        except Exception as exc:                       # account integration is isolated from public feeds
+            health["whop_workforce"].update(status="error", error=f"{type(exc).__name__}: {exc}")
     return health, items, eligibility
 
 
@@ -351,6 +368,26 @@ def render_html(report):
             f"<td>{html.escape(str(entry.get('last_successful_scan') or 'never'))}</td>"
             f"<td>{html.escape(str(entry.get('error') or ''))}</td></tr>")
 
+    api_rows = []
+    for entry in report.get("integrations", {}).values():
+        api = entry.get("report") or {}
+        if not api or entry.get("mode", {}).get("health") not in ("local_api", "automated"):
+            continue
+        bounties = api.get("bounties") or {}
+        submissions = api.get("submissions") or {}
+        api_rows.append(
+            f"<tr><td>{html.escape(str(entry.get('name', '')))}</td>"
+            f"<td>{html.escape(str(api.get('authorization_status', 'unknown')))}</td>"
+            f"<td>{html.escape(str(api.get('sync_complete', False)))}</td>"
+            f"<td>{html.escape(str(bounties.get('received', 0)))} received; "
+            f"{html.escape(str(bounties.get('executable', 0)))} executable; "
+            f"{html.escape(str(bounties.get('human_only', 0)))} human-only</td>"
+            f"<td>{html.escape(str(api.get('assignments_created', 0)))}</td>"
+            f"<td>{html.escape(str(submissions.get('received', 0)))} received; "
+            f"{html.escape(str(submissions.get('submitted', 0)))} submitted; "
+            f"{html.escape(str(submissions.get('approved', 0)))} approved; "
+            f"{html.escape(str(submissions.get('denied', 0)))} denied</td></tr>")
+
     checked = html.escape(report.get("checked_at_utc", "Unknown"))
     note = html.escape(report.get("important_note", "Verify every listing manually."))
     platform_count = len(report.get("platforms", []))
@@ -379,9 +416,11 @@ th{background:#f7f9fb}a{color:#0759a5} .notice{background:#fff8e6;border-left:4p
 <p class="notice">""" + note + """ This report does not log in to platform accounts, accept tasks, or submit work.</p>
 <section><h2>Platform discovery directory</h2><p class="muted">These are navigation links, not proof of live tasks or Kenya eligibility.</p>
 <table><thead><tr><th>Platform</th><th>Source and notes</th><th>Link</th></tr></thead><tbody>""" + "".join(source_rows) + """</tbody></table></section>
-<section><h2>Integration health</h2><p class="muted">Eligibility and integration health are separate: a healthy integration does not mean you are eligible.</p>
-<table><thead><tr><th>Platform</th><th>Type</th><th>Status</th><th>Last successful scan</th><th>Error</th></tr></thead><tbody>""" + ("".join(health_rows) or "<tr><td colspan='5'>No integration data in this report.</td></tr>") + """</tbody></table></section>
-<section><h2>Reviewed role snapshots</h2><p class="muted">Third-party listings may be stale. Verify availability, pay and eligibility on the official platform.</p>
+	<section><h2>Integration health</h2><p class="muted">Eligibility and integration health are separate: a healthy integration does not mean you are eligible.</p>
+	<table><thead><tr><th>Platform</th><th>Type</th><th>Status</th><th>Last successful scan</th><th>Error</th></tr></thead><tbody>""" + ("".join(health_rows) or "<tr><td colspan='5'>No integration data in this report.</td></tr>") + """</tbody></table></section>
+	<section><h2>Authorized API sync</h2><p class="muted">Only officially permitted API reads are summarized here. Tokens, account identifiers and private deliverables are never included.</p>
+	<table><thead><tr><th>Platform</th><th>Authorization</th><th>Complete</th><th>Opportunities</th><th>Assignments created</th><th>Submission/review status</th></tr></thead><tbody>""" + ("".join(api_rows) or "<tr><td colspan='6'>No authorized API account is connected for this report.</td></tr>") + """</tbody></table></section>
+	<section><h2>Reviewed role snapshots</h2><p class="muted">Third-party listings may be stale. Verify availability, pay and eligibility on the official platform.</p>
 <table><thead><tr><th>Role</th><th>Advertised rate</th><th>Fit assessment</th><th>Links</th></tr></thead><tbody>""" + ("".join(role_rows) or "<tr><td colspan='4'>No reviewed role snapshots.</td></tr>") + """</tbody></table></section>
 <section><h2>Public-feed opportunities</h2><p class="muted">Keyword scoring is a triage aid, not a guarantee.</p>
 <table><thead><tr><th>Priority</th><th>Score</th><th>Global eligibility status</th><th>Listing / payment</th><th>Summary</th></tr></thead><tbody>""" + ("".join(listing_rows) or "<tr><td colspan='5'>No listings found in the configured feeds.</td></tr>") + """</tbody></table></section>

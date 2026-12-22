@@ -119,15 +119,35 @@ class WhopAdapter(Adapter):
         except ImportError:  # pragma: no cover
             import secret_store, whop
         store = self.store or secret_store.default_store()
-        if not whop.oauth_status(conn, store)["authorized"]:
-            return {"items": [], "skipped": "Whop is not authorized yet: connect it yourself on the Whop tab", "needs_user": True}
+        oauth = whop.oauth_status(conn, store)
+        report = {
+            "account_authorized": bool(oauth.get("authorized")),
+            "can_submit": bool(oauth.get("can_submit")),
+            "scopes": list(oauth.get("scopes") or []),
+            "required_scopes": list(oauth.get("required_scopes") or []),
+            "has_read_scope": bool(oauth.get("has_read_scope")),
+            "has_submission_scope": bool(oauth.get("has_submission_scope")),
+            "sync_complete": False,
+            "bounties": {},
+            "submissions": {},
+            "assignments_created": 0,
+        }
+        if not oauth["authorized"]:
+            report["authorization_status"] = "needs_user"
+            return {"items": [], "skipped": "Whop is not authorized yet: connect it yourself on the Whop tab", "needs_user": True,
+                    "report": report}
         result = whop.sync(conn, store, self.http or whop.http_json)
         tracked = 0
         for r in conn.execute("SELECT id FROM whop_bounties WHERE status='open' AND decision IN ('executable','human_only') ORDER BY net_reward DESC LIMIT ?", (AUTO_TRACK_LIMIT,)).fetchall():
             before = conn.execute("SELECT COUNT(*) FROM assignments WHERE platform_id='whop_workforce'").fetchone()[0]
             whop.track(conn, r["id"])
             tracked += conn.execute("SELECT COUNT(*) FROM assignments WHERE platform_id='whop_workforce'").fetchone()[0] - before
-        return {"items": [], "detail": f"bounties {result['bounties']}", "assignments_created": tracked, "stored_by_adapter": True}
+        report.update({"authorization_status": "authorized", "sync_complete": bool(result.get("complete")),
+                       "bounties": dict(result.get("bounties") or {}),
+                       "submissions": dict(result.get("submissions") or {}),
+                       "assignments_created": int(tracked)})
+        return {"items": [], "detail": f"bounties {result['bounties']}", "assignments_created": tracked,
+                "stored_by_adapter": True, "report": report}
 
 
 class ManualImportAdapter(Adapter):
@@ -268,7 +288,8 @@ def _run_adapter(conn, ad: Adapter, now: datetime, force: bool = False) -> dict[
         outcome = _save_health(conn, pid, **base, status=status, last_run=now.isoformat(),
                                last_success=prev.get("last_success") if result.get("needs_user") else now.isoformat(),
                                consecutive_failures=0, circuit_open_until=None, error=None,
-                               message=result.get("skipped") or result.get("detail") or "", stats=stats)
+                               message=result.get("skipped") or result.get("detail") or "", stats=stats,
+                               report=result.get("report") if result.get("report") is not None else prev.get("report"))
         return {"outcome": outcome, "changed": changed}
     except (policy.PermissionDenied, cx.SessionRequired) as exc:
         outcome = _save_health(conn, pid, **base, status="blocked", message=str(exc)[:300])

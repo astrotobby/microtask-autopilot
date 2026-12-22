@@ -104,6 +104,20 @@ class ReportIntegrationTests(unittest.TestCase):
         self.assertEqual(len(health), 22)
         self.assertFalse({"oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"} & set(health))
 
+    def test_whop_uses_authorized_adapter_and_not_manual_import(self):
+        outcome = {"status": "ok", "last_success": "2026-11-08T10:00:00+00:00", "error": None,
+                   "report": {"authorization_status": "authorized", "account_authorized": True,
+                              "sync_complete": True, "bounties": {"received": 3, "executable": 1},
+                              "submissions": {"received": 2, "submitted": 1, "approved": 1},
+                              "assignments_created": 1}}
+        with mock.patch("microtask_monitor.opentrain.scan", return_value={"items": [], "health": {"status": "ok"}}), \
+             mock.patch("microtask_monitor.discovery._run_adapter", return_value={"outcome": outcome, "changed": True}) as run, \
+             mock.patch("microtask_monitor.manual_review.scan", side_effect=AssertionError("Whop must not use manual review")):
+            health, _, _ = scan_feeds.run_integrations(PLATFORMS)
+        self.assertEqual(run.call_args.args[1].platform_id, "whop_workforce")
+        self.assertEqual(health["whop_workforce"]["report"]["bounties"]["received"], 3)
+        self.assertEqual(health["whop_workforce"]["status"], "ok")
+
     def test_one_failing_adapter_does_not_stop_the_others(self):
         with mock.patch("microtask_monitor.opentrain.scan", side_effect=RuntimeError("boom")):
             health, items, _ = scan_feeds.run_integrations(PLATFORMS)
@@ -125,6 +139,24 @@ class ReportIntegrationTests(unittest.TestCase):
         self.assertIn("Job &lt;b&gt;1&lt;/b&gt;", page)
         self.assertNotIn("<b>1</b>", page)
         self.assertIn("USD 40/hour", page)
+
+    def test_html_report_renders_authorized_api_aggregates_without_secrets(self):
+        report = {"checked_at_utc": "20261108T100000Z", "platforms": PLATFORMS,
+                  "discovery_sources": {"sources": [], "current_reviewed_roles": []}, "items": [],
+                  "integrations": {"whop_workforce": {
+                      "name": "Whop Workforce", "platform_type": "bounty_marketplace",
+                      "mode": {"health": "local_api"}, "status": "ok",
+                      "report": {"authorization_status": "authorized", "sync_complete": True,
+                                 "bounties": {"received": 4, "executable": 2, "human_only": 1},
+                                 "submissions": {"received": 3, "submitted": 2, "approved": 1, "denied": 0},
+                                 "assignments_created": 2}}},
+                  "unique_listing_count": 0, "high_review_count": 0, "medium_review_count": 0,
+                  "important_note": "Verify."}
+        page = scan_feeds.render_html(report)
+        self.assertIn("Authorized API sync", page)
+        self.assertIn("4 received; 2 executable; 1 human-only", page)
+        self.assertIn("3 received; 2 submitted; 1 approved; 0 denied", page)
+        self.assertNotIn("access_token", page)
 
     def test_every_platform_has_a_discovery_directory_entry(self):
         sources = json.loads((MON / "discovery_sources.json").read_text(encoding="utf-8"))["sources"]
