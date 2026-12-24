@@ -13,7 +13,7 @@ INTEGRATIONS = json.loads((MON / "integrations.json").read_text(encoding="utf-8"
 BY_ID = {p["id"]: p for p in PLATFORMS}
 DASH = (ROOT / "dashboard" / "index.html").read_text(encoding="utf-8")
 
-MICROTASK = {"clickworker", "microworkers", "rapidworkers", "sproutgigs", "gainworkers", "hivemicro", "timebucks"}
+MICROTASK = {"clickworker", "microworkers", "rapidworkers", "sproutgigs", "gainworkers", "hivemicro", "timebucks", "hitworkers"}
 AI_TRAINING = {"handshake_ai", "opentrain_ai", "telus_digital_ai", "crowdgen", "neevo", "micro1_talent", "sovrano_ai"}
 PROFESSIONAL = {"braintrust", "reworkio", "blend"}
 USER_RESEARCH = {"user_interviews", "paidviewpoint", "swagbucks"}
@@ -21,14 +21,27 @@ BOUNTY = {"whop_workforce", "taskmarket"}
 
 
 class ClassificationTests(unittest.TestCase):
-    def test_all_twenty_two_platforms_are_classified_into_five_groups(self):
-        self.assertEqual(len(PLATFORMS), 22)
+    def test_all_twenty_three_platforms_are_classified_into_five_groups(self):
+        self.assertEqual(len(PLATFORMS), 23)
         for ids, kind in ((MICROTASK, "microtask"), (AI_TRAINING, "ai_training"),
                           (PROFESSIONAL, "professional_marketplace"), (USER_RESEARCH, "user_research"),
                           (BOUNTY, "bounty_marketplace")):
             for pid in ids:
                 self.assertEqual(BY_ID[pid]["platform_type"], kind, pid)
-        self.assertEqual(len(MICROTASK | AI_TRAINING | PROFESSIONAL | USER_RESEARCH | BOUNTY), 22)
+        self.assertEqual(len(MICROTASK | AI_TRAINING | PROFESSIONAL | USER_RESEARCH | BOUNTY), 23)
+
+    def test_new_worker_platforms_are_registered_without_claiming_connection(self):
+        self.assertEqual(BY_ID["hitworkers"]["platform_type"], "microtask")
+        self.assertEqual(BY_ID["taskmarket"]["platform_type"], "bounty_marketplace")
+        self.assertEqual(BY_ID["timebucks"]["platform_type"], "microtask")
+        for pid in ("taskmarket", "timebucks", "hitworkers"):
+            self.assertEqual(INTEGRATIONS[pid]["automation_permitted"], "none")
+            self.assertEqual(INTEGRATIONS[pid]["health"], "user_confirmed_manual_only")
+        cap = json.loads((MON / "capabilities.json").read_text(encoding="utf-8"))["platforms"]
+        by_cap = {c["platform_id"]: c for c in cap}
+        self.assertEqual(by_cap["hitworkers"]["evidence_submission"], "human_only")
+        self.assertFalse(by_cap["hitworkers"]["execution"]["automated_task_execution_on_platform"])
+        self.assertFalse(by_cap["hitworkers"]["execution"]["automated_submission"])
 
     def test_reworkio_is_a_professional_marketplace_not_a_microtask_site(self):
         self.assertEqual(BY_ID["reworkio"]["platform_type"], "professional_marketplace")
@@ -49,8 +62,9 @@ class ClassificationTests(unittest.TestCase):
         self.assertEqual(INTEGRATIONS["opentrain_ai"]["automation_permitted"], "read_only_public_job_listing")
 
     def test_manual_platforms_are_manual(self):
-        for pid in ("gainworkers", "reworkio", "telus_digital_ai", "crowdgen", "hivemicro", "timebucks", "neevo", "swagbucks", "blend"):
-            self.assertEqual(INTEGRATIONS[pid]["health"], "manual_review_required")
+        for pid in ("gainworkers", "reworkio", "telus_digital_ai", "crowdgen", "hivemicro", "timebucks", "hitworkers", "neevo", "swagbucks", "blend"):
+            expected_health = "user_confirmed_manual_only" if pid in ("timebucks", "hitworkers") else "manual_review_required"
+            self.assertEqual(INTEGRATIONS[pid]["health"], expected_health)
             self.assertIn("none", INTEGRATIONS[pid]["automation_permitted"])
 
     def test_no_new_platform_allows_automated_submission_or_acceptance(self):
@@ -101,7 +115,7 @@ class ReportIntegrationTests(unittest.TestCase):
         self.assertEqual(health["reworkio"]["status"], "manual_review_required")
         self.assertEqual(health["reworkio"]["platform_type"], "professional_marketplace")
         self.assertEqual(len(items), 1)
-        self.assertEqual(len(health), 22)
+        self.assertEqual(len(health), 23)
         self.assertFalse({"oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"} & set(health))
 
     def test_whop_uses_authorized_adapter_and_not_manual_import(self):
@@ -134,7 +148,7 @@ class ReportIntegrationTests(unittest.TestCase):
                   "medium_review_count": 0, "important_note": "Verify."}
         page = scan_feeds.render_html(report)
         self.assertIn("Integration health", page)
-        self.assertIn("22-platform", page)
+        self.assertIn("23-platform", page)
         self.assertIn("REWORKIO", page)
         self.assertIn("Job &lt;b&gt;1&lt;/b&gt;", page)
         self.assertNotIn("<b>1</b>", page)
@@ -164,8 +178,8 @@ class ReportIntegrationTests(unittest.TestCase):
 
 
 class DashboardDisplayTests(unittest.TestCase):
-    def test_twenty_two_platforms_in_five_groups_with_independent_eligibility_and_health(self):
-        self.assertIn("Platforms (22)", DASH)
+    def test_twenty_three_platforms_in_five_groups_with_independent_eligibility_and_health(self):
+        self.assertIn("Platforms (23)", DASH)
         for pid in BY_ID:
             self.assertIn(f'id:"{pid}"', DASH)
         for title in ("Microtask platforms", "AI training and evaluation platforms",

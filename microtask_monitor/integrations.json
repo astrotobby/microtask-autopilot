@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-20",
-  "note": "Retired platforms are omitted. Only currently registered platforms are discovered or reviewed.",
+  "updated_at": "2026-12-24",
+  "note": "User-confirmed browser sessions are recorded separately from API verification and from permission to automate platform actions.",
   "platforms": {
     "clickworker": {
       "public_discovery": "none",
@@ -94,9 +94,9 @@
     },
     "timebucks": {
       "public_discovery": "manual_portal_review_only",
-      "authenticated_manual_review": "yes",
+      "authenticated_manual_review": "user_confirmed",
       "automation_permitted": "none",
-      "health": "manual_review_required"
+      "health": "user_confirmed_manual_only"
     },
     "neevo": {
       "public_discovery": "manual_portal_review_only",
@@ -129,10 +129,16 @@
       "health": "manual_review_required"
     },
     "taskmarket": {
-      "public_discovery": "official_worker_docs_manual_review_only",
-      "authenticated_manual_review": "yes",
+      "public_discovery": "public_task_list_and_first_party_cli_documented_manual_account_setup",
+      "authenticated_manual_review": "user_confirmed",
       "automation_permitted": "none",
-      "health": "manual_review_required"
+      "health": "user_confirmed_manual_only"
+    },
+    "hitworkers": {
+      "public_discovery": "public_worker_page_manual_review_only",
+      "authenticated_manual_review": "user_confirmed",
+      "automation_permitted": "none",
+      "health": "user_confirmed_manual_only"
     }
   }
 }

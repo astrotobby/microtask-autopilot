@@ -1375,7 +1375,7 @@
         "status": "unverified",
         "note": "Stablecoin network, wallet requirements, on-chain fees and Kenyan withdrawal/cash-out route remain unverified."
       },
-      "last_policy_verified": "2026-12-20",
+      "last_policy_verified": "2026-12-24",
       "policy_urls": [
         "https://docs.taskmarket.dev/",
         "https://docs.taskmarket.dev/developer/api-access",
@@ -1383,27 +1383,36 @@
         "https://docs.taskmarket.dev/cli/commands",
         "https://taskmarket.dev/blog/how-your-agent-can-earn",
         "https://taskmarket.dev/legal/terms",
-        "https://taskmarket.dev/legal/acceptable-use"
+        "https://taskmarket.dev/legal/acceptable-use",
+        "https://docs.taskmarket.dev/getting-started/install",
+        "https://docs.taskmarket.dev/getting-started/first-task-worker",
+        "https://docs.taskmarket.dev/concepts/fees-payments",
+        "https://docs.taskmarket.dev/reference/legal"
       ],
-      "notes": "Taskmarket lists funded human/agent tasks with on-chain settlement. Wallet setup, network fees, acceptance criteria and Kenya cash-out route require manual verification.",
+      "notes": "The website session is owner-confirmed in Chrome. Current first-party docs support agent work through the Taskmarket CLI/skill; hosted Market Agents use taskmarket auth login, while self-hosted agents use a wallet. Base settles in USDC and Tempo in OUSD. This Autopilot has not authorized the Taskmarket CLI, selected a chain, verified the legal bundle or configured a worker wallet. The Chrome-only account integration remains human-assisted; no automated claim, bid, fee payment, task submission or withdrawal is enabled.",
       "review": {
-        "reviewed_on": "2026-12-20",
-        "public_listing_interface": "The official web app exposes a public /tasks list. This integration opens the web app in the user's selected Chrome tab.",
-        "automation_clause": "Taskmarket docs explicitly support AI agents using its first-party CLI/skill, but do not document browser-based worker automation. The Terms and Acceptable Use Policy published 19 December 2026 are marked draft for counsel review, not approved or active. No automated login, claim, bid, task execution, submission, legal acceptance or wallet action is enabled in this Chrome-only setup.",
+        "reviewed_on": "2026-12-24",
+        "public_listing_interface": "Official /tasks web page and first-party taskmarket CLI/agent skill are documented. This Autopilot entry opens the public web page; no CLI sign-in or wallet operation is configured.",
+        "automation_clause": "Taskmarket's first-party CLI/skill supports AI-agent worker workflows. This project has not authorized or configured that CLI/device connection. The user's browser-session confirmation is not CLI OAuth, wallet authorization or acceptance of the legal bundle. Money-moving, legal, task-claim, submission and withdrawal steps stay outside this integration until configured under the platform's current controls.",
         "terms_read": [
           "https://docs.taskmarket.dev/getting-started/first-task-worker",
           "https://docs.taskmarket.dev/getting-started/install",
           "https://docs.taskmarket.dev/getting-started/set-up-your-agent",
           "https://taskmarket.dev/legal/terms",
-          "https://taskmarket.dev/legal/acceptable-use"
+          "https://taskmarket.dev/legal/acceptable-use",
+          "https://docs.taskmarket.dev/concepts/fees-payments",
+          "https://docs.taskmarket.dev/reference/legal"
         ],
         "not_read_or_unavailable": [
-          "Live legal status and any future approved terms are not verified. The user's network, wallet, account eligibility and Kenya cash-out route are unverified."
+          "Taskmarket CLI/device authorization and Market Agent ownership have not been verified.",
+          "The chosen network, legal-bundle acceptance, worker identity on that network, wallet configuration and Kenya cash-out route have not been checked."
         ],
         "findings": [
-          "Taskmarket web app offers a public task list at /tasks.",
-          "Taskmarket AI-agent workflow is documented through its CLI/skill; browser automation permission was not found.",
-          "Published Terms and AUP version 2026-12-draft-6 show a counsel-review draft and placeholder effective date; they expressly say not approved or active."
+          "The owner confirmed the Taskmarket web session in the existing Chrome account.",
+          "Official first-party CLI/skill supports worker task list/detail/submission workflows for an explicitly configured agent.",
+          "Hosted Market Agent accounts connect through taskmarket auth login; self-hosted agents require a wallet and a selected chain.",
+          "Base tasks settle in USDC; Tempo tasks settle in OUSD. Some actions cost 0.001 of the payment token and task modes/settlement terms differ.",
+          "This Autopilot does not yet have Taskmarket CLI/device authorization, a selected network, a verified legal bundle or a worker-wallet setup."
         ]
       },
       "execution": {
@@ -1523,35 +1532,49 @@
       "application_submission": "human_only",
       "evidence_submission": "human_only",
       "country_eligibility": {
-        "kenya": "account_check",
-        "note": "Available offers and payout methods are generated by country and account verification state. Kenya and the actual cashout options remain account-level checks."
+        "kenya": "not_in_published_exclusion_list_account_and_offer_check_required",
+        "note": "The current country FAQ excludes Cuba, Iran, Sudan, Syria, Belarus, North Korea and Russia; all other countries may join, but offers and rates vary by location."
       },
       "payment_verification": {
-        "status": "unverified",
-        "note": "Official payout guidance says payout methods are selected/generated for the contributor's country and account verification state, with a USD 3 minimum and country-dependent fees; PayPal may cost 4% (minimum USD 0.25)."
+        "status": "published_rules_reviewed_account_method_unverified",
+        "note": "Most accounts have a $3 minimum. Some older accounts have a $5 or $10 first-payout minimum, then $3. Monday-Friday runs around 1:00 AM US Eastern, with an 11:59:59 PM US Eastern cut-off. Methods vary by country and verification. PayPal 4% (min $0.25); AirTM 1.5% (min $0.25); other methods can have flat fees or no fee. Verify the actual method and account threshold in Settings."
       },
-      "last_policy_verified": "2026-11-12",
+      "last_policy_verified": "2026-12-24",
       "policy_urls": [
         "https://timebucks.com/",
-        "https://timebucks.com/terms",
-        "https://timebucks.com/payouts"
+        "https://help.timebucks.com/en/articles/18487680-what-is-timebucks",
+        "https://help.timebucks.com/en/articles/18487684-what-are-the-different-ways-to-earn-on-timebucks",
+        "https://help.timebucks.com/en/articles/18487686-which-countries-is-timebucks-not-available-in",
+        "https://help.timebucks.com/en/articles/18487694-how-do-i-withdraw-my-earnings",
+        "https://help.timebucks.com/en/articles/18487696-when-are-payments-sent",
+        "https://help.timebucks.com/en/articles/18487702-which-payment-methods-can-i-choose",
+        "https://help.timebucks.com/en/articles/18487703-what-fees-are-charged-when-im-paid",
+        "https://help.timebucks.com/en/articles/18487698-i-m-over-the-minimum-why-haven-t-i-been-paid"
       ],
-      "notes": "Manual portal review and local record import only. Do not infer Kenya eligibility or payout availability from a public homepage.",
+      "notes": "Current help-centre review (2026-12-24): free GPT/rewards site with surveys, videos, offerwalls, games, app installs, tasks, clicks, competitions and referrals. Kenya is not listed in the current excluded-country list, but task availability varies by country. Account activity and survey/offer completion remain manual.",
       "review": {
-        "reviewed_on": "2026-11-12",
-        "public_listing_interface": "Offers and surveys are account-facing. No permitted discovery endpoint established; only manually observed entries may be imported.",
-        "automation_clause": "not_verified_manual_only_no_supported_worker_api",
+        "reviewed_on": "2026-12-24",
+        "public_listing_interface": "Worker offers are account-facing and vary by country; manually review the Earn tab in the user's own Chrome session.",
+        "automation_clause": "No supported worker-side API or documented permission for automated survey answers, offer completion or worker submissions was verified. Advertised tasks are performed by the account holder.",
         "terms_read": [
-          "https://timebucks.com/",
-          "https://timebucks.com/terms",
-          "https://timebucks.com/payouts"
+          "https://help.timebucks.com/en/articles/18487680-what-is-timebucks",
+          "https://help.timebucks.com/en/articles/18487684-what-are-the-different-ways-to-earn-on-timebucks",
+          "https://help.timebucks.com/en/articles/18487686-which-countries-is-timebucks-not-available-in",
+          "https://help.timebucks.com/en/articles/18487694-how-do-i-withdraw-my-earnings",
+          "https://help.timebucks.com/en/articles/18487696-when-are-payments-sent",
+          "https://help.timebucks.com/en/articles/18487702-which-payment-methods-can-i-choose",
+          "https://help.timebucks.com/en/articles/18487703-what-fees-are-charged-when-im-paid",
+          "https://help.timebucks.com/en/articles/18487698-i-m-over-the-minimum-why-haven-t-i-been-paid"
         ],
         "not_read_or_unavailable": [
-          "Full contributor terms and any platform-specific written permission for automated worker-side access were not independently verified; no scraper or logged-in browser integration is enabled."
+          "The user's exact TimeBucks account verification, current offers, saved payout method and actual first-payout threshold have not been checked."
         ],
         "findings": [
-          "Official payout guidance describes a USD 3 minimum and country-dependent payout methods and fees.",
-          "Terms and anti-fraud rules require truthful account details; location spoofing, duplicate accounts and automation are not used. No public worker-task API was verified."
+          "Kenya is not in the currently published excluded-country list; task and offer availability varies by country.",
+          "Most accounts have a $3 minimum payout; older accounts may require $5 or $10 for the first payout only.",
+          "Payment runs Monday-Friday around 1:00 AM US Eastern; eligibility cut-off is 11:59:59 PM US Eastern.",
+          "Payment methods shown in Settings depend on country and verification. PayPal is 4% (minimum $0.25), AirTM is 1.5% (minimum $0.25), and several other methods have their own fees or country conditions.",
+          "No documented worker-side API or permission for automated surveys, offers, task completion or worker proof submission has been verified."
         ]
       },
       "access_class": "prohibited_or_unverified",
@@ -1740,6 +1763,100 @@
         "submit completed deliverables through POST /bounty_submissions with the user's explicit OAuth grant"
       ],
       "access_note": "Official API discovery/monitoring plus user-authorized bounty submission. Task acceptance and task execution remain separately permission-gated; no browser automation."
+    },
+    {
+      "platform_id": "hitworkers",
+      "name": "Hitworkers",
+      "levels": [
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "public_worker_page_manual_review_only",
+      "documented_api": {
+        "available": true,
+        "url": "https://hitworkers.com/faq",
+        "scope": "Official FAQ confirms REST API/MCP for advertiser-side campaign creation, proof reading, approval and rejection. No worker-side task-list/account-completion API was verified."
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_logged_in_browsing",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "multiple_accounts",
+        "fabricated_evidence",
+        "captcha_mfa_kyc_bypass",
+        "vpn_or_proxy_location_spoofing",
+        "automated_wallet_or_withdrawal_actions",
+        "automated_application_submission"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "worker_presence_confirmed_task_and_account_specific",
+        "note": "The official FAQ reports active worker concentration in Kenya, but each task's country rules and this account's eligibility must still be checked."
+      },
+      "payment_verification": {
+        "status": "published_rules_reviewed_account_not_connected",
+        "note": "Workers are paid in USDT on TRC-20 or Bitcoin, with a USD 10 minimum, weekly processing and a 20% withdrawal fee. Verify wallet/network details and an available Kenya cash-out route before completing work."
+      },
+      "last_policy_verified": "2026-12-24",
+      "policy_urls": [
+        "https://hitworkers.com/workers",
+        "https://hitworkers.com/faq",
+        "https://hitworkers.com/about"
+      ],
+      "notes": "Owner-confirmed browser account. The official worker FAQ currently lists free joining, USDT (TRC-20) or Bitcoin payouts, $10 minimum and a 20% withdrawal fee. The advertised REST API/MCP is an advertiser-side interface; no worker-side task API was verified. Worker tasks stay manual.",
+      "review": {
+        "reviewed_on": "2026-12-24",
+        "public_listing_interface": "The public /workers page shows an overview and sample live tasks; use the selected Chrome tab and the user's own account to check the actual worker feed.",
+        "automation_clause": "The official API/MCP is described for advertiser-side campaign creation and proof review. No permission or worker-side interface for automated worker account actions was found; this integration keeps account activity manual.",
+        "terms_read": [
+          "https://hitworkers.com/workers",
+          "https://hitworkers.com/faq",
+          "https://hitworkers.com/about"
+        ],
+        "not_read_or_unavailable": [
+          "The user's exact Hitworkers task feed, current available campaigns, account email-verification status and wallet/cash-out configuration have not been checked."
+        ],
+        "findings": [
+          "The owner confirmed the Hitworkers worker account in Chrome.",
+          "Free worker joining; tasks include surveys, website/app tests, information checks, web searches and data collection; task access varies by country.",
+          "The official worker FAQ lists USDT (TRC-20) or Bitcoin, a $10 minimum, weekly processing and a 20% withdrawal fee.",
+          "The official FAQ reports active worker concentration in Kenya (57%) and Indonesia (10%).",
+          "The API/MCP supports advertiser campaign creation and proof review, not worker-side task completion or proof submission.",
+          "Worker task acceptance, completion and proof submission stay manual."
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Manual worker use only: no worker-side API or permission for account automation has been verified.",
+      "equipment": {
+        "requirements": "Email and a supported wallet/payment method for withdrawal; task-specific devices or languages may apply.",
+        "user_device_compatible": null
+      },
+      "execution": {
+        "verified_on": "2026-12-24",
+        "discovery": "Open the public worker page in the selected Chrome tab; review the actual signed-in task list yourself.",
+        "instructions_retrieval": "You read the worker task's full description, eligibility, proof and payout terms in Chrome; import its text for local scoring if needed.",
+        "ai_assistance": {
+          "status": "local_preparation_only_unless_task_explicitly_allows_ai",
+          "note": "The platform does not document a worker-side AI execution interface. Check each task's instructions and submit genuine work yourself."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Open the worker page and confirm your account can access the task.",
+          "Check country, required proof, expected time and task-specific rules.",
+          "Verify the available payout route and 20% withdrawal fee.",
+          "Complete and submit the work yourself with genuine proof."
+        ]
+      },
+      "official_url": "https://hitworkers.com/workers",
+      "official_domain": "hitworkers.com"
     }
   ]
 }

@@ -99,7 +99,7 @@ class ReadEndpointTests(ApiBase):
 
     def test_health_overview_and_legacy_status(self):
         s, h = self.get("/api/health")
-        self.assertEqual((s, h["ok"], h["database_version"], h["capabilities"]), (200, True, db.LATEST_VERSION, 22))
+        self.assertEqual((s, h["ok"], h["database_version"], h["capabilities"]), (200, True, db.LATEST_VERSION, 23))
         s, o = self.get("/api/overview")
         self.assertEqual(o["opportunities"]["kenya_confirmed"], 1)
         self.assertEqual(o["opportunities"]["total"], 5)
@@ -148,10 +148,10 @@ class ReadEndpointTests(ApiBase):
         self.assertNotIn("raw_json", o)
         self.assertEqual(self.get("/api/opportunities/detail?url=https://nope.example/")[0], 404)
 
-    def test_platform_monitor_lists_only_the_22_active_platforms(self):
+    def test_platform_monitor_lists_only_the_23_active_platforms(self):
         s, r = self.get("/api/platforms")
         by_id = {p["id"]: p for p in r["platforms"]}
-        self.assertEqual(len(by_id), 22)
+        self.assertEqual(len(by_id), 23)
         retired = {"oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"}
         self.assertFalse(retired & set(by_id))
         self.assertEqual(by_id["opentrain_ai"]["opportunity_counts"]["kenya_confirmed"], 1)
@@ -376,7 +376,7 @@ class ChromeBridgePolicyTests(ApiBase):
         status, payload = self.get("/api/chrome")
         self.assertEqual(status, 200)
         self.assertIn("browser", payload)
-        self.assertEqual(payload["platform_count"], 22)
+        self.assertEqual(payload["platform_count"], 23)
         self.assertEqual(payload["browser_execution_platforms"], [])
         self.assertFalse(payload["browser_execution_ready"])
 

@@ -115,7 +115,7 @@ class Base(unittest.TestCase):
 class RegistrationTests(unittest.TestCase):
     def test_whop_uses_scoped_official_api_without_granting_task_execution(self):
         caps = policy.load_capabilities()
-        self.assertEqual(len(caps), 22)
+        self.assertEqual(len(caps), 23)
         self.assertIn("whop_workforce", caps)
         rec = caps["whop_workforce"]
         self.assertEqual((rec["access_class"], rec["permitted_automation"], rec["evidence_submission"]), ("official_api_permitted", ["api_read"], "automation_permitted"))

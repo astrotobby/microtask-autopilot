@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-20",
+  "updated_at": "2026-12-24",
   "country_focus": "Kenya",
   "sources": [
     {
@@ -320,6 +320,17 @@
       "automated_fetch_enabled": false,
       "reason": "Worker rewards use on-chain wallet settlement; no wallet automation or unattended task submission is enabled.",
       "use": "Review task modes, funded rewards, chain, fees, acceptance criteria and withdrawal requirements before entering a task."
+    },
+    {
+      "id": "hitworkers_worker_page",
+      "platform_id": "hitworkers",
+      "name": "Hitworkers Worker Tasks",
+      "url": "https://hitworkers.com/workers",
+      "source_type": "official_worker_page",
+      "access_mode": "public_page_manual_review",
+      "automated_fetch_enabled": false,
+      "reason": "Public worker page describes available task types, but worker account access is manual. The REST/MCP API is advertiser-side and is not a worker task feed.",
+      "use": "Open in the selected Chrome tab, review task/country/payout conditions yourself, and manually import task details for local scoring."
     }
   ],
   "current_reviewed_roles": [

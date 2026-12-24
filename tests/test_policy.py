@@ -201,9 +201,9 @@ class AdapterEnforcementTests(unittest.TestCase):
 class PersistenceTests(unittest.TestCase):
     def test_capabilities_are_mirrored_into_the_database(self):
         with tempfile.TemporaryDirectory() as tmp, db.session(Path(tmp) / "a.sqlite3") as conn:
-            self.assertEqual(policy.sync_to_db(conn), 22)
-            self.assertEqual(policy.sync_to_db(conn), 22)         # idempotent
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM platform_capabilities").fetchone()[0], 22)
+            self.assertEqual(policy.sync_to_db(conn), 23)
+            self.assertEqual(policy.sync_to_db(conn), 23)         # idempotent
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM platform_capabilities").fetchone()[0], 23)
             self.assertIsNone(conn.execute("SELECT 1 FROM platform_capabilities WHERE platform_id='mindrift'").fetchone())
             self.assertIsNotNone(conn.execute("SELECT 1 FROM platform_capabilities WHERE platform_id='opentrain_ai'").fetchone())
 

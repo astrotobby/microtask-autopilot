@@ -142,9 +142,9 @@
       "id": "timebucks",
       "name": "TimeBucks",
       "official_url": "https://timebucks.com/",
-      "identity_status": "official_homepage_payment_and_terms_docs_reviewed",
-      "kenya_eligibility": "country_specific_account_payout_methods_unverified",
-      "automation_status": "manual_only_no_worker_api_permission_verified",
+      "identity_status": "official_homepage_and_current_help_centre_reviewed",
+      "kenya_eligibility": "kenya_not_in_published_exclusion_list_task_and_payout_options_account_specific",
+      "automation_status": "user_confirmed_account_manual_only",
       "allowed_actions": [
         "track_status",
         "public_information_review",
@@ -161,8 +161,9 @@
         "vpn_or_proxy_geo_bypass",
         "captcha_or_identity_bypass"
       ],
-      "notes": "Offers and payout methods vary by country and account verification. Official payout help describes a USD 3 minimum, with options generated for the user's country; PayPal may carry a 4% fee (minimum USD 0.25), and scheduled payouts run Sunday–Thursday. Verify the payment methods shown in your account. No multiple accounts, location spoofing or automated survey/offer completion.",
-      "platform_type": "microtask"
+      "notes": "The owner confirmed the TimeBucks account in Chrome. Free GPT/rewards activities include surveys, videos, games, app installs, offers and microtasks; availability and amounts vary by country. Kenya is not in the current published excluded-country list. Most accounts pay automatically from $3 (some older accounts have a $5/$10 first-payout threshold); payment runs Monday-Friday around 1 AM US Eastern after a 11:59:59 PM ET cut-off. Payout choices and fees depend on country and verification; verify the Settings → Payment Method options. No worker-side API permission is recorded, so task completion remains manual.",
+      "platform_type": "microtask",
+      "dashboard_url": "https://timebucks.com/"
     },
     {
       "id": "crowdgen",
@@ -518,7 +519,7 @@
       "dashboard_url": "https://taskmarket.dev/tasks",
       "identity_status": "official_site_and_worker_documentation_reviewed",
       "kenya_eligibility": "unverified_wallet_network_and_payout_availability_check_required",
-      "automation_status": "manual_wallet_setup_and_task_selection_agent_integration_not_enabled",
+      "automation_status": "user_confirmed_account_manual_integration_cli_not_authorized",
       "allowed_actions": [
         "track_status",
         "public_information_review",
@@ -533,7 +534,35 @@
         "automated_withdrawal",
         "private_key_or_seed_phrase_collection"
       ],
-      "notes": "Taskmarket is a real task market for humans and AI agents. Workers can compete for funded tasks and receive the reward when a requester accepts their submission. Official docs describe Base and Tempo networks, USDC/OUSD rewards and small on-chain action fees; a funded wallet and careful network/withdrawal-address checks are required. Kenya access and cash-out route are unverified. Start with manual task review; no wallet signing, funding or autonomous submission is enabled."
+      "notes": "The owner confirmed the Taskmarket website session in Chrome. Taskmarket also supports first-party AI-agent workflows through its CLI/skill: taskmarket auth login connects hosted Market Agents; self-hosted agents use a wallet and an explicitly selected chain. The Autopilot's CLI/agent connection is not yet authenticated or configured. Worker rewards settle in USDC on Base or OUSD on Tempo; paid actions and task settlement terms must be checked per task. Do not treat a browser sign-in as CLI authorization, legal acceptance or permission for wallet writes."
+    },
+    {
+      "id": "hitworkers",
+      "name": "Hitworkers",
+      "platform_type": "microtask",
+      "official_url": "https://hitworkers.com/workers",
+      "dashboard_url": "https://hitworkers.com/workers",
+      "identity_status": "official_worker_page_faq_and_payout_terms_reviewed",
+      "kenya_eligibility": "kenya_worker_presence_confirmed_task_and_account_access_still_required",
+      "automation_status": "user_confirmed_account_manual_only",
+      "allowed_actions": [
+        "track_status",
+        "public_information_review",
+        "manual_task_record_import",
+        "open_official_site"
+      ],
+      "blocked_actions": [
+        "automated_logged_in_browsing",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "multiple_accounts",
+        "fabricated_evidence",
+        "captcha_or_identity_bypass",
+        "vpn_or_proxy_geo_bypass",
+        "automated_wallet_or_withdrawal_actions"
+      ],
+      "notes": "The owner confirmed the Hitworkers worker account in Chrome. It is free to join and publishes human microtasks such as surveys, information checks, website/app tests and data collection; task availability depends on country. Official worker FAQ currently lists USDT (TRC-20) or Bitcoin payouts, $10 minimum, weekly processing and a 20% withdrawal fee. The REST API/MCP described by Hitworkers is for advertiser campaign creation and proof review, not worker task completion. Worker tasks remain manual."
     }
   ]
 }

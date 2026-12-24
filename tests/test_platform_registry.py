@@ -10,8 +10,8 @@ REGISTRY = ROOT / "microtask_monitor" / "platforms.json"
 EXPECTED = {"clickworker", "microworkers", "rapidworkers", "sproutgigs", "handshake_ai", "braintrust"}
 NEW_FOUR = {"opentrain_ai", "gainworkers", "reworkio"}
 NEW_FIVE = {"user_interviews", "paidviewpoint", "whop_workforce"}
-NEW_EIGHT = {"telus_digital_ai", "crowdgen", "hivemicro", "timebucks", "neevo", "swagbucks", "blend"}
-ALL_TWENTY_TWO = EXPECTED | NEW_FOUR | NEW_FIVE | NEW_EIGHT | {"micro1_talent", "sovrano_ai", "taskmarket"}
+NEW_EIGHT = {"telus_digital_ai", "crowdgen", "hivemicro", "timebucks", "hitworkers", "neevo", "swagbucks", "blend"}
+ALL_TWENTY_THREE = EXPECTED | NEW_FOUR | NEW_FIVE | NEW_EIGHT | {"micro1_talent", "sovrano_ai", "taskmarket"}
 
 
 class PlatformRegistryTests(unittest.TestCase):
@@ -23,9 +23,9 @@ class PlatformRegistryTests(unittest.TestCase):
     def test_original_six_platforms_are_preserved(self):
         self.assertTrue(EXPECTED.issubset({p["id"] for p in self.platforms}))
 
-    def test_registry_contains_all_twenty_two_platforms(self):
-        self.assertEqual({p["id"] for p in self.platforms}, ALL_TWENTY_TWO)
-        self.assertEqual(len(self.platforms), 22)
+    def test_registry_contains_all_twenty_three_platforms(self):
+        self.assertEqual({p["id"] for p in self.platforms}, ALL_TWENTY_THREE)
+        self.assertEqual(len(self.platforms), 23)
 
     def test_platform_ids_are_unique(self):
         ids = [p["id"] for p in self.platforms]
@@ -104,7 +104,7 @@ class PlatformRegistryTests(unittest.TestCase):
         page = dashboard.read_text(encoding="utf-8")
         for section in ("overview", "platforms", "opportunities", "applications", "earnings"):
             self.assertIn('id="' + section + '"', page)
-        for platform_id in ALL_TWENTY_TWO:
+        for platform_id in ALL_TWENTY_THREE:
             self.assertIn('id:"' + platform_id + '"', page)
         self.assertIn("importReport", page)
         self.assertIn("exportBackup", page)
