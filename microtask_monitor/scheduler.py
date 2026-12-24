@@ -44,6 +44,36 @@ MAX_FAILURES = 5                 # consecutive failures before a job is stopped 
 BACKOFF_CAP_SECONDS = 3600
 CIRCUIT_PROBE_SECONDS = 6 * 60 * 60
 TRANSIENT_CIRCUIT_PREFIX = "Transient failure circuit open; automatic probe scheduled"
+HEARTBEAT_FILE = db.DATA_DIR / "scheduler-heartbeat.json"
+HEARTBEAT_STALE_SECONDS = 90
+
+
+def write_scheduler_heartbeat(path: Path | None = None, now: datetime | None = None) -> dict[str, Any]:
+    """Publish liveness outside SQLite so database contention cannot make the watchdog restart a healthy worker."""
+    target = Path(path or HEARTBEAT_FILE)
+    stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
+    payload = {"at": stamp, "owner": owner()}
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.name + f".{os.getpid()}.tmp")
+    temporary.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+    os.replace(temporary, target)
+    return payload
+
+
+def heartbeat_status(path: Path | None = None, now: datetime | None = None) -> dict[str, Any]:
+    """Read the independent scheduler heartbeat without opening the application database."""
+    target = Path(path or HEARTBEAT_FILE)
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+        stamp = datetime.fromisoformat(str(payload["at"]))
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        age = (now or datetime.now(timezone.utc)).astimezone(timezone.utc) - stamp.astimezone(timezone.utc)
+        seconds = age.total_seconds()
+        alive = -60 <= seconds <= HEARTBEAT_STALE_SECONDS
+        return {"alive": alive, "heartbeat": payload, "age_seconds": round(seconds, 1)}
+    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError):
+        return {"alive": False, "heartbeat": None, "age_seconds": None}
 ALWAYS = frozenset({"report_sync", "maintenance", "connection_health", "policy_review", "payment_monitor", "stale_check"})   # read-only upkeep keeps running while paused
 
 
@@ -246,11 +276,10 @@ class Scheduler:
         return out
 
     def _write_heartbeat(self) -> None:
-        """Publish scheduler liveness independently of a slow network-bound scheduled job."""
-        self.heartbeat_at = datetime.now(timezone.utc).isoformat()
-        with closing(db.connect(self.db_path)) as conn:
-            with db.tx(conn):
-                db.set_state(conn, "scheduler_heartbeat", {"at": self.heartbeat_at, "owner": owner()})
+        """Publish scheduler liveness without waiting for a SQLite write lock."""
+        stamp = datetime.now(timezone.utc)
+        self.heartbeat_at = stamp.isoformat()
+        write_scheduler_heartbeat(now=stamp)
 
     def _heartbeat_loop(self, stop: threading.Event | None = None) -> None:
         """Keep liveness fresh while a scheduled job (for example read-only IMAP) is still in progress."""
@@ -505,12 +534,19 @@ def enable(conn, name: str, confirmed_by_user: bool) -> dict[str, Any]:
 
 
 def status(conn) -> dict[str, Any]:
-    beat = db.get_state(conn, "scheduler_heartbeat", {}) or {}
-    alive = False
-    if beat.get("at"):
-        try:
-            alive = (datetime.now(timezone.utc) - datetime.fromisoformat(beat["at"])).total_seconds() < TICK_SECONDS * 6
-        except ValueError:
-            pass
+    # Prefer the standalone heartbeat: it remains fresh while a scheduled job holds
+    # or waits on SQLite. Fall back to the historical DB heartbeat for older installs.
+    independent = heartbeat_status()
+    if independent.get("heartbeat") is not None:
+        beat = independent["heartbeat"]
+        alive = bool(independent["alive"])
+    else:
+        beat = db.get_state(conn, "scheduler_heartbeat", {}) or {}
+        alive = False
+        if beat.get("at"):
+            try:
+                alive = (datetime.now(timezone.utc) - datetime.fromisoformat(beat["at"])).total_seconds() < TICK_SECONDS * 6
+            except ValueError:
+                pass
     return {"heartbeat": beat, "alive": alive, "jobs": db.rows(conn.execute("SELECT * FROM scheduler_jobs ORDER BY name")),
             "daily_target": "08:00 Africa/Nairobi (05:00 UTC); a missed run is recovered the next time this PC is on"}

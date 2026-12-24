@@ -202,6 +202,10 @@ class Handler(SimpleHTTPRequestHandler):
         if not self._guard("GET"):
             return
         parsed = urlparse(self.path)
+        if parsed.path == "/api/healthz":
+            # Keep the watchdog independent of SQLite locks and large health queries.
+            from microtask_monitor import scheduler as scheduler_module
+            return self.send_json({"ok": True, "server": "running", "scheduler": scheduler_module.heartbeat_status()})
         if parsed.path == "/api/status":
             return self.send_json(self.legacy_status())
         if parsed.path == "/api/whop/oauth/callback":

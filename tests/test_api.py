@@ -89,6 +89,14 @@ class SingleInstanceTests(ApiBase):
 
 
 class ReadEndpointTests(ApiBase):
+    def test_lightweight_healthz_does_not_open_sqlite(self):
+        with mock.patch.object(db, "connect", side_effect=AssertionError("healthz must not open SQLite")):
+            status, payload = self.get("/api/healthz")
+        self.assertEqual(status, 200)
+        self.assertTrue(payload["ok"])
+        self.assertIn("scheduler", payload)
+        self.assertIn("alive", payload["scheduler"])
+
     def test_health_overview_and_legacy_status(self):
         s, h = self.get("/api/health")
         self.assertEqual((s, h["ok"], h["database_version"], h["capabilities"]), (200, True, db.LATEST_VERSION, 22))

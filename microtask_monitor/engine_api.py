@@ -143,7 +143,17 @@ def pipeline(conn, q: dict) -> dict[str, Any]:
         return True
     out = [a for a in items if keep(a)]
     out.sort(key=lambda a: -((a.get("intel") or {}).get("score") or 0))
-    return {"items": out, "total": len(out), "states": list(lifecycle.STATES), "automation_classes": list(task_intel.AUTOMATION_CLASSES), "categories": list(control.CATEGORIES)}
+    classes = [(a.get("intel") or {}).get("automation_class") for a in items]
+    executable = sum(1 for cls in classes if cls in task_intel.EXECUTABLE)
+    review_classes = {"HUMAN_REQUIRED", "MANUAL_REVIEW_REQUIRED", "ELIGIBILITY_UNVERIFIED"}
+    review = sum(1 for cls in classes if cls in review_classes)
+    blocked = sum(1 for cls in classes if cls and cls not in task_intel.EXECUTABLE and cls not in review_classes)
+    return {"items": out, "total": len(out),
+            "candidate_summary": {"candidates": len(items), "retained": len(items), "excluded": 0,
+                                  "executable": executable, "needs_review": review, "blocked_from_execution": blocked},
+            "retention": {"all_candidates_included": True, "excluded_from_candidate_pipeline": 0,
+                          "note": "Blocked, manual-only and review-required tasks remain visible here. Only independently authorized tasks enter the execution queue."},
+            "states": list(lifecycle.STATES), "automation_classes": list(task_intel.AUTOMATION_CLASSES), "categories": list(control.CATEGORIES)}
 
 
 def execution_centre(conn) -> dict[str, Any]:

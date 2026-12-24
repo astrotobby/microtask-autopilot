@@ -44,12 +44,12 @@ function Invoke-WatchdogCycle {
         )
     })
 
-    # Check both the HTTP service and the independent scheduler heartbeat.
+    # A file-backed heartbeat keeps liveness independent of SQLite contention.
+    # Do not call database-backed dashboard/agent views from the watchdog.
     $healthy = $false
     try {
-        $health = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/health" -TimeoutSec 6
-        $agent = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/engine/agent" -TimeoutSec 8
-        $healthy = ($health.ok -eq $true -and $agent.ok -eq $true -and $agent.scheduler.alive -eq $true)
+        $health = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/healthz" -TimeoutSec 3
+        $healthy = ($health.ok -eq $true -and $health.scheduler.alive -eq $true)
     } catch {
         $healthy = $false
     }

@@ -1,9 +1,9 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 
 # Idempotent startup: reuse a healthy local agent instead of spawning duplicate schedulers.
 try {
-    $ExistingHealth = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/health" -TimeoutSec 3
+    $ExistingHealth = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/healthz" -TimeoutSec 3
     if ($ExistingHealth.ok -eq $true) {
         Write-Output "Microtask Autopilot is already healthy on 127.0.0.1:8765; startup skipped."
         exit 0

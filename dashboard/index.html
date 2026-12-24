@@ -359,6 +359,8 @@ footer{padding:22px 0;color:#778398;font-size:12px}
 
  <section id="pipeline" class="panel">
   <h1>Task Pipeline</h1><p class="muted">Every task with its state, automation class, expected value and score. Advertised rewards are never income.</p>
+  <div id="pipelineSummary" class="grid" style="margin:12px 0"></div>
+  <div id="pipelineRetention" class="notice" style="margin:12px 0">Every manually imported candidate stays visible here, including blocked and manual-review tasks. The execution queue applies a separate permission gate.</div>
   <div class="card"><div class="form-grid">
    <div><label>Platform</label><select id="pf_platform" onchange="loadPipeline()"><option value="">Any platform</option></select></div>
    <div><label>Automation feasibility</label><select id="pf_automation" onchange="loadPipeline()"><option value="">Any</option></select></div>
@@ -372,8 +374,9 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   </div></div>
   <div id="pipelineTable" style="margin-top:12px"></div>
   <div class="section-head"><h2>Import a task</h2><span class="muted">Copy the real details from your own account, or add your own client's work. Nothing is fetched from the platform.</span></div>
+  <div id="importPolicyNote" class="notice" style="margin:10px 0">Candidates are retained for scoring even when they need manual review or are blocked from unattended execution.</div>
   <form class="card" id="importForm" onsubmit="event.preventDefault();importTask()"><div class="form-grid">
-   <div><label>Platform</label><select id="it_platform" required></select></div>
+   <div><label>Platform</label><select id="it_platform" required onchange="updateImportPolicyNote()"></select></div>
    <div><label>Title</label><input id="it_title" required maxlength="200"></div>
    <div><label>Task link (https, optional)</label><input id="it_url" type="url"></div>
    <div><label>Reward (as stated)</label><input id="it_reward" type="number" min="0" step="0.01"></div>
@@ -1225,18 +1228,34 @@ async function loadPipeline() {
   const qs = ["platform", "automation", "state", "category", "eligibility", "min_score", "min_compensation", "deadline_before", "max_risks"].map(k => {
     const v = E("pf_" + k) ? E("pf_" + k).value : ""; return v ? k + "=" + encodeURIComponent(v) : ""; }).filter(Boolean).join("&");
   const d = await act(() => api("GET", "/api/engine/pipeline" + (qs ? "?" + qs : ""))); if (!d) return;
+  const summary = d.candidate_summary || {};
+  E("pipelineSummary").innerHTML = [
+    card("Candidates retained", summary.retained ?? d.total, "All imported task records"),
+    card("Execution-authorized", summary.executable || 0, "Still checked by the live permission gate"),
+    card("Needs review", summary.needs_review || 0, "Human / eligibility / policy review"),
+    card("Blocked from execution", summary.blocked_from_execution || 0, "Visible here; not sent to workers")
+  ].join("");
+  E("pipelineRetention").textContent = (d.retention && d.retention.note ? d.retention.note + " " : "") +
+    "Stored candidates: " + (summary.retained ?? d.total) + "; excluded from candidate pipeline: " + (summary.excluded ?? 0) +
+    (qs ? "; current filtered view: " + d.total : "; current view: all candidates") + ".";
   for (const [id, list] of [["pf_automation", d.automation_classes], ["pf_state", d.states], ["pf_category", d.categories]]) {
     const el = E(id); if (el && el.options.length <= 1) el.innerHTML = '<option value="">Any</option>' + list.map(x => "<option>" + esc(x) + "</option>").join("");
   }
   if (E("pf_platform").options.length <= 1) E("pf_platform").innerHTML = platformOptions("Any platform") + '<option value="direct_client">Direct client work</option>';
-  E("pipelineTable").innerHTML = table(["Task", "State", "Automation", "Value (advertised → expected)", "Risk", "Score", ""], d.items.map(a => {
+  E("pipelineTable").innerHTML = table(["Task", "State", "Automation", "Value (advertised → expected)", "Integrity / privacy", "Proof needed", "Risk", "Score", ""], d.items.map(a => {
     const i = a.intel || {}, eco = i.economics || {}, x = i.extracted || {};
+    const findings = (x.integrity_review || {}).findings || [];
+    const integrity = findings.length
+      ? findings.map(f => tag(f.label, f.class === "NOT_FEASIBLE" ? "bad" : "warn") + '<div class="muted">' + esc(f.evidence || "") + "</div>").join("")
+      : tag("No flags detected", "ok");
+    const proof = (x.evidence_requirements || []).map(v => '<div class="muted">' + esc(v) + "</div>").join("") || "Not stated";
     return "<tr><td><b>" + esc(a.title) + '</b><div class="muted">' + esc(a.platform_id === "direct_client" ? "Direct client work" : platformName(a.platform_id)) + " · " + esc((i.category || "").replace(/_/g, " ")) +
       (a.deadline ? " · due " + esc(a.deadline) : "") + "</div></td><td>" + tag(a.state, STATE_CLS[a.state]) + '<div class="muted">' + esc(a.hold_reason || a.next_action || "") + "</div></td>" +
       "<td>" + tag(i.automation_class || "not classified", AUTO_CLS[i.automation_class] || "bad") + '<div class="muted">' + esc((i.reasons || []).join(" · ").slice(0, 260)) + "</div></td>" +
       "<td>" + (eco.advertised != null ? esc(eco.currency || "") + " " + eco.advertised + " → " + (eco.risk_adjusted_value ?? "?") : "not stated") + '<div class="muted">' +
       (eco.effective_hourly != null ? "≈ " + eco.effective_hourly + "/h · " : "") + "accept " + Math.round((eco.acceptance_probability || 0) * 100) + "% · ~" + (eco.estimated_minutes || "?") + " min</div></td>" +
-      "<td>" + ((x.risks || []).map(r => tag(r, "warn")).join("") || tag("none found", "ok")) + "</td><td><b>" + (i.score ?? "—") + "</b></td><td>" +
+      "<td>" + integrity + "</td><td>" + proof + "</td><td>" + ((x.risks || []).map(r => tag(r, "warn")).join("") || tag("none found", "ok")) +
+      "</td><td><b>" + (i.score ?? "—") + "</b></td><td>" +
       (a.state === "ELIGIBILITY_CHECKED" || a.state === "DISCOVERED" ? '<button class="btn small" onclick="confirmEligibility(' + a.id + ')">I checked: Kenya accepted</button>' : "") +
       ' <button class="btn small" onclick="reclassify(' + a.id + ')">Re-check</button></td></tr>';
   }), "No tasks yet. Import task details you copied from your own account, or add your own client's work below.");
@@ -1246,6 +1265,16 @@ async function confirmEligibility(id) {
   await act(() => api("POST", "/api/engine/tasks/" + id + "/confirm-eligibility", {confirmed_by_user: true, reference: ref}), "Eligibility recorded"); loadPipeline();
 }
 async function reclassify(id) { await act(() => api("POST", "/api/engine/tasks/" + id + "/classify", {}), "Re-checked"); loadPipeline(); }
+function updateImportPolicyNote() {
+  const pid = E("it_platform")?.value || "";
+  const note = pid === "microworkers"
+    ? "Microworkers is manual-only in this agent: enter details you copied yourself. Its terms prohibit automated access, scraping, task acceptance, completion and proof submission. The candidate is still retained and scored; it will not enter unattended execution."
+    : pid === "direct_client"
+      ? "Direct client work can use local preparation and QA. Execution still checks the task instructions, AI-use rule and workspace safeguards."
+      : "Task details are imported locally. The agent checks the platform's recorded permissions, task-specific AI rules, eligibility and evidence requirements before any execution.";
+  E("importPolicyNote").textContent = note + " Blocked and review-required candidates stay in Task Pipeline; they are not deleted.";
+}
+
 async function importTask() {
   const body = {platform_id: E("it_platform").value, tasks: [{title: E("it_title").value, instructions: E("it_instructions").value, url: E("it_url").value || undefined,
     reward: E("it_reward").value || undefined, currency: E("it_currency").value || undefined, deadline: E("it_deadline").value || undefined,
@@ -1572,6 +1601,7 @@ Object.assign(loaders, {business: loadBusiness, access: loadAccess, owner: loadO
 document.addEventListener("DOMContentLoaded", () => { refreshStop(); setInterval(refreshStop, 30000); });
 if (document.readyState !== "loading") refreshStop();
 E("it_platform").innerHTML = '<option value="direct_client">Direct client work (my own client)</option>' + PLATFORMS.map(p => '<option value="' + p.id + '">' + esc(p.name) + "</option>").join("");
+updateImportPolicyNote();
 if (["control", "pmanager", "pipeline", "autopilot", "submissions", "ledger", "automation", "owner"].includes(ui.tab)) setTimeout(() => setTab(ui.tab), 300);
 </script>
 </body>

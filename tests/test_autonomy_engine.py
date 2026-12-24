@@ -846,8 +846,9 @@ class SchedulerTests(Base):
             self.assertTrue(entered.wait(2), "the scheduled job should start")
             stop.wait(0.15)
             with db.session(self.dbp) as check:
-                beat = db.get_state(check, "scheduler_heartbeat", {}) or {}
-                self.assertEqual(beat.get("owner"), scheduler.owner())
+                beat = scheduler.heartbeat_status()
+                self.assertEqual((beat.get("heartbeat") or {}).get("owner"), scheduler.owner())
+                self.assertTrue(beat["alive"])
                 self.assertTrue(scheduler.status(check)["alive"])
         finally:
             release.set()

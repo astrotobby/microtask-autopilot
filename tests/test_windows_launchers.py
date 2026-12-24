@@ -14,7 +14,7 @@ class WindowsLauncherTests(unittest.TestCase):
 
     def test_agent_startup_reuses_healthy_server_and_refuses_duplicate_listener(self):
         text = (ROOT / "start-autopilot.ps1").read_text(encoding="utf-8")
-        self.assertIn('http://127.0.0.1:8765/api/health', text)
+        self.assertIn('http://127.0.0.1:8765/api/healthz', text)
         self.assertIn('startup skipped.', text)
         self.assertIn('Port 8765 is occupied by an unhealthy process', text)
         self.assertLess(text.index('startup skipped.'), text.index(r'py -3 -u .\microtask_monitor\local_server.py'))
@@ -38,9 +38,9 @@ class WindowsLauncherTests(unittest.TestCase):
 
     def test_watchdog_checks_scheduler_heartbeat_and_has_single_cycle_mode(self):
         text = (ROOT / "watchdog-autopilot.ps1").read_text(encoding="utf-8")
-        self.assertIn("/api/health", text)
-        self.assertIn("/api/engine/agent", text)
-        self.assertIn("$agent.scheduler.alive -eq $true", text)
+        self.assertIn("/api/healthz", text)
+        self.assertNotIn("/api/engine/agent", text)
+        self.assertIn("$health.scheduler.alive -eq $true", text)
         self.assertIn("Health check failed $failures consecutive times", text)
         self.assertIn("local_server.py process", text)
         self.assertIn("Port 8765 is owned by an unrecognized process", text)

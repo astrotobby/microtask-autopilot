@@ -72,6 +72,46 @@ _EVIDENCE = re.compile(r"[^.\n]*\b(screenshot|proof|link to|url of|upload|attach
 _COUNTRY_ONLY = re.compile(r"\b((?:us|u\.s\.|usa|united states|uk|united kingdom|canada|australia|india|germany|eu|europe)(?:[\s,/&]+(?:and |or )?(?:us|usa|uk|canada|australia|eu))*)\s+(?:residents? |workers? |citizens? )?only\b", re.I)
 
 
+_INTEGRITY_RULES: tuple[tuple[str, str, str, str], ...] = (
+    ("fabricated_financial_or_legal_claim", "Fabricated loan, insurance or legal claim",
+     r"\bfake\b.{0,80}\b(?:loan application|insurance claim|damage claim|legal claim|financial claim)\b",
+     "NOT_FEASIBLE"),
+    ("realistic_document_value_replacement", "Realistic replacement of names, dates or amounts in a document",
+     r"\b(?:replace|alter|change|edit)\b.{0,140}\b(?:names?|dates?|amounts?|balances?|reference numbers?|account numbers?)\b.{0,100}\b(?:realistic|same font|same colour|same color|match(?:ing)? the original|look real)\b",
+     "NOT_FEASIBLE"),
+    ("official_document_object_alteration", "Realistic alteration of a real or official document",
+     r"\b(?:real|official|identity|financial|legal|bank|insurance|tax|pension|employment)\s+(?:documents?|records?|statements?|certificates?|forms?)\b.{0,180}\b(?:retouch|alter|remove|add|change|edit|erase|replace)\b",
+     "NOT_FEASIBLE"),
+    ("alteration_of_real_document_image", "Editing or retouching an image that is identified as a real document",
+     r"\b(?:retouch|alter|remove|add|change|edit|erase|replace)\b.{0,300}\b(?:real|official|identity|financial|legal|bank|insurance|tax|pension|employment)\s+(?:documents?|records?|statements?|certificates?|forms?)\b",
+     "NOT_FEASIBLE"),
+    ("targeted_judicial_person_lookup", "Targeted collection of a named person's judicial or court records",
+     r"\bsearch by name\b.{0,300}\b(?:poder judicial|judicial|court|criminal|case records?|jurisdictions?)\b",
+     "MANUAL_REVIEW_REQUIRED"),
+)
+_INTEGRITY_COMPILED = tuple((code, label, re.compile(pattern, re.I | re.S), cls)
+                            for code, label, pattern, cls in _INTEGRITY_RULES)
+
+
+def assess_integrity(text: str) -> dict[str, Any]:
+    """Flag task instructions that request document falsification or targeted sensitive-record collection.
+
+    This is a review gate, not a content-based task exclusion: findings stay attached to the candidate
+    so the owner can see the offer and the exact reason it is not sent to unattended execution.
+    """
+    findings: list[dict[str, str]] = []
+    for code, label, rx, cls in _INTEGRITY_COMPILED:
+        match = rx.search(text or "")
+        if match:
+            evidence = (text[max(0, match.start() - 55):min(len(text), match.end() + 65)]).strip()
+            findings.append({"code": code, "label": label, "class": cls, "evidence": evidence[:220]})
+    classes = {item["class"] for item in findings}
+    status = "BLOCKED" if "NOT_FEASIBLE" in classes else ("REVIEW_REQUIRED" if findings else "CLEAR")
+    return {"status": status, "findings": findings,
+            "labels": [item["label"] for item in findings],
+            "automatic_execution_allowed": not findings}
+
+
 def categorize(title: str, instructions: str) -> str:
     text = f"{title}\n{instructions}"
     for name, rx in _CATEGORIES:
@@ -97,6 +137,7 @@ def extract(a: dict[str, Any], caps: dict[str, dict[str, Any]] | None = None) ->
     country = regions.detect_country_restriction(text, region["country_code"])
     prof = permissions.profile(a.get("platform_id") or "", caps) or {"actions": {}}
     hard = permissions.hard_restrictions(text)
+    integrity = assess_integrity(text)
     costs = oc.find_cost_flags(text)
     allowed_countries = req.get("allowed_countries") or a.get("allowed_countries") or a.get("country_codes")
     payout_match = regions.payout_compatibility(
@@ -124,7 +165,7 @@ def extract(a: dict[str, Any], caps: dict[str, dict[str, Any]] | None = None) ->
             "ai_policy": {"declared": a.get("ai_use") or "unknown", "source": a.get("ai_use_source") or None, "detected": ai["status"], "detected_evidence": ai.get("evidence")},
             "automation_policy": {k: (prof["actions"].get(k) or {}).get("result", "unverified") for k in ("task_execution", "auto_submission")},
             "submission_policy": rec.get("evidence_submission") or ("human_only" if a.get("platform_id") == permissions.DIRECT_LANE else "unverified"),
-            "risks": [h["label"] for h in hard] + [f"possible upfront cost: {c}" for c in costs], "hard_restrictions": hard, "upfront_cost_flags": costs,
+            "risks": [h["label"] for h in hard] + integrity["labels"] + [f"possible upfront cost: {c}" for c in costs], "hard_restrictions": hard, "integrity_review": integrity, "upfront_cost_flags": costs,
             "deterministic_spec": bool(req.get("deterministic_spec"))}
 
 
@@ -149,6 +190,21 @@ def classify_automation(a: dict[str, Any], category: str, x: dict[str, Any], cap
         return "NOT_FEASIBLE", [f"The task restricts who may do it: \"{cr['stated_in_task']}\""]
     if x["upfront_cost_flags"]:
         return "NOT_FEASIBLE", ["It appears to need an upfront payment, deposit or paid membership (" + ", ".join(x["upfront_cost_flags"][:3]) + "): excluded under the $0 rule"]
+    integrity = x.get("integrity_review") or {}
+    findings = integrity.get("findings") or []
+    blocked_findings = [f for f in findings if f.get("class") == "NOT_FEASIBLE"]
+    review_findings = [f for f in findings if f.get("class") == "MANUAL_REVIEW_REQUIRED"]
+    execution = prof["actions"]["task_execution"]
+    if blocked_findings:
+        why = [f"Integrity gate: {f['label']} (evidence: \"{f['evidence']}\")" for f in blocked_findings]
+        if execution["result"] == "prohibited":
+            why.append(f"{prof['name']}: automated task access and completion are prohibited ({execution['why'] or 'no permission recorded'})")
+        return "NOT_FEASIBLE", why
+    if review_findings:
+        why = [f"Privacy review required: {f['label']} (evidence: \"{f['evidence']}\")" for f in review_findings]
+        if execution["result"] == "prohibited":
+            return "PLATFORM_AUTOMATION_PROHIBITED", [f"{prof['name']}: automated task access and completion are prohibited ({execution['why'] or 'no permission recorded'})", *why]
+        return "MANUAL_REVIEW_REQUIRED", why
     human = [h for h in x["hard_restrictions"] if h["class"] == "HUMAN_REQUIRED"]
     never = [h for h in x["hard_restrictions"] if h["class"] == "NOT_FEASIBLE"]
     if never:
@@ -164,7 +220,6 @@ def classify_automation(a: dict[str, Any], category: str, x: dict[str, Any], cap
         country_name = cr.get("active_country_name") or "your country"
         return "ELIGIBILITY_UNVERIFIED", [f"Nothing on record establishes that {country_name} is accepted for this task" if a.get("eligibility_checked_at")
                                           else f"Country eligibility for {country_name} has not been checked for this task yet"]
-    execution = prof["actions"]["task_execution"]
     if execution["result"] == "prohibited":
         return "PLATFORM_AUTOMATION_PROHIBITED", [f"{prof['name']}: {execution['why'] or 'automated task completion is prohibited'}"]
     declared, detected = x["ai_policy"]["declared"], x["ai_policy"]["detected"]
