@@ -476,7 +476,7 @@ class EndToEndTests(Base):
 
 class SourceRuleTests(unittest.TestCase):
     def test_new_modules_have_no_web_client_browser_automation_or_cookie_access(self):
-        for name in ("capabilities", "platform_adapters", "email_discovery"):
+        for name in ("capabilities", "platform_adapters", "email_discovery", "agent_core"):
             src = (ROOT / "microtask_monitor" / f"{name}.py").read_text(encoding="utf-8")
             for banned in ("urllib.request", "import requests", "http.client", "selenium", "playwright", "webdriver", "Cookies", "smtplib", ".store(", "expunge"):
                 self.assertNotIn(banned, src, f"{name} must not contain {banned}")

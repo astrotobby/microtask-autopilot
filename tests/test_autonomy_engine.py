@@ -1080,7 +1080,7 @@ class EngineApiTests(Base):
 
 class SourceRuleTests(unittest.TestCase):
     """Structural guarantees: the new engine modules contain no network client, credential access or platform automation."""
-    MODULES = ("permissions", "control", "task_intel", "lifecycle", "qa_gate", "orchestrator", "submission", "ledger", "scheduler", "engine_api")
+    MODULES = ("permissions", "control", "task_intel", "lifecycle", "qa_gate", "orchestrator", "submission", "ledger", "scheduler", "engine_api", "agent_core")
 
     def test_no_network_browser_automation_or_cookie_access(self):
         for name in self.MODULES:
