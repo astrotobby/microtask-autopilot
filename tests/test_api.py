@@ -377,8 +377,12 @@ class ChromeBridgePolicyTests(ApiBase):
         self.assertEqual(status, 200)
         self.assertIn("browser", payload)
         self.assertEqual(payload["platform_count"], 23)
+        self.assertEqual(payload["browser_inspection_platforms"], [])
         self.assertEqual(payload["browser_execution_platforms"], [])
+        self.assertEqual(payload["browser_task_platforms"], [])
+        self.assertEqual(payload["browser_submission_platforms"], [])
         self.assertFalse(payload["browser_execution_ready"])
+        self.assertFalse(payload["browser_submission_ready"])
 
     def test_manual_only_platform_cannot_inspect_chrome_tab(self):
         with mock.patch("microtask_monitor.chrome_executor.client") as browser:

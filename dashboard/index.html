@@ -210,7 +210,7 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   <h1>Execution Centre</h1>
   <p class="muted">Turn real task instructions from your own account into checked deliverables. The local worker prepares files in an isolated workspace and independent quality checks run. The separate Chrome bridge can inspect and execute task steps only on platforms whose verified capability record explicitly permits those actions; otherwise the platform interaction remains yours. AI assistance is task-specific. This agent does not bypass CAPTCHAs, MFA, KYC, location restrictions, or platform rules, and never handles withdrawals.</p>
   <div class="card" id="chromeBridgeCard" style="margin:12px 0">
-   <div class="section-head"><div><h2>Google Chrome task execution bridge</h2><p class="muted">Connect your existing Google Chrome Default profile through the Playwright extension. The native multi-provider agent uses visible page snapshots, one tool call at a time, bounded execution, and independent QA. Platform actions stay gated by the verified capability record; task claiming, final submission, sensitive data and financial actions are kept out of the work loop.</p></div><div class="row" style="flex:0 0 auto"><button class="btn primary" id="chromeConnectBtn" onclick="connectChromeBridge()">Connect existing Chrome</button><button class="btn" onclick="loadChromeBridge()">Refresh</button></div></div>
+   <div class="section-head"><div><h2>Google Chrome task execution bridge</h2><p class="muted">Connect your existing Google Chrome Default profile through the Playwright extension. The native multi-provider agent uses visible page snapshots, one tool call at a time, bounded execution, and independent QA. Platform actions stay gated by the verified capability record; task claiming, final submission, sensitive data and financial actions are kept out of the work loop.</p></div><div class="row" style="flex:0 0 auto"><button class="btn primary" id="chromeConnectBtn" onclick="connectChromeBridge()">Connect existing Chrome</button><button class="btn" onclick="disconnectChromeBridge()">Disconnect</button><button class="btn" onclick="loadChromeBridge()">Refresh</button></div></div>
    <div id="chromeBridgeState" class="banner warn">Chrome bridge is not connected.</div>
    <div id="chromeBridgeGate" class="muted" style="margin-top:8px">Checking platform execution permissions…</div>
   </div>
@@ -224,6 +224,19 @@ footer{padding:22px 0;color:#778398;font-size:12px}
     <div class="card"><h3>GainWorkers</h3><p class="muted">Worker terms prohibit bots. Employer API is not a worker-task API.</p><div id="credential-status-gainworkers" class="muted">Checking saved login…</div><a class="btn" href="https://www.gainworkers.com/" target="_self" rel="noopener">Open in current Chrome tab</a></div>
    </div>
    <div id="platformChromeState" class="muted">Connect the Playwright extension and select this dashboard tab before opening a platform.</div>
+  </div>
+  <div class="card" id="chromeTaskRunner" style="margin:12px 0">
+   <div class="section-head"><div><h2>Permitted Chrome task runner</h2><p class="muted">Create and run a bounded task against the one selected tab. The current platform capability registry controls which sites can be inspected or acted on; a saved login or connected browser never grants permission.</p></div><button class="btn" type="button" onclick="loadChromeRuns()">Refresh runs</button></div>
+   <div id="chromeTaskRunGate" class="notice">Checking browser task permissions…</div>
+   <div class="form-grid">
+    <div><label for="chromeTaskPlatform">Verified platform</label><select id="chromeTaskPlatform" disabled><option value="">No permitted platform</option></select></div>
+    <div><label for="chromeTaskUrl">Task page URL (HTTPS)</label><div class="row"><input id="chromeTaskUrl" placeholder="Paste the URL of the task already open in Chrome"><button class="btn" type="button" id="chromeCaptureTabBtn" onclick="captureChromeTaskTab()" disabled>Use current tab</button></div></div>
+   </div>
+   <label for="chromeTaskTitle">Task title</label><input id="chromeTaskTitle" maxlength="240" placeholder="A clear title for this task">
+   <label for="chromeTaskInstructions">Complete task instructions</label><textarea id="chromeTaskInstructions" maxlength="15000" rows="5" placeholder="Paste the actual task instructions, including deliverables and quality requirements."></textarea>
+   <div class="row" style="margin-top:10px"><button class="btn primary" type="button" id="chromeTaskStartBtn" onclick="createChromeTaskRun()" disabled>Create and run task</button><span class="muted">Start only when the selected tab is already on the verified task page.</span></div>
+   <div class="section-head"><h3>Chrome task run history</h3></div>
+   <div id="chromeTaskRuns" class="table-wrap"><div class="empty">No Chrome task runs have been recorded.</div></div>
   </div>
   <div class="section-head"><h2>Real work, counted separately</h2><span class="muted">Each number counts a different real record. Quoted rewards are never income.</span></div>
   <div class="grid" id="centreFunnel" style="margin:12px 0"></div>
@@ -945,23 +958,91 @@ async function loadPlatformCredentialStatus(){
  }
 }
 
+let chromeBridgeData={};
 async function loadChromeBridge(){
  const r=await act(()=>api("GET","/api/chrome"));if(!r)return;
- const b=r.browser||{};
+ chromeBridgeData=r;
+ const b=r.browser||{},inspect=r.browser_inspection_platforms||[],exec=r.browser_execution_platforms||[];
+ const tasks=r.browser_task_platforms||[],submits=r.browser_submission_platforms||[];
  E("chromeBridgeState").className="banner "+(b.running?"ok":"warn");
  E("chromeBridgeState").textContent=(b.running?"CONNECTED":"NOT CONNECTED")+" · "+(b.browser||"Google Chrome")+" · "+(b.profile||"Default")+" · "+(b.transport||"Playwright Chrome Extension");
- if(r.browser_execution_ready){
-  E("chromeBridgeGate").textContent="Verified browser-execution platforms: "+(r.browser_execution_platforms||[]).join(", ")+".";
+ if(tasks.length){
+  E("chromeBridgeGate").textContent="Task-ready platforms: "+tasks.join(", ")+". Inspection: "+inspect.length+"; execution: "+exec.length+"; final submission: "+submits.length+".";
  }else{
-  E("chromeBridgeGate").textContent="Platform gate: 0 of "+Number(r.platform_count||0)+" registered platforms currently authorize authenticated browser task execution. Chrome can be connected, but task tabs/actions remain locked until a platform's exact permission is verified and recorded.";
+  E("chromeBridgeGate").textContent="Browser task gate: 0 of "+Number(r.platform_count||0)+" platforms authorize both authenticated inspection and task execution. Inspection-only: "+inspect.length+"; execution-only: "+exec.length+". Chrome can connect, but no account task will run until both permissions are verified.";
  }
+ const select=E("chromeTaskPlatform"),previous=select.value;
+ select.innerHTML='<option value="">Choose a permitted platform</option>'+tasks.map(p=>'<option value="'+esc(p)+'">'+esc(p)+'</option>').join("");
+ if(tasks.includes(previous))select.value=previous;
+ select.disabled=!b.running||!tasks.length;
+ E("chromeCaptureTabBtn").disabled=!b.running||!tasks.length;
+ E("chromeTaskStartBtn").disabled=!b.running||!tasks.length;
+ E("chromeTaskRunGate").textContent=!b.running
+  ?"Connect the Playwright extension, then select exactly one existing Chrome Default tab."
+  :tasks.length
+   ?"Ready for permitted work. Open the task page in the selected tab, use “Use current tab”, then provide the task's full instructions."
+   :"Chrome is connected, but the verified platform registry currently grants no authenticated task-run permission. Manual platform links remain available.";
+ await loadChromeRuns();
 }
 async function connectChromeBridge(){
  const b=E("chromeConnectBtn");b.disabled=true;
  const r=await act(()=>api("POST","/api/chrome/connect",{}),"Playwright extension bridge started in Google Chrome.");
  b.disabled=false;
- if(r){await loadChromeBridge();
- loadPlatformCredentialStatus();toast("The platform cards are normal same-tab links. Click one to open it in this Chrome tab; sign in and complete verification yourself.")}
+ if(r){await loadChromeBridge();loadPlatformCredentialStatus();toast("Select the Microtask Autopilot dashboard tab in the Playwright extension; keep exactly one task tab selected.")}
+}
+async function disconnectChromeBridge(){
+ await act(()=>api("POST","/api/chrome/disconnect",{}),"Chrome bridge disconnected.");
+ await loadChromeBridge();
+}
+async function captureChromeTaskTab(){
+ const pid=E("chromeTaskPlatform").value;if(!pid)return toast("Choose a verified platform first.");
+ const r=await act(()=>api("GET","/api/chrome/tabs?platform_id="+encodeURIComponent(pid)));
+ if(r&&r.tabs&&r.tabs[0]){E("chromeTaskUrl").value=r.tabs[0].url||"";toast("Verified URL copied from the selected Chrome tab.")}
+}
+async function createChromeTaskRun(){
+ const payload={
+  platform_id:E("chromeTaskPlatform").value,
+  task_url:E("chromeTaskUrl").value.trim(),
+  title:E("chromeTaskTitle").value.trim(),
+  instructions:E("chromeTaskInstructions").value.trim()
+ };
+ if(!payload.platform_id||!payload.task_url||!payload.title||!payload.instructions){toast("Choose a permitted platform and provide the current task URL, title and complete instructions.",true);return;}
+ const b=E("chromeTaskStartBtn");b.disabled=true;
+ const created=await act(()=>api("POST","/api/chrome/runs",payload));
+ b.disabled=false;
+ if(!created||!created.run)return;
+ if(created.run.created===false){toast("This external task already has a run record; use its Start/Resume control below.");await loadChromeRuns();return;}
+ E("chromeTaskTitle").value="";E("chromeTaskInstructions").value="";
+ await runChromeTask(created.run.id);
+}
+async function runChromeTask(id){
+ const r=await act(()=>api("POST","/api/chrome/runs/"+encodeURIComponent(id)+"/run"));
+ if(r&&r.result)toast("Chrome run finished with status: "+(r.result.status||"unknown"));
+ await loadChromeRuns();
+}
+async function chromeRunAction(id,action){
+ const r=await act(()=>api("POST","/api/chrome/runs/"+encodeURIComponent(id)+"/"+action,{}));
+ if(r)toast("Chrome run action: "+action);
+ await loadChromeRuns();
+}
+async function loadChromeRuns(){
+ const box=E("chromeTaskRuns");if(!box)return;
+ const r=await act(()=>api("GET","/api/chrome/runs"));if(!r)return;
+ const runs=r.runs||[],submissionPlatforms=chromeBridgeData.browser_submission_platforms||[];
+ if(!runs.length)box.innerHTML='<div class="empty">No Chrome task runs have been recorded.</div>';
+ else box.innerHTML='<table><thead><tr><th>Task</th><th>Platform</th><th>Status</th><th>Actions</th><th>Next step</th></tr></thead><tbody>'+runs.map(j=>{
+  const active=["running","quality_review"].includes(j.status),resumable=["queued","paused"].includes(j.status);
+  const canSubmit=j.status==="ready_to_submit"&&submissionPlatforms.includes(j.platform_id);
+  const next=j.status==="ready_to_submit"&&!canSubmit?"QA passed; final submission is not authorized for this platform.":j.last_error||"";
+  const actions=(resumable?'<button class="btn small primary" data-chrome-action="run" data-chrome-id="'+esc(j.id)+'">'+(j.status==="paused"?"Resume":"Start")+'</button> ':"")
+   +(active?'<button class="btn small" data-chrome-action="pause" data-chrome-id="'+esc(j.id)+'">Pause</button> ':"")
+   +(canSubmit?'<button class="btn small primary" data-chrome-action="submit" data-chrome-id="'+esc(j.id)+'">Submit verified deliverable</button>':"");
+  const tag=["submitted","ready_to_submit"].includes(j.status)?"ok":["needs_human","paused","blocked"].includes(j.status)?"warn":["failed","qa_failed"].includes(j.status)?"bad":"info";
+  return '<tr><td><strong>'+esc(j.title)+'</strong><div class="muted">'+esc(j.id)+'</div></td><td>'+esc(j.platform_id)+'</td><td><span class="tag '+tag+'">'+esc(j.status)+'</span></td><td>'+Number(j.action_count||0)+'</td><td>'+esc(next)+(actions?'<div class="row" style="margin-top:6px">'+actions+'</div>':"")+'</td></tr>';
+ }).join("")+'</tbody></table>';
+ box.querySelectorAll("[data-chrome-action]").forEach(b=>b.onclick=()=>chromeRunAction(b.dataset.chromeId,b.dataset.chromeAction));
+ clearTimeout(window._chromeRunPoll);
+ if(runs.some(j=>["running","quality_review"].includes(j.status)))window._chromeRunPoll=setTimeout(loadChromeRuns,4000);
 }
 
 async function loadExecutions(){

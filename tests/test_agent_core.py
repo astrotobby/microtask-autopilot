@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import copy
 import json
+import sqlite3
 import unittest
+from unittest import mock
 
 from microtask_monitor.agent_core import AgentCore, AgentToolBlocked, ToolExecution
 from microtask_monitor import chrome_executor
@@ -126,6 +128,75 @@ class AgentCoreTests(unittest.TestCase):
                         {"action": "click", "target": "button-1", "element": label},
                         '[ref="button-1"]',
                     )
+
+    def test_browser_executor_blocks_personal_response_fields(self):
+        cases = (
+            ("type", "Survey response"),
+            ("type", "Your opinion"),
+            ("type", "Write a review"),
+            ("type", "Star rating"),
+            ("type", "Personal experience"),
+            ("click", "I agree"),
+            ("select_option", "How satisfied are you"),
+        )
+        for kind, label in cases:
+            with self.subTest(kind=kind, label=label):
+                with self.assertRaises(AgentToolBlocked):
+                    chrome_executor._call_browser_action(
+                        {"action": kind, "target": "field-1", "element": label,
+                         "text": "sample", "values": ["yes"]},
+                        '[ref="field-1"]',
+                    )
+
+    def test_browser_executor_rechecks_same_single_tab_after_mutations(self):
+        browser = mock.Mock()
+        browser.call_tool.return_value = {"content": [{"type": "text", "text": "clicked"}]}
+        with (
+            mock.patch.object(chrome_executor, "check_permission"),
+            mock.patch.object(chrome_executor, "_platform_record",
+                              return_value={"official_domain": "example.com"}),
+            mock.patch.object(chrome_executor, "_connected_tabs", side_effect=[
+                ([{"id": "tab-a", "url": "https://example.com/tasks/1"}], ""),
+                ([{"id": "tab-b", "url": "https://example.com/tasks/1"}], ""),
+            ]),
+            mock.patch.object(chrome_executor, "client", return_value=browser),
+        ):
+            with self.assertRaises(AgentToolBlocked):
+                chrome_executor._call_browser_action(
+                    {"action": "click", "target": "button-1", "element": "Next"},
+                    '[ref="button-1"]',
+                    platform_id="verified_platform",
+                )
+        browser.call_tool.assert_called_once()
+
+    def test_arbitrary_script_tools_are_blocked(self):
+        for name in ("browser_run_code", "browser_run_code_unsafe", "browser_evaluate",
+                     "browser_execute_script", "browser_console_eval"):
+            with self.subTest(name=name):
+                self.assertTrue(chrome_executor.tool_is_blocked(name))
+
+    def test_manual_chrome_runs_get_unique_ids_when_external_id_is_missing(self):
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        self.addCleanup(conn.close)
+        record = {"official_domain": "example.com"}
+        with (
+            mock.patch.object(chrome_executor, "check_permission"),
+            mock.patch.object(chrome_executor, "_platform_record", return_value=record),
+        ):
+            first = chrome_executor.create_run(
+                conn, "verified_platform", "Task one", "Process the supplied CSV.",
+                "https://example.com/tasks/1",
+            )
+            second = chrome_executor.create_run(
+                conn, "verified_platform", "Task two", "Process the supplied JSON.",
+                "https://example.com/tasks/2",
+            )
+        self.assertTrue(first["created"])
+        self.assertTrue(second["created"])
+        self.assertNotEqual(first["id"], second["id"])
+        self.assertNotEqual(first["external_id"], second["external_id"])
+        self.assertEqual(len(chrome_executor.list_runs(conn)), 2)
 
 
 if __name__ == "__main__":

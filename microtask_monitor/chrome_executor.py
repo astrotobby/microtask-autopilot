@@ -25,7 +25,17 @@ APPDATA = Path(os.environ.get("APPDATA", Path.home() / "AppData/Roaming"))
 MCP_CLI = APPDATA / "npm" / "node_modules" / "@playwright" / "mcp" / "cli.js"
 NODE = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "nodejs" / "node.exe"
 
-BLOCKED_TOOLS = {"browser_run_code_unsafe"}
+BLOCKED_TOOLS = {
+    "browser_run_code", "browser_run_code_unsafe", "browser_evaluate",
+    "browser_evaluate_expression", "browser_execute_script", "browser_console_eval",
+}
+
+
+def tool_is_blocked(name: str) -> bool:
+    value = str(name or "").strip().lower()
+    return value in BLOCKED_TOOLS or value.startswith("browser_run_code")
+
+
 SAFE_ACTIONS = {
     "click": "browser_click",
     "type": "browser_type",
@@ -45,6 +55,16 @@ SENSITIVE_FIELD_PATTERNS = (
     r"security code", r"authenticator", r"bank account", r"payment method",
     r"withdraw", r"cash out", r"payout", r"wallet address", r"tax identification",
     r"government id", r"social security", r"national id",
+)
+PERSONAL_RESPONSE_PATTERNS = (
+    r"\bsurvey\b", r"\bpoll\b", r"\bquestionnaire\b",
+    r"\bopinion\b", r"\breview\b", r"\brating\b",
+    r"\btestimonial\b", r"\bpersonal experience\b",
+    r"\byour experience\b", r"\bhow do you feel\b",
+    r"\bhow often\b", r"\bhow satisfied\b", r"\bsatisfaction\b",
+    r"\bwould you recommend\b", r"\bhow would you rate\b", r"\brate this\b",
+    r"\bagree\b", r"\bdisagree\b",
+    r"\bfeedback\b", r"\bsocial post\b", r"\bcomment\b",
 )
 FINAL_SUBMIT_PATTERNS = (
     r"\bsubmit\b", r"\bsend final\b", r"\bcomplete task\b",
@@ -255,7 +275,7 @@ class ChromeMCPClient:
             listed = self.request("tools/list", timeout=30)
             self.tools = [
                 item for item in listed.get("tools", [])
-                if item.get("name") not in BLOCKED_TOOLS
+                if not tool_is_blocked(item.get("name"))
             ]
             self.started_at = time.time()
             return {
@@ -277,12 +297,12 @@ class ChromeMCPClient:
             listed = self.request("tools/list", timeout=20)
             self.tools = [
                 item for item in listed.get("tools", [])
-                if item.get("name") not in BLOCKED_TOOLS
+                if not tool_is_blocked(item.get("name"))
             ]
         return self.tools
 
     def call_tool(self, name: str, arguments: dict | None = None, timeout: float = 45) -> dict:
-        if name in BLOCKED_TOOLS or name not in {x.get("name") for x in self.list_tools()}:
+        if tool_is_blocked(name) or name not in {x.get("name") for x in self.list_tools()}:
             raise ChromeExecutorError("This browser operation is not available.")
         result = self.request("tools/call", {"name": name, "arguments": arguments or {}}, timeout)
         if result.get("isError"):
@@ -382,6 +402,21 @@ def verified_domains(record: dict) -> list[str]:
     return values
 
 
+def _assert_selected_task_tab(platform_id: str, expected_tab_id: Any = None) -> dict:
+    """Verify the same single tab remains on this platform's verified HTTPS domain."""
+    record = _platform_record(platform_id)
+    tabs, _raw = _connected_tabs()
+    if len(tabs) != 1:
+        raise AgentToolBlocked("Browser actions require exactly one selected Chrome task tab.")
+    tab = tabs[0]
+    host = _host(str(tab.get("url", "")))
+    if not host or not _domain_allowed(host, verified_domains(record)):
+        raise AgentToolBlocked("The selected Chrome tab is outside the platform's verified HTTPS domains.")
+    if expected_tab_id is not None and str(tab.get("id")) != str(expected_tab_id):
+        raise AgentToolBlocked("The selected Chrome tab changed during the task; the action loop has stopped.")
+    return tab
+
+
 def _connected_tabs() -> tuple[list[dict], str]:
     instance = client()
     response = instance.call_tool("browser_tabs", {"action": "list"}, timeout=20)
@@ -445,20 +480,21 @@ def _call_browser_action(action: dict, last_snapshot: str, platform_id: str | No
         raise ChromeExecutorError("The requested browser action is not supported.")
     name = SAFE_ACTIONS[kind]
     target = str(action.get("target", ""))
+    active_tab = None
+    if platform_id:
+        check_permission(platform_id, "browser_task_execution")
+        active_tab = _assert_selected_task_tab(platform_id)
 
     if kind == "navigate":
-        if not platform_id:
-            raise AgentToolBlocked("Navigation needs a registered platform context.")
-        check_permission(platform_id, "browser_task_execution")
+        if not platform_id or active_tab is None:
+            raise AgentToolBlocked("Navigation needs a registered platform context and selected tab.")
         url = str(action.get("url", "")).strip()
         host = _host(url)
         record = _platform_record(platform_id)
         if not host or not _domain_allowed(host, verified_domains(record)):
             raise AgentToolBlocked("Navigation is limited to HTTPS pages on this platform's verified domains.")
         result = client().call_tool(name, {"url": url}, timeout=45)
-        tabs, _raw = _connected_tabs()
-        if len(tabs) != 1 or not _domain_allowed(_host(str(tabs[0].get("url", ""))), verified_domains(record)):
-            raise AgentToolBlocked("Navigation left the single verified Chrome task tab or its approved domain.")
+        _assert_selected_task_tab(platform_id, active_tab.get("id"))
         return result
 
     if kind in {"click", "type", "select_option"}:
@@ -470,30 +506,44 @@ def _call_browser_action(action: dict, last_snapshot: str, platform_id: str | No
             raise AgentToolBlocked("Final submission is handled by the separate QA- and permission-gated finalizer.")
         if any(re.search(p, label, re.IGNORECASE) for p in TASK_ACCEPT_PATTERNS):
             raise AgentToolBlocked("Task acceptance, claiming, bidding, applications, social engagement and financial actions remain manual.")
+        if any(re.search(p, label, re.IGNORECASE) for p in PERSONAL_RESPONSE_PATTERNS):
+            raise AgentToolBlocked("Personal-opinion, survey, review, rating and social-response controls stay manual.")
         args = {"target": target, "element": label}
     elif kind == "type":
         text = str(action.get("text", ""))
+        element = str(action.get("element", ""))
+        if any(re.search(pattern, element, re.IGNORECASE) for pattern in PERSONAL_RESPONSE_PATTERNS):
+            raise AgentToolBlocked("Personal-opinion, survey, review, rating and social-response fields stay manual.")
         if len(text) > 12000 or re.search(r"password|one.time|verification code|bank account|api.?key|secret", text, re.IGNORECASE):
             raise AgentToolBlocked("Sensitive or oversized text entry is blocked.")
-        args = {"target": target, "text": text, "element": str(action.get("element", "")), "slowly": False}
+        args = {"target": target, "text": text, "element": element, "slowly": False}
     elif kind == "fill_form":
         fields = action.get("fields", [])
         if not isinstance(fields, list) or len(fields) > 20:
             raise ChromeExecutorError("The form field list is invalid.")
         for field in fields:
+            if not isinstance(field, dict):
+                raise ChromeExecutorError("Every form field must be an object.")
             desc = str(field.get("name", "")) + " " + str(field.get("target", ""))
             if any(re.search(p, desc, re.IGNORECASE) for p in SENSITIVE_FIELD_PATTERNS):
                 raise AgentToolBlocked("A sensitive identity, security, or payment field was requested.")
+            if any(re.search(p, desc, re.IGNORECASE) for p in PERSONAL_RESPONSE_PATTERNS):
+                raise AgentToolBlocked("Personal-opinion, survey, review, rating and social-response fields stay manual.")
             ref = str(field.get("target", ""))
             if not ref or not re.search(r"\[ref\s*=\s*['\"]?" + re.escape(ref) + r"['\"]?\]", last_snapshot):
                 raise ChromeExecutorError("A form field was not found in the latest snapshot.")
         args = {"fields": fields}
     elif kind == "select_option":
-        args = {"target": target, "values": action.get("values", []),
-                "element": str(action.get("element", ""))}
+        element = str(action.get("element", ""))
+        if any(re.search(pattern, element, re.IGNORECASE) for pattern in PERSONAL_RESPONSE_PATTERNS):
+            raise AgentToolBlocked("Personal-opinion, survey, review, rating and social-response controls stay manual.")
+        args = {"target": target, "values": action.get("values", []), "element": element}
     else:
         args = {"time": min(10, max(1, float(action.get("seconds", 2))))}
-    return client().call_tool(name, args, timeout=45)
+    result = client().call_tool(name, args, timeout=45)
+    if platform_id and active_tab is not None:
+        _assert_selected_task_tab(platform_id, active_tab.get("id"))
+    return result
 
 
 def create_run(conn, platform_id: str, title: str, instructions: str,
@@ -502,12 +552,21 @@ def create_run(conn, platform_id: str, title: str, instructions: str,
     check_permission(platform_id, "authenticated_inspect")
     check_permission(platform_id, "browser_task_execution")
     record = _platform_record(platform_id)
+    task_url = str(task_url or "").strip()
     host = _host(task_url)
     domains = verified_domains(record)
     if not host or not domains or not _domain_allowed(host, domains):
         raise ChromeExecutorError("Task URL must be HTTPS and match an explicitly verified platform domain.")
-    if not title.strip() or not instructions.strip():
+    title = str(title or "").strip()
+    instructions = str(instructions or "").strip()
+    external_id = str(external_id or "").strip()[:200]
+    if not title or not instructions:
         raise ChromeExecutorError("A task title and complete instructions are required.")
+    if len(title) > 240 or len(instructions) > 15000:
+        raise ChromeExecutorError("Task title or instructions exceed the supported size.")
+    if not external_id:
+        # Empty IDs previously collided on the UNIQUE(platform_id, external_id) index.
+        external_id = "manual:" + uuid.uuid4().hex
     conn.execute("""
         CREATE TABLE IF NOT EXISTS chrome_task_runs (
             id TEXT PRIMARY KEY, platform_id TEXT NOT NULL, external_id TEXT NOT NULL DEFAULT '',
@@ -662,11 +721,20 @@ def run_task(conn, run_id: str, router, max_steps: int = 25) -> dict:
 
     def stop_reason() -> str | None:
         try:
+            current = conn.execute(
+                "SELECT status FROM chrome_task_runs WHERE id=?", (run_id,)
+            ).fetchone()
+            if not current:
+                return "The task run record disappeared; execution stopped."
+            if current["status"] == "paused":
+                return "Paused by the owner."
+            if current["status"] != "running":
+                return f"Task run state changed to {current['status']}; execution stopped."
             from microtask_monitor import control
             ok, reason = control.may_run(conn)
             return None if ok else reason
         except Exception as exc:
-            return f"Automation control could not be verified: {type(exc).__name__}"
+            return f"Task or automation control could not be verified: {type(exc).__name__}"
 
     def execute_tool(name: str, args: dict[str, Any]):
         nonlocal last_snapshot, final_review

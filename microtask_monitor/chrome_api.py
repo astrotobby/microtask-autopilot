@@ -42,20 +42,44 @@ def _route(api, conn, method: str, rest: list[str], query: dict, body: dict) -> 
 
     if method == "GET" and n == 0:
         caps = policy.load_capabilities()
-        eligible = []
+        inspection = []
+        execution = []
+        task_platforms = []
+        submission = []
         for platform_id in caps:
-            decision = policy.check_action(
+            inspect_ok = policy.check_action(
+                platform_id, "authenticated_inspect", caps=caps, user_authorized=True
+            ).allowed
+            execute_ok = policy.check_action(
                 platform_id, "browser_task_execution", caps=caps, user_authorized=True
+            ).allowed
+            submit_ok = (
+                policy.check_action(
+                    platform_id, "submit_via_workflow", caps=caps, user_authorized=True
+                ).allowed
+                and policy.check_action(
+                    platform_id, "auto_submit_evidence", caps=caps, user_authorized=True
+                ).allowed
             )
-            if decision.allowed:
-                eligible.append(platform_id)
+            if inspect_ok:
+                inspection.append(platform_id)
+            if execute_ok:
+                execution.append(platform_id)
+            if inspect_ok and execute_ok:
+                task_platforms.append(platform_id)
+                if submit_ok:
+                    submission.append(platform_id)
         return {
             "ok": True,
             "browser": chrome.status(),
             "platform_count": len(caps),
-            "browser_execution_platforms": eligible,
-            "browser_execution_ready": bool(eligible),
-            "note": "Platform rules are enforced individually before tab inspection, task execution, or submission.",
+            "browser_inspection_platforms": inspection,
+            "browser_execution_platforms": execution,
+            "browser_task_platforms": task_platforms,
+            "browser_submission_platforms": submission,
+            "browser_execution_ready": bool(task_platforms),
+            "browser_submission_ready": bool(submission),
+            "note": "Tab inspection, task execution and final submission are reported separately; each action is rechecked against the current platform capability record.",
         }
 
     if method == "POST" and rest == ["connect"]:
@@ -72,7 +96,7 @@ def _route(api, conn, method: str, rest: list[str], query: dict, body: dict) -> 
         tools = [
             {"name": item.get("name"), "description": str(item.get("description", ""))[:300]}
             for item in instance.list_tools()
-            if item.get("name") not in chrome.BLOCKED_TOOLS
+            if not chrome.tool_is_blocked(item.get("name"))
         ]
         return {"ok": True, "tools": tools}
 
