@@ -56,6 +56,12 @@ def stage_inputs(conn, aid: int, files: dict[str, bytes], exec_dir: Path | None 
         import json
         with db.tx(conn):
             conn.execute("UPDATE assignments SET requirements_json=? WHERE id=?", (json.dumps({**a["requirements"], "deterministic_spec": True}), aid))
+            # Imports classify immediately, before inputs exist; that analysis predates the deterministic
+            # spec and would otherwise pin the assignment at MANUAL_REVIEW_REQUIRED forever (intake only
+            # classifies rows with no intel yet, and mark_ready needs the spec fact). Staging the spec is
+            # new evidence, so the stale analysis is invalidated and intake re-classifies on its next pass.
+            # The classification event stays in assignment_events history.
+            conn.execute("DELETE FROM task_intel WHERE assignment_id=?", (aid,))
     return saved
 
 

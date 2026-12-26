@@ -282,8 +282,13 @@ def run_integrations(platforms):
             now = datetime.now(timezone.utc)
             with db.session(db.DB_PATH) as conn:
                 result = discovery._run_adapter(conn, discovery.WhopAdapter(), now, force=True)
-            outcome = result.get("outcome", {})
+            outcome = dict(result.get("outcome", {}))
+            # The adapter outcome's scalar "mode" (e.g. "authorized_api") must not clobber the
+            # integrations.json mode dict ({health: ...}) that render_html reads; keep it separately.
+            adapter_mode = outcome.pop("mode", None)
             health["whop_workforce"].update(outcome)
+            if adapter_mode:
+                health["whop_workforce"]["adapter_mode"] = adapter_mode
             health["whop_workforce"]["status"] = outcome.get("status", health["whop_workforce"]["status"])
             health["whop_workforce"]["last_successful_scan"] = outcome.get("last_success")
             health["whop_workforce"]["error"] = outcome.get("error")
@@ -371,7 +376,9 @@ def render_html(report):
     api_rows = []
     for entry in report.get("integrations", {}).values():
         api = entry.get("report") or {}
-        if not api or entry.get("mode", {}).get("health") not in ("local_api", "automated"):
+        mode = entry.get("mode")
+        mode_health = mode.get("health") if isinstance(mode, dict) else None
+        if not api or mode_health not in ("local_api", "automated"):
             continue
         bounties = api.get("bounties") or {}
         submissions = api.get("submissions") or {}

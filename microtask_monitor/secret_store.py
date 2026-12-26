@@ -252,7 +252,10 @@ class MemoryStore:
 
 
 def default_store():
-    if os.environ.get("AUTOPILOT_RUNTIME", "").lower() == "cloud":
+    # Windows Credential Manager exists only on Windows. On Linux/macOS/headless hosts the
+    # encrypted-file store (env bootstrapped) is the only store that can work unattended;
+    # choosing the Windows store there made every token read fail before the pipeline started.
+    if os.environ.get("AUTOPILOT_RUNTIME", "").lower() == "cloud" or os.name != "nt":
         return EncryptedFileStore()
     return WindowsCredentialStore()
 

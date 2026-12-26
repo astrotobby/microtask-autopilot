@@ -1,0 +1,82 @@
+name: Autopilot cycle (unattended)
+
+# One full unattended cycle per hour: discovery (public/authorized APIs) -> daily analysis and
+# packets -> intake -> permitted local execution/QA -> submission queue -> cycle report.
+# No human clicks: the local daemon (python -m microtask_monitor.autopilot daemon) is the
+# always-on equivalent for hosts with persistent workspaces; this workflow is the $0 cloud floor.
+#
+# State: the SQLite database rides in the Actions cache between runs (best-effort: eviction loses
+# history, never correctness — every stage is idempotent). Execution workspaces are intentionally
+# NOT cached; run the local daemon/Docker for input-file tasks.
+#
+# Optional secrets (empty is safe — the affected lane simply stays inert and says why):
+#   AUTOPILOT_SECRET_ENCRYPTION_KEY   Fernet key for the encrypted secret store
+#   AUTOPILOT_SMTP_HOST/PORT/USER/PASSWORD/FROM/TO
+#   GEMINI_API_KEY / OPENROUTER_API_KEY
+# Whop tokens are chunked (ACCESS_0..N); add them as secrets only with matching env mapping below.
+
+on:
+  schedule:
+    # Hourly, offset from the 5-minute opportunity scan. GitHub may delay scheduled runs.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autopilot-cycle
+  cancel-in-progress: false
+
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install runtime dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Restore autopilot state
+        uses: actions/cache@v6
+        with:
+          path: data/autopilot.sqlite3
+          key: autopilot-state-${{ github.run_id }}
+          restore-keys: |
+            autopilot-state-
+      - name: Run one unattended autopilot cycle
+        env:
+          AUTOPILOT_RUNTIME: cloud
+          AUTOPILOT_SECRET_ENCRYPTION_KEY: ${{ secrets.AUTOPILOT_SECRET_ENCRYPTION_KEY }}
+          AUTOPILOT_SMTP_HOST: ${{ secrets.AUTOPILOT_SMTP_HOST }}
+          AUTOPILOT_SMTP_PORT: ${{ secrets.AUTOPILOT_SMTP_PORT }}
+          AUTOPILOT_SMTP_USER: ${{ secrets.AUTOPILOT_SMTP_USER }}
+          AUTOPILOT_SMTP_PASSWORD: ${{ secrets.AUTOPILOT_SMTP_PASSWORD }}
+          AUTOPILOT_SMTP_FROM: ${{ secrets.AUTOPILOT_SMTP_FROM }}
+          AUTOPILOT_SMTP_TO: ${{ secrets.AUTOPILOT_SMTP_TO }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: python -m microtask_monitor.autopilot run-once --report data/autopilot-report.json
+      - name: Checkpoint the database for the state cache
+        if: ${{ !cancelled() }}
+        run: |
+          python - <<'PY'
+          import pathlib, sqlite3
+          p = pathlib.Path("data/autopilot.sqlite3")
+          if p.exists():
+              conn = sqlite3.connect(p)
+              conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+              conn.close()
+          PY
+      - name: Upload the cycle report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: autopilot-cycle-report
+          path: data/autopilot-report.json
+          if-no-files-found: warn
+          retention-days: 14

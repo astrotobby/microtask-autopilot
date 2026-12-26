@@ -22,6 +22,22 @@ docker build --pull --tag microtask-autopilot:local .
 
 The GitHub Actions workflow **CI - test and build** runs these checks on pushes and pull requests targeting main, and can also be started manually from the Actions page.
 
+## Unattended mode (no human in the loop)
+
+One headless command runs the full pipeline — discovery, daily analysis/packets, intake, permitted
+execution with QA, controlled submission, direct-client business lane — with no dashboard clicks
+and no per-task approvals, then writes a report naming anything still blocked and why:
+
+```bash
+python -m microtask_monitor.autopilot doctor    # one-time setup check with exact fixes
+python -m microtask_monitor.autopilot daemon    # loop forever (or: run-once for a single cycle)
+```
+
+See [docs/AUTOPILOT.md](docs/AUTOPILOT.md) for Docker/GitHub-Actions operation, required env vars,
+and precisely which acts remain human by platform rule (taking tasks personally, real-world work,
+recording payouts) rather than by UI waiting. The hourly **Autopilot cycle** workflow runs the same
+cycle in GitHub Actions.
+
 ## Important boundaries
 
 Opportunity scores and risk flags are review aids, not guarantees of legitimacy, earnings, payment or country eligibility. The platform capability and policy checks are authoritative inside this application: unknown capabilities fail closed. Account access and every automated action remain subject to recorded platform permissions. User account secrets are stored in the local OS credential vault (or CI encrypted secrets), never in source control; see [account access](account_access/README.md).

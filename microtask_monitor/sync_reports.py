@@ -65,10 +65,14 @@ def _api_json_once(url: str) -> dict[str, Any]:
         with urllib.request.urlopen(request, timeout=60) as response:
             payload = response.read(2_000_000)
     except urllib.error.HTTPError as exc:
-        body = exc.read(300).decode("utf-8", "replace")
         try:
-            retry_after = float(exc.headers.get("Retry-After", ""))
-        except (TypeError, ValueError):
+            raw_body = exc.read(300)
+        except Exception:                                      # noqa: BLE001 - an unreadable error body must not mask the HTTP failure
+            raw_body = b""
+        body = raw_body.decode("utf-8", "replace") if isinstance(raw_body, (bytes, bytearray)) else str(raw_body or "")
+        try:
+            retry_after = float((exc.headers or {}).get("Retry-After", ""))
+        except (TypeError, ValueError, AttributeError):
             retry_after = None
         raise SyncStageError("github-api", f"{exc.reason} for {url} {body}".strip(),
                              exc.code, retry_after=retry_after) from exc
