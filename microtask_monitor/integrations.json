@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-24",
+  "updated_at": "2026-12-27",
   "note": "User-confirmed browser sessions are recorded separately from API verification and from permission to automate platform actions.",
   "platforms": {
     "clickworker": {
@@ -139,6 +139,12 @@
       "authenticated_manual_review": "user_confirmed",
       "automation_permitted": "none",
       "health": "user_confirmed_manual_only"
+    },
+    "terac": {
+      "public_discovery": "manual_official_pages_only_terms_prohibit_automated_access",
+      "authenticated_manual_review": "yes",
+      "automation_permitted": "none",
+      "health": "manual_review_required"
     }
   }
 }
