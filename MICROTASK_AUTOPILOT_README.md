@@ -71,9 +71,9 @@ The owner has granted a standing mandate for unattended earning operations: `aut
 
 ## Target platform registry
 
-The original twelve services, five user-research/bounty additions and eight further contributor platforms (twenty-five in total) are recorded in `microtask_monitor/platforms.json`.
+The active platform registry currently contains 24 target-platform records, including Terac. The canonical IDs, country checks and action permissions are maintained in `microtask_monitor/platforms.json`.
 
-The twenty-five-platform directory includes Atlas Capture, Clickworker, Microworkers, RapidWorkers, SproutGigs, AfterQuery Experts, Handshake AI, Braintrust, OpenTrain AI, GainWorkers, Mindrift, REWORKIO, UserTesting, User Interviews, Prolific, PaidViewpoint, Whop Workforce, TELUS Digital AI Community, CrowdGen, OneForma, Hive Micro, TimeBucks, Neevo, Swagbucks and BLEND. It is a registry of target services, not proof that every service has live task discovery or accepts Kenyan participants. The hourly report includes this registry so the monitor can distinguish target platforms from supplementary public job-board listings. Unknown official URLs and uncertain service identities remain explicitly unverified. Kenya eligibility is not assumed; check the individual task, role and account restrictions.
+The registry is a directory of target services, not proof that every service has live task discovery or accepts Kenyan participants. The hourly report includes the canonical platform registry so the monitor can distinguish target platforms from supplementary public job-board listings. Unknown official URLs and uncertain service identities remain explicitly unverified. Kenya eligibility is not assumed; check the individual task, role and account restrictions. Terac is included as a manual-review-only expert/research marketplace because its current Terms restrict automated access and AI-assisted project work without written permission.
 
 The registry is action-specific: discovery, account monitoring, task preparation, task execution and submission each have independent permission levels. The owner's standing mandate removes per-task approval prompts, but does not override platform restrictions or task-specific rules. The agent should automate every permitted stage and continue with other eligible opportunities when one action is blocked.
 
@@ -124,9 +124,9 @@ The report now carries discovery entry points for all eight target services:
 
 The source directory is `microtask_monitor/discovery_sources.json`. The hourly report packages all eight platform records and discovery links alongside public-feed listings. It does not scrape account dashboards, infer that a remote listing accepts Kenyan applicants, or claim a job is open just because a platform landing page exists.
 
-## Seventeen-platform registry and integration modes
+## Platform registry and integration modes
 
-The registry (`microtask_monitor/platforms.json`) now holds 25 platforms in five groups, with eligibility and integration health tracked independently (`microtask_monitor/integrations.json`):
+The registry (`microtask_monitor/platforms.json`) now holds 24 platforms in five groups, with eligibility and integration health tracked independently (`microtask_monitor/integrations.json`):
 
 | Group | Platforms |
 |---|---|
@@ -174,7 +174,7 @@ The dashboard is now a control panel backed by the local SQLite database (`data/
 | **Application Manager** | Prepares a tailored draft from your *established* profile only, lists what is missing, lets you edit and approve it, and records when you submitted and what the platform answered. | Submitting. Approval never sends anything. |
 | **Task Workspace** | Paste task instructions: get a simplified summary, rules, materials, evidence needs, common mistakes and a checklist; track work sessions, evidence (stored locally with a SHA-256) and your submission record. | Doing and submitting the work. |
 | **Earnings** | Separates *expected*, *pending* and *received*. Only a payment you record (with a received date, not in the future) counts as received. Advertised pay is never earnings. | Receiving and verifying payment. |
-| **Platform Monitor** | All 25 platforms: Kenya status, capability levels, integration health, policy verification date, restrictions, required manual action. | Everything the platform requires. |
+| **Platform Monitor** | All 24 platforms: Kenya status, capability levels, integration health, policy verification date, restrictions, required manual action. | Everything the platform requires. |
 | **Notifications** | Dashboard (always), Windows desktop balloon, optional email and Telegram. Deduplicated; a first run gives the top few plus one digest. | – |
 
 ### Eligibility classes (never guessed)
@@ -262,7 +262,7 @@ Jobs, events, files and QA are stored in SQLite (migration 5). Pause and cancel 
 
 ## Platform connections and secrets (local only)
 
-- **Connections tab.** For each of the 25 platforms it shows the connection status, the last successful check (confirmed by you), the permitted automation level and your next action.
+- **Connections tab.** For each of the 24 platforms it shows the connection status, the last successful check (confirmed by you), the permitted automation level and your next action.
 - **"Open login window".** Starts Edge or Chrome with a dedicated profile under `data/browser-profiles/<platform>` at the official sign-in page. No remote-debugging or automation flags are used.
   - You sign in yourself and complete any CAPTCHA, MFA, identity check or KYC personally. Then press "I'm signed in".
   - The browser keeps the session in its own OS-encrypted store. This program never reads cookies or passwords.
@@ -377,4 +377,4 @@ New dashboard views: **Control Centre**, **Platform Manager**, **Task Pipeline**
 Start with `reports/USER_ONBOARDING_GUIDE.md`; the per-platform truth is in `reports/PLATFORM_CAPABILITY_MATRIX.md`.
 
 - Test suite: `py -3 -m unittest discover -s tests -v` (the engine's own tests: `py -3 -m unittest tests.test_autonomy_engine -v`).
-- The access-class sentence above ("the other 10") predates the 25-platform registry: the current classification of all 25 is in the capability matrix.
+- Older access-class counts in this document predate the current registry. Use `microtask_monitor/platforms.json` and `microtask_monitor/integrations.json` for the current 24-platform classification.
