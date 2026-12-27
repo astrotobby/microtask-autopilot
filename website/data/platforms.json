@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-19",
-  "platform_count": 29,
+  "updated_at": "2026-12-27",
+  "platform_count": 30,
   "automated_public_discovery_sources": 1,
   "fully_autonomous_earning_sources": 0,
   "platforms": [
@@ -293,6 +293,16 @@
       "discovery": "Manual worker-docs and funded-task review only",
       "tracking_status": "Manual review required",
       "review_date": "2026-12-19"
+    },
+    {
+      "id": "terac",
+      "name": "Terac",
+      "type": "professional_marketplace",
+      "official_url": "https://terac.com/me/home",
+      "kenya_status": "Per opportunity; Kenya payout route unverified",
+      "discovery": "Manual review only — Terms prohibit automated access and scraping",
+      "tracking_status": "Manual review required",
+      "review_date": "2026-12-27"
     }
   ]
 }
