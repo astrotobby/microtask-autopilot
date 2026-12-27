@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-24",
+  "updated_at": "2026-12-27",
   "country_focus": "Kenya",
   "sources": [
     {
@@ -331,6 +331,39 @@
       "automated_fetch_enabled": false,
       "reason": "Public worker page describes available task types, but worker account access is manual. The REST/MCP API is advertiser-side and is not a worker task feed.",
       "use": "Open in the selected Chrome tab, review task/country/payout conditions yourself, and manually import task details for local scoring."
+    },
+    {
+      "id": "terac_expert_dashboard",
+      "platform_id": "terac",
+      "name": "Terac expert dashboard",
+      "url": "https://terac.com/me/home",
+      "source_type": "official_expert_dashboard",
+      "access_mode": "manual_review_required",
+      "automated_fetch_enabled": false,
+      "reason": "Terac Terms of Service updated 2026-12-18 prohibit automated systems, spiders, robots, scrapers and unauthorized scripts from accessing the Services. Project work also prohibits automation and AI/ML unless expressly authorized in writing by Terac or the client.",
+      "use": "Open in your existing Chrome tab and review invitations yourself. Apply, complete screeners/interviews, perform project work and submit responses personally. Confirm the opportunity's country rules and Kenya-compatible withdrawal method before accepting."
+    },
+    {
+      "id": "terac_public_opportunities",
+      "platform_id": "terac",
+      "name": "Terac public opportunities",
+      "url": "https://terac.com/opportunities/",
+      "source_type": "official_public_opportunities_page",
+      "access_mode": "manual_public_review",
+      "automated_fetch_enabled": false,
+      "reason": "Official public page describes the expert network and opportunity types, but Terac's Terms restrict automated access and scraping; no automated discovery is enabled.",
+      "use": "Review the public opportunity overview manually, then check your signed-in dashboard for profile-matched opportunities and their country, qualification, compensation and payout terms."
+    },
+    {
+      "id": "terac_expert_help",
+      "platform_id": "terac",
+      "name": "Terac official expert application and payout guidance",
+      "url": "https://terac.com/docs/experts/how-to/apply",
+      "source_type": "official_candidate_help",
+      "access_mode": "manual_public_review",
+      "automated_fetch_enabled": false,
+      "reason": "Official help documents profile matching, country checks, screening and application steps. Payout support is country-dependent and must be verified in the account.",
+      "use": "Use the guide to understand the manual application flow. Check Terac's Earnings page for the actual country-specific withdrawal method before spending time on an opportunity."
     }
   ],
   "current_reviewed_roles": [
