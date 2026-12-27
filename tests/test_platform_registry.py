@@ -11,7 +11,7 @@ EXPECTED = {"clickworker", "microworkers", "rapidworkers", "sproutgigs", "handsh
 NEW_FOUR = {"opentrain_ai", "gainworkers", "reworkio"}
 NEW_FIVE = {"user_interviews", "paidviewpoint", "whop_workforce"}
 NEW_EIGHT = {"telus_digital_ai", "crowdgen", "hivemicro", "timebucks", "hitworkers", "neevo", "swagbucks", "blend"}
-ALL_TWENTY_THREE = EXPECTED | NEW_FOUR | NEW_FIVE | NEW_EIGHT | {"micro1_talent", "sovrano_ai", "taskmarket"}
+ALL_TWENTY_FOUR = EXPECTED | NEW_FOUR | NEW_FIVE | NEW_EIGHT | {"micro1_talent", "sovrano_ai", "taskmarket", "terac"}
 
 
 class PlatformRegistryTests(unittest.TestCase):
@@ -23,9 +23,21 @@ class PlatformRegistryTests(unittest.TestCase):
     def test_original_six_platforms_are_preserved(self):
         self.assertTrue(EXPECTED.issubset({p["id"] for p in self.platforms}))
 
-    def test_registry_contains_all_twenty_three_platforms(self):
-        self.assertEqual({p["id"] for p in self.platforms}, ALL_TWENTY_THREE)
-        self.assertEqual(len(self.platforms), 23)
+    def test_registry_contains_all_twenty_four_platforms(self):
+        self.assertEqual({p["id"] for p in self.platforms}, ALL_TWENTY_FOUR)
+        self.assertEqual(len(self.platforms), 24)
+
+    def test_terac_is_registered_manual_only_under_current_terms(self):
+        terac = next(p for p in self.platforms if p["id"] == "terac")
+        self.assertEqual(terac["dashboard_url"], "https://terac.com/me/home")
+        self.assertEqual(terac["kenya_eligibility"], "opportunity_specific_country_and_payout_check_required_kenya_unverified")
+        self.assertEqual(terac["automation_status"], "manual_only_terms_prohibit_automated_access_and_ai_project_work_without_written_permission")
+        self.assertNotIn("automated_task_completion", terac["allowed_actions"])
+        self.assertIn("automated_task_completion", terac["blocked_actions"])
+
+        integrations = json.loads((ROOT / "microtask_monitor" / "integrations.json").read_text(encoding="utf-8"))
+        self.assertEqual(integrations["platforms"]["terac"]["automation_permitted"], "none")
+        self.assertEqual(integrations["platforms"]["terac"]["health"], "manual_review_required")
 
     def test_platform_ids_are_unique(self):
         ids = [p["id"] for p in self.platforms]
