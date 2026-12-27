@@ -46,7 +46,7 @@ The service exposes:
 
 Browser runs and their action/event history are stored in `chrome_task_runs` and `chrome_task_events` in the existing SQLite database. The agent refuses unknown or manual-only platforms, unverified domains, CAPTCHA/MFA/KYC, sensitive identity/payment fields, and ambiguous or human-only steps. Submission is one-attempt-only; an uncertain click is never retried automatically.
 
-**Current platform gate:** the registry currently has 22 records and 0 that explicitly authorize authenticated browser task execution. Chrome is integrated and ready to connect, but task inspection/execution stays locked until a target platform's exact policy and verified domain are recorded. This is intentional; a browser connection does not itself grant platform permission.
+**Current platform gate:** the registry currently has 24 records and 0 that explicitly authorize authenticated browser task execution. Chrome is integrated and ready to connect, but task inspection/execution stays locked until a target platform's exact policy and verified domain are recorded. This is intentional; a browser connection does not itself grant platform permission.
 
 **Loggy3 is not an eligible browser-automation target:** its current Terms restrict automated access to its Service, and its recording/privacy documentation describes collection of screen, keyboard and mouse activity. Do not use this Chrome agent to manufacture Loggy3 recorded activity or manipulate tier/quality scoring. The agent is intended for separate paid-task platforms whose terms explicitly permit the relevant AI and browser workflow.
 
