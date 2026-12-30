@@ -111,7 +111,7 @@ class RegistryTests(unittest.TestCase):
         self.assertFalse([p for p, n in levels.items() if n >= 4], "no real platform is verified for automated execution or submission")
         self.assertNotIn(permissions.DIRECT_LANE, levels)
         modes = {a.platform_id: a.mode for a in discovery.default_adapters()}
-        self.assertEqual(sum(1 for m in modes.values() if m == "manual_import"), 21)
+        self.assertEqual(sum(1 for m in modes.values() if m == "manual_import"), 22)
 
     def test_official_urls_are_https_and_unconfirmed_identity_is_not_guessed(self):
         for p in self.load("platforms.json")["platforms"]:
@@ -340,7 +340,7 @@ class DiscoveryTests(Base):
         with mock.patch("urllib.request.urlopen", side_effect=AssertionError("network used")):
             out = discovery.run(self.conn, adapters)
         self.assertEqual(out["adapters"]["whop_workforce"]["status"], "needs_you")
-        self.assertEqual(sum(1 for v in out["adapters"].values() if v["status"] == "manual_import_only"), 21)
+        self.assertEqual(sum(1 for v in out["adapters"].values() if v["status"] == "manual_import_only"), 22)
 
     def test_stale_listings_expire(self):
         now = datetime.now(timezone.utc)
