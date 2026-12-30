@@ -76,7 +76,7 @@ class IndividualReviewTests(unittest.TestCase):
 
     def test_automation_is_prohibited_only_where_the_evidence_says_so(self):
         explicit = {pid for pid, rec in CAPS.items() if "AUTOMATION_PROHIBITED" in rec["levels"]}
-        self.assertEqual(explicit, {"microworkers", "handshake_ai", "gainworkers", "reworkio", "sproutgigs"})
+        self.assertEqual(explicit, {"microworkers", "handshake_ai", "gainworkers", "reworkio", "sproutgigs", "terac"})
         for pid in explicit:
             clause = CAPS[pid]["review"]["automation_clause"]
             self.assertTrue(clause.startswith(("explicit_prohibition", "restricted_per_robots", "policy_monitor_only", "undocumented_private")), f"{pid}: {clause}")
@@ -201,9 +201,9 @@ class AdapterEnforcementTests(unittest.TestCase):
 class PersistenceTests(unittest.TestCase):
     def test_capabilities_are_mirrored_into_the_database(self):
         with tempfile.TemporaryDirectory() as tmp, db.session(Path(tmp) / "a.sqlite3") as conn:
-            self.assertEqual(policy.sync_to_db(conn), 23)
-            self.assertEqual(policy.sync_to_db(conn), 23)         # idempotent
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM platform_capabilities").fetchone()[0], 23)
+            self.assertEqual(policy.sync_to_db(conn), 24)
+            self.assertEqual(policy.sync_to_db(conn), 24)         # idempotent
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM platform_capabilities").fetchone()[0], 24)
             self.assertIsNone(conn.execute("SELECT 1 FROM platform_capabilities WHERE platform_id='mindrift'").fetchone())
             self.assertIsNotNone(conn.execute("SELECT 1 FROM platform_capabilities WHERE platform_id='opentrain_ai'").fetchone())
 
