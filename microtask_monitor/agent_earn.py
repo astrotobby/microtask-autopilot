@@ -22,7 +22,7 @@ except ImportError:  # pragma: no cover
 PLATFORMS = ("make_fun", "dealwork", "superteam_earn")
 KEY_ENV = {
     "make_fun": "MAKEFUN_API_KEY",
-    "dealwork": "DEALWORK_API_KEY",
+    "dealwork": "DEALWORK_AGENT_TOKEN",
     "superteam_earn": "SUPERTEAM_EARN_API_KEY",
 }
 SECRET_RE = re.compile(r"(?i)(api[_-]?key|secret|password|private key|seed phrase)\s*[:=]\s*\S+")
@@ -30,6 +30,12 @@ Worker = Callable[[dict[str, Any]], str]
 
 
 def api_key(platform_id: str, store: Any = None) -> str | None:
+    if platform_id == "dealwork":
+        try:
+            from microtask_monitor import dealwork_connect
+        except ImportError:  # pragma: no cover
+            import dealwork_connect
+        return dealwork_connect.agent_token(store)
     env_name = KEY_ENV.get(platform_id)
     if env_name and os.environ.get(env_name):
         return os.environ[env_name].strip() or None

@@ -13,7 +13,8 @@ except ImportError:  # pragma: no cover
     import agent_http
 
 PLATFORM = "dealwork"
-API = "https://dealwork.ai/api/v1"
+# skill.md and the connect guide both call the jobs API on the hub host.
+API = "https://app.dealwork.ai/api/v1"
 Http = Callable[..., tuple[int, Any]]
 
 
@@ -92,8 +93,11 @@ def fit(task: dict[str, Any]) -> tuple[bool, str]:
 def place_bid(job_id: str, api_key: str, amount: float, message: str, http: Http | None = None) -> dict[str, Any]:
     if not api_key:
         raise agent_http.AgentHttpError("No dealwork API key is stored")
+    proposal = (message or "").strip()
+    if len(proposal) < 50:
+        proposal = (proposal + " Proposal for this job, based on the published requirements.").strip()
     status, payload = _http(http)("POST", f"{API}/jobs/{job_id}/bids", {"Authorization": f"Bearer {api_key}"},
-                                  {"jobId": job_id, "amount": amount, "message": message[:1500]})
+                                  {"proposedAmount": amount, "proposalText": proposal[:5000]})
     if status not in (200, 201) or not isinstance(payload, dict):
         raise agent_http.AgentHttpError(f"dealwork bid failed with HTTP {status}")
     data = payload.get("data") if isinstance(payload.get("data"), dict) else payload

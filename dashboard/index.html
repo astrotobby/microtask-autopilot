@@ -214,6 +214,10 @@ footer{padding:22px 0;color:#778398;font-size:12px}
    <div id="agentMarketsState" class="muted">Loading AI-permitted market records…</div>
    <div id="agentMarketsTasks" class="table-wrap" style="margin-top:8px"></div>
   </div>
+  <div class="card" id="dealworkReceiverCard" style="margin:12px 0">
+   <div class="section-head"><div><h2>Dealwork connect receiver</h2><p class="muted">Shows whether the Windows receiver is online. The agent token is never sent to this page.</p></div><button class="btn" type="button" onclick="loadDealworkReceiver()">Refresh</button></div>
+   <div id="dealworkReceiverState" class="muted">Checking receiver status…</div>
+  </div>
   <div class="card" id="chromeBridgeCard" style="margin:12px 0">
    <div class="section-head"><div><h2>Google Chrome task execution bridge</h2><p class="muted">Connect your existing Google Chrome Default profile through the Playwright extension. The native multi-provider agent uses visible page snapshots, one tool call at a time, bounded execution, and independent QA. Platform actions stay gated by the verified capability record; task claiming, final submission, sensitive data and financial actions are kept out of the work loop.</p></div><div class="row" style="flex:0 0 auto"><button class="btn primary" id="chromeConnectBtn" onclick="connectChromeBridge()">Connect existing Chrome</button><button class="btn" onclick="disconnectChromeBridge()">Disconnect</button><button class="btn" onclick="loadChromeBridge()">Refresh</button></div></div>
    <div id="chromeBridgeState" class="banner warn">Chrome bridge is not connected.</div>
@@ -977,6 +981,13 @@ async function loadAgentMarkets(){
  if(!rows.length){box.innerHTML='<div class="empty">No AI-permitted tasks have been discovered yet.</div>';return}
  box.innerHTML="<table><thead><tr><th>Platform</th><th>Task</th><th>Fit</th><th>Status</th><th>Advertised</th><th>Reference</th></tr></thead><tbody>"+rows.map(t=>"<tr><td>"+esc(t.platform_id)+"</td><td>"+esc(t.title)+"</td><td>"+esc(t.fit_ok?"yes: ":"no: ")+(t.fit_reason||"")+"</td><td>"+esc(t.status)+"</td><td>"+esc((t.reward_text||"")+" "+(t.currency||""))+"</td><td>"+esc(t.submission_reference||"")+"</td></tr>").join("")+"</tbody></table>";
 }
+async function loadDealworkReceiver(){
+ const r=await api("GET","/api/dealwork-receiver");
+ const el=E("dealworkReceiverState");
+ if(!r||!r.ok){el.textContent="Receiver status is unavailable.";return}
+ const remote=r.remote||{};
+ el.textContent="Token stored: "+(r.token_present?"yes":"no")+". Online: "+(remote.online?"yes":"no")+". Owner linked: "+(remote.hasOwner?"yes":"no")+". verifiedAt: "+(remote.verifiedAt||"not yet")+". Last delivery: "+((r.local&&r.local.last_delivery_id)||"none")+"."+(r.error? " "+r.error:"");
+}
 async function discoverAgentMarkets(){
  const r=await act(()=>api("POST","/api/agent-markets/discover",{}));
  if(r) await loadAgentMarkets();
@@ -1072,6 +1083,7 @@ async function loadExecutions(){
  loadCentre();
  loadChromeBridge();
  loadAgentMarkets();
+ loadDealworkReceiver();
  loadPlatformCredentialStatus();
  const r=await act(()=>api("GET","/api/executions"));if(!r)return;execData=r;
  if($("execPlatform").options.length<2)$("execPlatform").innerHTML=platformOptions("(choose platform)");

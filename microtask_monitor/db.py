@@ -458,10 +458,19 @@ def _m15_agent_markets(conn: sqlite3.Connection) -> None:
         kind TEXT NOT NULL, amount_text TEXT, currency TEXT, reference TEXT, recorded_at TEXT NOT NULL)""")
 
 
+def _m16_dealwork_receiver(conn: sqlite3.Connection) -> None:
+    """Dealwork connect deliveries. Message bodies are stored for recovery; tokens are never stored."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS dealwork_deliveries (
+        delivery_id TEXT PRIMARY KEY, message_id TEXT NOT NULL, conversation_id TEXT NOT NULL,
+        conversation_kind TEXT, sender_kind TEXT, mentioned INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL, reply_sha256 TEXT, error TEXT, received_at TEXT NOT NULL, updated_at TEXT NOT NULL)""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_dealwork_deliveries_status ON dealwork_deliveries(status, updated_at)")
+
+
 MIGRATIONS = [(1, _m1_baseline), (2, _m2_intelligence_and_work), (3, _m3_daily_pipeline), (4, _m4_first_earning_workflow), (5, _m5_execution_engine), (6, _m6_platform_connections),
               (7, _m7_assignments_and_whop), (8, _m8_converge_risk_and_assignments), (9, _m9_autonomy_engine),
               (10, _m10_owner_shorts), (11, _m11_owner_outreach), (12, _m12_freelance_business), (13, _m13_employer_crm),
-              (14, _m14_active_country_shortlist), (15, _m15_agent_markets)]
+              (14, _m14_active_country_shortlist), (15, _m15_agent_markets), (16, _m16_dealwork_receiver)]
 LATEST_VERSION = MIGRATIONS[-1][0]
 
 

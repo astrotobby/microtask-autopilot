@@ -35,7 +35,7 @@ class FakeHttp:
         if url.endswith("/requirements"):
             return 200, {"deliverables": [{"name": "repo_url", "required": True}, {"name": "commit_sha", "required": True},
                                           {"name": "bundle", "required": True}], "handed_over_places": "none", "entry_fee": {"usd": 0}}
-        if url.startswith("https://dealwork.ai/api/v1/jobs") and method == "GET" and "/jobs/" not in url:
+        if url.startswith("https://app.dealwork.ai/api/v1/jobs") and method == "GET" and "/jobs/" not in url:
             return 200, {"data": [{
                 "id": "job-1", "title": "Write a Python CSV cleaner", "description": "Clean the CSV and return the script.",
                 "acceptingBids": True, "kind": "hiring", "fixedPrice": "20", "currency": "USD", "category": "development",

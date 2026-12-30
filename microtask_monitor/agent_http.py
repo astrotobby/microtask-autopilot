@@ -10,7 +10,7 @@ import urllib.request
 from typing import Any
 from urllib.parse import urlparse
 
-ALLOWED_HOSTS = frozenset({"make.fun", "dealwork.ai", "superteam.fun"})
+ALLOWED_HOSTS = frozenset({"make.fun", "dealwork.ai", "app.dealwork.ai", "superteam.fun"})
 MAX_BYTES = 2 * 1024 * 1024
 USER_AGENT = "microtask-autopilot/1.0 (official API only)"
 
@@ -39,7 +39,7 @@ def request_json(method: str, url: str, headers: dict[str, str] | None = None, b
         raise AgentHttpError(f"Official API request failed: {exc.reason}") from exc
     if len(raw) > MAX_BYTES:
         raise AgentHttpError("Official API response exceeded the size limit")
-    if not raw:
+    if not raw or status == 204:
         return status, None
     try:
         return status, json.loads(raw.decode("utf-8"))

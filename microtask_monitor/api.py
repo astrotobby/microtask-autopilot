@@ -130,6 +130,9 @@ class Api:
             if method == "POST" and parts[1:] == ["approve-spend"]:
                 return {"ok": True, "approval": agent_earn.approve_spend(conn, str(body.get("platform_id") or ""), str(body.get("action") or ""), str(body.get("external_id") or ""), str(body.get("note") or ""))}
             raise ApiError(404, "Unknown agent-market route")
+        if parts[:1] == ["dealwork-receiver"] and method == "GET":
+            from microtask_monitor import dealwork_connect, dealwork_receiver
+            return dealwork_receiver.status_snapshot(conn, dealwork_connect.agent_token())
         if parts[:1] == ["business"]:
             try:
                 from microtask_monitor import biz_api
