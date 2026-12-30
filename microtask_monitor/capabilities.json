@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-20",
+  "updated_at": "2026-12-30",
   "levels": [
     "PUBLIC_DISCOVERY_ALLOWED",
     "DOCUMENTED_API_ALLOWED",
@@ -1857,6 +1857,99 @@
       },
       "official_url": "https://hitworkers.com/workers",
       "official_domain": "hitworkers.com"
+    },
+    {
+      "platform_id": "terac",
+      "name": "Terac",
+      "levels": [
+        "AUTOMATION_PROHIBITED",
+        "MANUAL_ONLY",
+        "HUMAN_APPROVAL_REQUIRED"
+      ],
+      "public_discovery": "manual_official_pages_only",
+      "documented_api": {
+        "available": false,
+        "url": null,
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_acceptance",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "automated_discovery",
+        "automated_scraping",
+        "automated_logged_in_browsing",
+        "automated_screener_answers",
+        "automated_interview_answers",
+        "automated_decision_making",
+        "automated_payout_actions",
+        "captcha_mfa_kyc_bypass",
+        "fabricated_evidence_or_identity"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "Country eligibility is opportunity-specific. Verify the task's location terms and Kenya-compatible payout route in the signed-in account before accepting."
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Check the Earnings page for a Kenya-compatible withdrawal method and confirm fees/minimums before accepting paid work."
+      },
+      "equipment": {
+        "requirements": null,
+        "user_device_compatible": null
+      },
+      "last_policy_verified": "2026-12-27",
+      "policy_urls": [
+        "https://terac.com/"
+      ],
+      "notes": "Reviewed 2026-12-27 against Terac's official Terms of Service (updated 2026-12-18) and expert documentation. Its Terms prohibit bots, spiders, scrapers and unauthorized scripts from accessing Services, and prohibit automation or AI/ML to perform Project Services unless Terac or the client expressly authorizes it in writing. Interviews and survey responses must be genuine and personally supplied. Manual use only.",
+      "review": {
+        "reviewed_on": "2026-12-27",
+        "public_listing_interface": "Official website and signed-in expert dashboard; review opportunities manually only.",
+        "automation_clause": "explicit_prohibition_automated_system_access_and_ai_project_work_without_written_permission",
+        "terms_read": [
+          "https://terac.com/"
+        ],
+        "not_read_or_unavailable": [
+          "Opportunity-specific instructions and account-specific payout options are visible only in the user's signed-in account."
+        ],
+        "findings": [
+          "Official Terms prohibit automated systems (including bots, spiders, scrapers and unauthorized scripts) from accessing Terac Services.",
+          "Automation, AI/ML and automated decision-making to perform Project Services require express written authorization from Terac or the client.",
+          "Interview and survey answers must be genuine and personally supplied; no automated acceptance, completion or evidence submission is permitted.",
+          "Kenya eligibility and the Kenya-specific withdrawal method remain unverified and must be checked per opportunity/account."
+        ]
+      },
+      "execution": {
+        "verified_on": "2026-12-27",
+        "discovery": "Manual review of official public information and the user's own signed-in Terac dashboard; automated discovery is prohibited.",
+        "instructions_retrieval": "The user reads each opportunity's instructions, country and payout conditions personally.",
+        "ai_assistance": {
+          "status": "written_permission_required_for_project_work",
+          "note": "Do not use AI/automation to perform project work, interviews or surveys unless Terac or the client expressly authorizes it in writing."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Open the official Terac site and dashboard yourself.",
+          "Review the exact opportunity, country, deadline, payout and project instructions.",
+          "Check whether the client gives written permission for any AI assistance before using it.",
+          "Complete any interviews, surveys and project responses personally.",
+          "Verify the Kenya withdrawal route and fees in the account before accepting work."
+        ],
+        "sources": [
+          "https://terac.com/"
+        ]
+      },
+      "access_class": "human_assisted_only",
+      "access_note": "Manual review only. Terms prohibit automated access and AI/automated project execution without express written permission."
     }
   ]
 }
