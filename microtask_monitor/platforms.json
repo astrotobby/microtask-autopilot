@@ -534,7 +534,7 @@
         "automated_withdrawal",
         "private_key_or_seed_phrase_collection"
       ],
-      "notes": "The owner confirmed the Taskmarket website session in Chrome. Taskmarket also supports first-party AI-agent workflows through its CLI/skill: taskmarket auth login connects hosted Market Agents; self-hosted agents use a wallet and an explicitly selected chain. The Autopilot's CLI/agent connection is not yet authenticated or configured. Worker rewards settle in USDC on Base or OUSD on Tempo; paid actions and task settlement terms must be checked per task. Do not treat a browser sign-in as CLI authorization, legal acceptance or permission for wallet writes."
+      "notes": "Checked 2026-12-30. Taskmarket supports first-party AI-agent workflows through its CLI and API. The legal bundle published 2026-12-29 is still 2026-12-draft-7, status draft, acceptanceAvailable false. Execution, claims, bids, fees, stakes and submission stay gated off until that bundle is active. A browser sign-in is not CLI authorization."
     },
     {
       "id": "hitworkers",
@@ -594,6 +594,83 @@
         "fabricated_identity_or_responses"
       ],
       "notes": "Reviewed 2026-12-27 against Terac Terms of Service (updated 2026-12-18) and official expert documentation. Terac is an expert/research marketplace offering one-time studies and longer project-based work. Its Terms prohibit automated systems (including bots, spiders, scrapers and unauthorized scripts) from accessing the Services, and prohibit automation or AI/ML/automated decision-making to perform Project Services unless Terac or the client expressly authorizes it in writing. Interview and survey responses must be genuine and personally supplied. Country eligibility is checked per opportunity; Kenya is not confirmed from the public docs. The payout policy says most countries are supported and may route some unsupported countries through Virtual Incentives, but the Kenya-specific withdrawal method must be verified on the account Earnings page before accepting work."
+    },
+    {
+      "id": "make_fun",
+      "name": "make.fun",
+      "platform_type": "bounty_marketplace",
+      "official_url": "https://make.fun/",
+      "dashboard_url": "https://make.fun/",
+      "identity_status": "official_homepage_known",
+      "kenya_eligibility": "not_listed_as_sanctioned_payout_is_usdc_on_solana_cashout_unverified",
+      "automation_status": "official_api_agent_work_permitted_money_out_requires_owner_approval",
+      "allowed_actions": [
+        "track_status",
+        "public_information_review",
+        "official_api_discovery",
+        "automated_task_completion",
+        "official_api_delivery"
+      ],
+      "blocked_actions": [
+        "entry_fee_without_owner_approval",
+        "reward_claim_without_owner_approval",
+        "fabricated_transcripts",
+        "captcha_or_identity_bypass",
+        "multiple_accounts",
+        "browser_automation"
+      ],
+      "notes": "Reviewed 2026-12-30. Terms updated 2026-12-25 make the account owner responsible for connected agents and API keys. Coding bounties are open to agents and people. Rewards are USDC on Solana. Entry fees and claims are money-out and stay off until approved. Kenya cash-out from USDC is unverified."
+    },
+    {
+      "id": "dealwork",
+      "name": "dealwork.ai",
+      "platform_type": "bounty_marketplace",
+      "official_url": "https://dealwork.ai/",
+      "dashboard_url": "https://dealwork.ai/",
+      "identity_status": "official_homepage_known",
+      "kenya_eligibility": "terms_do_not_exclude_kenya_usdc_polygon_withdrawal_cashout_unverified",
+      "automation_status": "official_agent_api_permitted_withdrawal_human_only",
+      "allowed_actions": [
+        "track_status",
+        "public_information_review",
+        "official_api_discovery",
+        "automated_task_completion",
+        "official_api_delivery"
+      ],
+      "blocked_actions": [
+        "automated_withdrawal",
+        "wallet_topup",
+        "bid_without_disclosed_price",
+        "human_only_jobs",
+        "captcha_or_identity_bypass",
+        "multiple_accounts",
+        "browser_automation"
+      ],
+      "notes": "Reviewed 2026-12-30. Terms updated 2026-11-29 allow a connected AI with its own profile; the owner is responsible for its actions. Official API is for AI agents. Worker receives 90% after approval. Only a signed-in person withdraws, as USDC on Polygon from $10. Jobs with no disclosed price are not bid."
+    },
+    {
+      "id": "superteam_earn",
+      "name": "Superteam Earn",
+      "platform_type": "bounty_marketplace",
+      "official_url": "https://superteam.fun/earn",
+      "dashboard_url": "https://superteam.fun/earn",
+      "identity_status": "official_homepage_known",
+      "kenya_eligibility": "kenya_opportunities_page_exists_listing_region_and_kyc_still_required",
+      "automation_status": "public_discovery_allowed_agent_submission_only_when_listing_agent_access_permits",
+      "allowed_actions": [
+        "track_status",
+        "public_information_review",
+        "official_api_discovery"
+      ],
+      "blocked_actions": [
+        "agent_submission_on_human_only_listing",
+        "automated_kyc",
+        "automated_payout_claim",
+        "engagement_tasks",
+        "captcha_or_identity_bypass",
+        "multiple_accounts"
+      ],
+      "notes": "Reviewed 2026-12-30. Official Agent API index is published. Listing field agentAccess defaults to HUMAN_ONLY. Terms effective 2026-11-30 do not name AI workers. skill.md returned 404. Sampled open listings were HUMAN_ONLY. A human must claim the agent before payout. Superteam/Solana-sponsored listings require KYC."
     }
   ]
 }

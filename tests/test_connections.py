@@ -126,7 +126,7 @@ class ConnectionTests(unittest.TestCase):
 
     def test_every_platform_has_a_status_and_nothing_starts_connected(self):
         rows = cx.list_status(self.conn)
-        self.assertEqual(len(rows), 24)
+        self.assertEqual(len(rows), 27)
         self.assertTrue(all(r["status"] in ("not_connected", "blocked") for r in rows))
         self.assertNotIn("mindrift", {r["platform_id"] for r in rows})
         by_id = {r["platform_id"]: r for r in rows}
@@ -228,7 +228,7 @@ class ConnectionApiTests(ApiBase):
 
     def test_connection_flow_over_local_http(self):
         s, r = self.get("/api/connections")
-        self.assertEqual((s, len(r["connections"])), (200, 24))
+        self.assertEqual((s, len(r["connections"])), (200, 27))
         body = json.dumps(r).lower()
         for banned in ("password", "cookie\"", "api_key\""):
             self.assertNotIn(banned, body)

@@ -10,9 +10,9 @@ from microtask_monitor.credential_vault_gui import load_connection_statuses, loa
 class CredentialVaultPlatformListTests(unittest.TestCase):
     def test_vault_loads_every_registered_platform(self):
         platforms = load_platforms()
-        self.assertEqual(len(platforms), 24)
+        self.assertEqual(len(platforms), 27)
         ids = {p["id"] for p in platforms}
-        self.assertEqual(len(ids), 24)
+        self.assertEqual(len(ids), 27)
         self.assertIn("clickworker", ids)
         self.assertIn("whop_workforce", ids)
         self.assertIn("taskmarket", ids)
@@ -31,7 +31,7 @@ class CredentialVaultPlatformListTests(unittest.TestCase):
     def test_connection_status_is_available_for_every_registered_platform(self):
         with tempfile.TemporaryDirectory() as tmp:
             statuses = load_connection_statuses(Path(tmp) / "vault-test.sqlite3")
-        self.assertEqual(len(statuses), 24)
+        self.assertEqual(len(statuses), 27)
         for pid in ("taskmarket", "timebucks", "hitworkers"):
             self.assertEqual(statuses[pid]["status"], "not_connected")
             self.assertTrue(statuses[pid]["login_url"].startswith("https://"))

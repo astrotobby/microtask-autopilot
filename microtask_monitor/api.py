@@ -119,6 +119,17 @@ class Api:
             return chrome_api.route(self, conn, method, parts[1:], q, body)
         if parts[:1] == ["engine"]:
             return engine_api.route(self, conn, method, parts[1:], q, body)
+        if parts[:1] == ["agent-markets"]:
+            from microtask_monitor import agent_earn
+            if method == "GET" and len(parts) == 1:
+                return agent_earn.snapshot(conn)
+            if method == "POST" and parts[1:] == ["discover"]:
+                return agent_earn.discover(conn)
+            if method == "POST" and parts[1:] == ["run"]:
+                return agent_earn.run_cycle(conn, limit=int(body.get("limit") or 3))
+            if method == "POST" and parts[1:] == ["approve-spend"]:
+                return {"ok": True, "approval": agent_earn.approve_spend(conn, str(body.get("platform_id") or ""), str(body.get("action") or ""), str(body.get("external_id") or ""), str(body.get("note") or ""))}
+            raise ApiError(404, "Unknown agent-market route")
         if parts[:1] == ["business"]:
             try:
                 from microtask_monitor import biz_api

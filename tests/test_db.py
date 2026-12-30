@@ -91,7 +91,7 @@ class MigrationTests(unittest.TestCase):
                 old.execute("PRAGMA user_version = 13")
                 old.commit()
             with closing(sqlite3.connect(path)) as conn:
-                self.assertEqual(db.migrate(conn, path), 14)
+                self.assertEqual(db.migrate(conn, path), db.LATEST_VERSION)
                 columns = {row[1] for row in conn.execute("PRAGMA table_info(shortlist_entries)")}
                 self.assertIn("in_country", columns)
                 row = conn.execute("SELECT in_kenya, in_country FROM shortlist_entries WHERE id=1").fetchone()
