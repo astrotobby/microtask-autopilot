@@ -22,6 +22,24 @@ docker build --pull --tag microtask-autopilot:local .
 
 The GitHub Actions workflow **CI - test and build** runs these checks on pushes and pull requests targeting main, and can also be started manually from the Actions page.
 
+## Local-only 24/7 launch (`$0/day`)
+
+The owner's current profile is local machine only, with a `$0/day` operating-cost cap. Copy values from `.env.example` or `.env.local.example`. From the repository root:
+
+Windows:
+
+```powershell
+$env:AUTOPILOT_RUNTIME="local"; $env:AUTOPILOT_ALLOW_PAID_RUNNER="0"; $env:AUTOPILOT_ENABLE_CLOUD_AI="false"; powershell -File .\watchdog-autopilot.ps1
+```
+
+Linux/macOS:
+
+```bash
+AUTOPILOT_RUNTIME=local AUTOPILOT_ALLOW_PAID_RUNNER=0 AUTOPILOT_ENABLE_CLOUD_AI=false ./watchdog-autopilot.sh
+```
+
+`max_daily_operating_cost_usd` defaults to `0.0`. That still allows `$0`-cost deterministic work and public discovery, and blocks any paid-cost execution.
+
 ## Important boundaries
 
 Opportunity scores and risk flags are review aids, not guarantees of legitimacy, earnings, payment or country eligibility. The platform capability and policy checks are authoritative inside this application: unknown capabilities fail closed. Account access and every automated action remain subject to recorded platform permissions. User account secrets are stored in the local OS credential vault (or CI encrypted secrets), never in source control; see [account access](account_access/README.md).
@@ -46,7 +64,7 @@ The service exposes:
 
 Browser runs and their action/event history are stored in `chrome_task_runs` and `chrome_task_events` in the existing SQLite database. The agent refuses unknown or manual-only platforms, unverified domains, CAPTCHA/MFA/KYC, sensitive identity/payment fields, and ambiguous or human-only steps. Submission is one-attempt-only; an uncertain click is never retried automatically.
 
-**Current platform gate:** the registry currently has 24 records and 0 that explicitly authorize authenticated browser task execution. Chrome is integrated and ready to connect, but task inspection/execution stays locked until a target platform's exact policy and verified domain are recorded. This is intentional; a browser connection does not itself grant platform permission.
+**Current platform gate:** the registry currently has 27 records and 0 that explicitly authorize authenticated browser task execution. Chrome is integrated and ready to connect, but task inspection/execution stays locked until a target platform's exact policy and verified domain are recorded. This is intentional; a browser connection does not itself grant platform permission.
 
 **Loggy3 is not an eligible browser-automation target:** its current Terms restrict automated access to its Service, and its recording/privacy documentation describes collection of screen, keyboard and mouse activity. Do not use this Chrome agent to manufacture Loggy3 recorded activity or manipulate tier/quality scoring. The agent is intended for separate paid-task platforms whose terms explicitly permit the relevant AI and browser workflow.
 

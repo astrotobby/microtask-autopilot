@@ -45,13 +45,14 @@ class CapabilityRecordTests(unittest.TestCase):
         for pid in ("clickworker", "rapidworkers"):
             self.assertIsNone(CAPS[pid]["last_policy_verified"], pid)
             self.assertIn("UNVERIFIED", CAPS[pid]["levels"], pid)
-        for pid in ("opentrain_ai", "reworkio"):
-            self.assertEqual(CAPS[pid]["last_policy_verified"], "2026-11-08")
-            self.assertTrue(CAPS[pid]["policy_urls"])
+        self.assertEqual(CAPS["opentrain_ai"]["last_policy_verified"], "2026-12-31")
+        self.assertEqual(CAPS["reworkio"]["last_policy_verified"], "2026-11-08")
+        self.assertTrue(CAPS["opentrain_ai"]["policy_urls"])
+        self.assertTrue(CAPS["reworkio"]["policy_urls"])
         for pid in ("gainworkers", "microworkers", "sproutgigs"):
             self.assertEqual(CAPS[pid]["last_policy_verified"], "2026-12-20", pid)
-        for pid in ("handshake_ai", "braintrust"):
-            self.assertEqual(CAPS[pid]["last_policy_verified"], "2026-11-09", pid)
+        self.assertEqual(CAPS["handshake_ai"]["last_policy_verified"], "2026-11-09")
+        self.assertEqual(CAPS["braintrust"]["last_policy_verified"], "2026-12-31")
 
     def test_rapidworkers_domain_is_io_not_net(self):
         urls = " ".join(CAPS["rapidworkers"]["policy_urls"])

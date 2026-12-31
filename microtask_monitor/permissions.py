@@ -154,7 +154,11 @@ def derive(record: dict[str, Any], today: date | None = None) -> dict[str, Any]:
                 record.get("evidence_submission") != "automation_permitted" or not sub_block
             ):
                 continue
-            a[action] = _entry("permitted", ev.get("source_url"), ev.get("clause"), ev.get("scope"), ev.get("verified_at"))
+            rec_verified = record.get("last_policy_verified") or review.get("reviewed_on")
+            verified = ev.get("verified_at")
+            if rec_verified and (not verified or str(rec_verified)[:10] > str(verified)[:10]):
+                verified = rec_verified
+            a[action] = _entry("permitted", ev.get("source_url"), ev.get("clause"), ev.get("scope"), verified)
     if a["public_discovery"]["result"] == "permitted" or a["account_monitoring"]["result"] == "permitted":
         a["task_preparation"] = _entry("permitted", url or a["public_discovery"]["evidence_url"] or a["account_monitoring"]["evidence_url"],
                                        clause or a["public_discovery"]["clause"] or a["account_monitoring"]["clause"],

@@ -8,6 +8,9 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $target = Join-Path $root "microtask_monitor\local_server.py"
+if (-not $env:AUTOPILOT_RUNTIME) { $env:AUTOPILOT_RUNTIME = "local" }
+if (-not $env:AUTOPILOT_ALLOW_PAID_RUNNER) { $env:AUTOPILOT_ALLOW_PAID_RUNNER = "0" }
+if (-not $env:AUTOPILOT_ENABLE_CLOUD_AI) { $env:AUTOPILOT_ENABLE_CLOUD_AI = "false" }
 $logDir = Join-Path $root "data\goodluck_sales"
 $logPath = Join-Path $logDir "watchdog.log"
 $failurePath = Join-Path $logDir "watchdog-health-failures.txt"

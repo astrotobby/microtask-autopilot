@@ -170,7 +170,7 @@
       "name": "CrowdGen by Appen",
       "official_url": "https://crowdgen.com/",
       "identity_status": "official_homepage_and_payment_docs_reviewed",
-      "kenya_eligibility": "project_specific_country_and_account_checks_required",
+      "kenya_eligibility": "project_specific_kenya_kes_local_bank_payout_confirmed",
       "automation_status": "manual_only_no_worker_api_permission_verified",
       "allowed_actions": [
         "track_status",
@@ -188,7 +188,7 @@
         "captcha_or_identity_bypass",
         "vpn_or_proxy_geo_bypass"
       ],
-      "notes": "Projects are country- and qualification-specific. CrowdGen's Dots payment methods vary by country and account; methods documented include PayPal, local bank transfer, Airtm, SWIFT and Payoneer, but availability must be confirmed in your account. Official support describes monthly payment by the 14th for the previous month's approved work. Verify the project and Kenya payout route before spending time.",
+      "notes": "Reviewed 2026-12-31. Projects remain country- and qualification-specific. Official Dots payout help lists Kenya local bank transfer in KES (fixed fee USD 2.22 + 1.38%): https://help.crowdgen.com/s/article/Flexible-Payout-Options-with-Dots. Confirm the live method in your own account before relying on a payout. Contributor standards prohibit bots. Official support describes monthly payment by the 14th for the previous month's approved work.",
       "platform_type": "ai_training"
     },
     {
@@ -241,7 +241,7 @@
       "platform_type": "ai_training",
       "official_url": "https://app.opentrain.ai/",
       "identity_status": "official_url_and_documentation_verified",
-      "kenya_eligibility": "job_specific_country_lists_checked_each_listing",
+      "kenya_eligibility": "job_specific_country_lists_checked_each_listing_kenya_payout_confirmed",
       "automation_status": "public_job_discovery_only_manual_application",
       "allowed_actions": [
         "track_status",
@@ -255,7 +255,7 @@
         "captcha_or_identity_bypass",
         "account_connection"
       ],
-      "notes": "Public discovery uses the documented anonymous GET https://app.opentrain.ai/api/public/v1/jobs (no key; documented 120 requests/minute/IP limit). A job's eligible countries are set by the employer and are separate from OpenTrain's payout-country list (Kenya is on the payout list as of 2026-11-08). An empty country list is never treated as Kenya-eligible. Applications, AI interviews, location checks and contracts remain human-performed."
+      "notes": "Public discovery uses the documented anonymous GET https://app.opentrain.ai/api/public/v1/jobs (no key; documented 120 requests/minute/IP limit). Terms section 10.6 permits collecting public job listings without signing in (verified 2026-12-31). A job's eligible countries are set by the employer and are separate from OpenTrain's payout-country list. Kenya is confirmed eligible for payouts via Stripe to a Kenyan bank account: https://www.opentrain.ai/docs/payments/payout-country-availability/ (page last updated 2026-12-27). An empty country list is never treated as Kenya-eligible. Applications, AI interviews, location checks and contracts remain human-performed."
     },
     {
       "id": "telus_digital_ai",
@@ -314,7 +314,7 @@
       "name": "Braintrust",
       "official_url": "https://app.usebraintrust.com/talent/dashboard/welcome/",
       "identity_status": "user_confirmed_official_talent_dashboard",
-      "kenya_eligibility": "not_in_restricted_territories_but_verify_role_and_payment_method",
+      "kenya_eligibility": "kenya_confirmed_supported_wise_and_stripe_bank_payout",
       "automation_status": "public_role_discovery_only_manual_profile_and_applications",
       "allowed_actions": [
         "track_status",
@@ -328,7 +328,7 @@
         "automated_contract_acceptance",
         "captcha_or_identity_bypass"
       ],
-      "notes": "User supplied the official Talent dashboard URL. Braintrust's current Terms list restricted territories (Cuba, Iran, North Korea, Syria and specified Ukrainian regions); Kenya is not named in that list, but account eligibility and role-specific country restrictions still need confirmation. Profile must be truthful; ID/location and financial-account verification may be requested. Treat Braintrust as a vetted professional talent marketplace, not a generic microtask site. Current public talent page describes AI skills interview and certification; profile creation and application remain human-reviewed. Verify Kenya payout method in the account before investing significant time.",
+      "notes": "Reviewed 2026-12-31. Official Braintrust support lists Kenya as a supported payment country; earnings are paid via Wise and Stripe to a bank account in a supported country: https://support.usebraintrust.com/hc/en-us/articles/41239692662807. Role-specific client restrictions can still apply. Profile must be truthful; ID/location and financial-account verification may be requested. Treat Braintrust as a vetted professional talent marketplace, not a generic microtask site. Profile creation and application remain human-reviewed.",
       "platform_type": "professional_marketplace"
     },
     {
@@ -433,7 +433,7 @@
       "platform_type": "bounty_marketplace",
       "official_url": "https://whop.com/whop-workforce/",
       "identity_status": "official_url_and_documentation_verified",
-      "kenya_eligibility": "bounty_specific_country_codes_checked_each_bounty",
+      "kenya_eligibility": "bounty_specific_country_codes_checked_each_bounty_kenya_payout_confirmed_excluding_crypto",
       "automation_status": "official_api_read_only_with_user_oauth_manual_submission",
       "allowed_actions": [
         "track_status",
@@ -448,7 +448,7 @@
         "automated_withdrawal",
         "captcha_or_identity_bypass"
       ],
-      "notes": "Bounties come from GET https://api.whop.com/api/v1/bounties with the owner's OAuth token (scope bounty:basic:read). https://whop.com/workforce/ redirects to the homepage; the community is https://whop.com/whop-workforce/. Kenya must be in a bounty's allowed_country_codes, or the list must be empty (documented as worldwide). Data-capture bounties need an iPhone and are excluded for the Samsung Galaxy A05."
+      "notes": "Bounties come from GET https://api.whop.com/api/v1/bounties with the owner's OAuth token (scope bounty:basic:read). Official API docs permit that read; website scraping remains prohibited. https://whop.com/workforce/ redirects to the homepage; the community is https://whop.com/whop-workforce/. Kenya must be in a bounty's allowed_country_codes, or the list must be empty (documented as worldwide). Kenya is confirmed supported for payouts, excluding crypto: https://docs.whop.com/manage-your-business/manage-payouts/payout-methods. Data-capture bounties need an iPhone and are excluded for the Samsung Galaxy A05. Submission stays manual."
     },
     {
       "id": "micro1_talent",
@@ -519,7 +519,7 @@
       "dashboard_url": "https://taskmarket.dev/tasks",
       "identity_status": "official_site_and_worker_documentation_reviewed",
       "kenya_eligibility": "unverified_wallet_network_and_payout_availability_check_required",
-      "automation_status": "user_confirmed_account_manual_integration_cli_not_authorized",
+      "automation_status": "public_discovery_documented_ai_execution_and_submission_fail_closed_pending_active_terms_and_wallet_setup",
       "allowed_actions": [
         "track_status",
         "public_information_review",
@@ -534,7 +534,7 @@
         "automated_withdrawal",
         "private_key_or_seed_phrase_collection"
       ],
-      "notes": "Checked 2026-12-30. Taskmarket supports first-party AI-agent workflows through its CLI and API. The legal bundle published 2026-12-29 is still 2026-12-draft-7, status draft, acceptanceAvailable false. Execution, claims, bids, fees, stakes and submission stay gated off until that bundle is active. A browser sign-in is not CLI authorization."
+      "notes": "Reviewed 2026-12-31. Official API docs state that most reads are public, so public task listing/detail discovery is recorded as a dated grant. Official docs also describe AI agents finding, executing and submitting paid work, but the legal Terms/AUP bundle Version 2026-12-draft-7 (published 2026-12-29) is marked 'Draft for counsel review. This policy is not approved or active', and https://api.taskmarket.dev/api/legal/status returns status draft with enforcementEnabled false. AI execution and automatic submission stay fail-closed until the owner explicitly signs off on an active legal bundle and completes wallet/network setup. Do not flip capabilities.json to automation_permitted before that gate. Kenya wallet/cash-out remains unverified. Do not treat a browser sign-in as CLI authorization, legal acceptance or permission for wallet writes."
     },
     {
       "id": "hitworkers",

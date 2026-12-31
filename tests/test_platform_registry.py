@@ -31,6 +31,13 @@ class PlatformRegistryTests(unittest.TestCase):
         terac = next(p for p in self.platforms if p["id"] == "terac")
         self.assertEqual(terac["dashboard_url"], "https://terac.com/me/home")
         self.assertEqual(terac["kenya_eligibility"], "opportunity_specific_country_and_payout_check_required_kenya_unverified")
+        by_id = {p["id"]: p for p in self.platforms}
+        self.assertIn("Kenya is confirmed eligible for payouts via Stripe", by_id["opentrain_ai"]["notes"])
+        self.assertIn("kenya_confirmed_supported_wise_and_stripe_bank_payout", by_id["braintrust"]["kenya_eligibility"])
+        self.assertIn("KES", by_id["crowdgen"]["notes"])
+        self.assertIn("excluding crypto", by_id["whop_workforce"]["notes"])
+        self.assertIn("draft", by_id["taskmarket"]["notes"].lower())
+        self.assertIn("wallet", by_id["taskmarket"]["notes"].lower())
         self.assertEqual(terac["automation_status"], "manual_only_terms_prohibit_automated_access_and_ai_project_work_without_written_permission")
         self.assertNotIn("automated_task_completion", terac["allowed_actions"])
         self.assertIn("automated_task_completion", terac["blocked_actions"])

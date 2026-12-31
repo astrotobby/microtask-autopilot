@@ -5,6 +5,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TARGET="$ROOT/microtask_monitor/local_server.py"
+export AUTOPILOT_RUNTIME="${AUTOPILOT_RUNTIME:-local}"
+export AUTOPILOT_ALLOW_PAID_RUNNER="${AUTOPILOT_ALLOW_PAID_RUNNER:-0}"
+export AUTOPILOT_ENABLE_CLOUD_AI="${AUTOPILOT_ENABLE_CLOUD_AI:-false}"
 LOG_DIR="$ROOT/data"
 LOG_PATH="$LOG_DIR/watchdog.log"
 FAILURE_PATH="$LOG_DIR/watchdog-health-failures.txt"
