@@ -5,6 +5,7 @@ Withdrawals, top-ups and transfers are never called. A job with no disclosed pri
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any, Callable
 
 try:
@@ -64,8 +65,9 @@ def normalize(row: dict[str, Any]) -> dict[str, Any]:
         "instructions": str(row.get("description") or ""),
         "reward": price,
         "currency": str(row.get("currency") or "USD"),
-        "deadline": row.get("deadline"),
-        "accepting": bool(row.get("acceptingBids")) and str(row.get("kind") or "hiring") == "hiring",
+        "deadline": row.get("deadline") or row.get("deadlineAt"),
+        "accepting": bool(row.get("acceptingBids")) and str(row.get("kind") or "hiring") == "hiring"
+        and str(row.get("jobStatus") or row.get("status") or "open") in {"open", "posted", "hiring"},
         "worker_types": worker,
         "category": row.get("category"),
         "ai_use": "prohibited" if worker == "human_only" else "allowed",
@@ -74,13 +76,26 @@ def normalize(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def fit(task: dict[str, Any]) -> tuple[bool, str]:
+def _deadline_passed(task: dict[str, Any], now: datetime | None = None) -> bool:
+    deadline = str(task.get("deadline") or "")
+    if not deadline:
+        return False
+    try:
+        when = datetime.fromisoformat(deadline.replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    return when <= (now or datetime.now(timezone.utc))
+
+
+def fit(task: dict[str, Any], now: datetime | None = None) -> tuple[bool, str]:
     if task.get("worker_types") == "human_only":
         return False, "The job is marked human-only"
     if not task.get("accepting"):
         return False, "The job is not accepting bids"
-    if not task.get("price_disclosed"):
-        return False, "No price is disclosed, so the job is not treated as funded work"
+    if _deadline_passed(task, now):
+        return False, "The job deadline has passed"
+    if not task.get("price_disclosed") or float(task.get("reward") or 0) <= 0:
+        return False, "No positive budget is disclosed, so the job is not treated as funded work"
     text = f"{task.get('title', '')} {task.get('instructions', '')}".lower()
     if any(word in text for word in ("trading bot", "deposit", "seed phrase", "private key")):
         return False, "The job asks for trading, a deposit, or secret material"

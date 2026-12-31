@@ -123,6 +123,8 @@ class Api:
             from microtask_monitor import agent_earn
             if method == "GET" and len(parts) == 1:
                 return agent_earn.snapshot(conn)
+            if method == "GET" and parts[1:] == ["scan"]:
+                return agent_earn.live_scan()
             if method == "POST" and parts[1:] == ["discover"]:
                 return agent_earn.discover(conn)
             if method == "POST" and parts[1:] == ["run"]:

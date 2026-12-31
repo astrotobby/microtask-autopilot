@@ -167,13 +167,36 @@ class Receiver:
             if count == 0:
                 return total
 
+    def scan_jobs(self) -> dict[str, Any]:
+        """Scan official job APIs and queue paying work. Failures stay local; the token is never logged."""
+        try:
+            from microtask_monitor import agent_earn
+        except ImportError:  # pragma: no cover
+            import agent_earn
+        try:
+            result = agent_earn.scan_and_queue(self.conn)
+            db.set_state(self.conn, "dealwork_job_scan", {
+                "at": db.now_iso(), "found": result.get("found"), "fit": result.get("fit"),
+                "paying": len(result.get("paying_agent_permitted") or []), "errors": result.get("errors"),
+            })
+            return result
+        except Exception as exc:
+            LOG.warning("job scan failed: %s", hub.redact(exc))
+            return {"ok": False, "error": hub.redact(exc)}
+
     def run_forever(self) -> None:
         delay = 1
+        last_scan = 0.0
         self.recover()
+        self.scan_jobs()
+        last_scan = self.clock()
         while True:
             try:
                 count = self.drain("25s")
                 delay = 1
+                if self.clock() - last_scan >= 900:
+                    self.scan_jobs()
+                    last_scan = self.clock()
                 if count:
                     time.sleep(1)
             except Exception as exc:

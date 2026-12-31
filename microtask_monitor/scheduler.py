@@ -380,8 +380,9 @@ def _agent_markets(s: Scheduler, conn, now: datetime) -> dict[str, Any]:
     """Official-API cycle for AI-permitted platforms. Spend stays off unless the owner approved that action."""
     if control.is_stopped(conn):
         return {"skipped": "global stop"}
-    result = agent_earn.discover(conn)
-    return {"found": result.get("found"), "fit": result.get("fit"), "errors": result.get("errors")}
+    result = agent_earn.scan_and_queue(conn)
+    return {"found": result.get("found"), "fit": result.get("fit"),
+            "paying": len(result.get("paying_agent_permitted") or []), "errors": result.get("errors")}
 
 
 def _discovery(s: Scheduler, conn, now: datetime) -> dict[str, Any]:

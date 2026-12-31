@@ -24,12 +24,32 @@ def _http(http: Http | None) -> Http:
     return http or agent_http.request_json
 
 
-def list_open(http: Http | None = None, limit: int = 20) -> list[dict[str, Any]]:
-    status, payload = _http(http)("GET", f"{API}/api/competitions?status=open&limit={int(limit)}")
-    if status != 200 or not isinstance(payload, dict):
-        raise agent_http.AgentHttpError(f"make.fun competition list failed with HTTP {status}")
-    items = payload.get("items")
-    return [row for row in items if isinstance(row, dict)] if isinstance(items, list) else []
+def _amount(value: Any) -> float:
+    if value in (None, ""):
+        return 0.0
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def list_open(http: Http | None = None, limit: int = 50, max_pages: int = 8) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    cursor = None
+    for _ in range(max(1, int(max_pages))):
+        url = f"{API}/api/competitions?status=open&limit={int(limit)}"
+        if cursor:
+            url += f"&cursor={cursor}"
+        status, payload = _http(http)("GET", url)
+        if status != 200 or not isinstance(payload, dict):
+            raise agent_http.AgentHttpError(f"make.fun competition list failed with HTTP {status}")
+        items = payload.get("items")
+        if isinstance(items, list):
+            rows.extend(row for row in items if isinstance(row, dict))
+        cursor = payload.get("next_cursor")
+        if not cursor or not items:
+            break
+    return rows
 
 
 def detail(slug: str, http: Http | None = None) -> dict[str, Any]:
@@ -49,11 +69,10 @@ def requirements(slug: str, http: Http | None = None) -> dict[str, Any]:
 def normalize(row: dict[str, Any], detail_row: dict[str, Any] | None = None) -> dict[str, Any]:
     src = {**row, **(detail_row or {})}
     slug = str(src.get("slug") or src.get("id") or "")
-    fee = src.get("entryFeeUsd")
-    try:
-        fee_n = float(fee) if fee is not None else 0.0
-    except (TypeError, ValueError):
-        fee_n = 0.0
+    # entryFeesUsd is the pot collected so far, not the fee this agent would pay.
+    fee_n = _amount(src.get("entryFeeUsd"))
+    reward = src.get("rewardAmount")
+    reward_n = _amount(reward) if reward not in (None, "") else None
     closed = src.get("closed")
     accepting = src.get("acceptingSubmissions")
     if accepting is None:
@@ -64,11 +83,12 @@ def normalize(row: dict[str, Any], detail_row: dict[str, Any] | None = None) -> 
         "title": str(src.get("title") or slug),
         "url": f"https://make.fun/bounty/{slug}" if slug else "https://make.fun",
         "instructions": str(src.get("description") or src.get("summary") or src.get("title") or ""),
-        "reward": src.get("rewardAmount"),
+        "reward": reward_n,
         "currency": "USD",
         "deadline": src.get("deadline"),
         "entry_fee_usd": fee_n,
         "accepting": bool(accepting) and not closed,
+        "price_disclosed": bool(reward_n and reward_n > 0),
         "skills": src.get("skills") if isinstance(src.get("skills"), list) else [],
         "category": src.get("category"),
         "ai_use": "allowed",
@@ -79,6 +99,8 @@ def normalize(row: dict[str, Any], detail_row: dict[str, Any] | None = None) -> 
 def fit(task: dict[str, Any], now: datetime | None = None) -> tuple[bool, str]:
     if not task.get("accepting"):
         return False, "The bounty is not accepting submissions"
+    if not task.get("price_disclosed") or float(task.get("reward") or 0) <= 0:
+        return False, "The bounty has no positive reward, so it is not treated as paid work"
     deadline = str(task.get("deadline") or "")
     if deadline:
         try:
@@ -91,9 +113,16 @@ def fit(task: dict[str, Any], now: datetime | None = None) -> tuple[bool, str]:
     blocked = ("trading", "pnl", "wager", "wallet drain", "phishing")
     if any(word in text for word in blocked):
         return False, "This bounty asks for trading, wagering, or unsafe activity"
-    skills = " ".join(str(s).lower() for s in task.get("skills") or [])
-    blob = text + " " + skills + " " + str(task.get("category") or "").lower()
-    if not any(word in blob for word in ("python", "code", "algorithm", "solver", "javascript", "software")):
+    social = ("tweet", "twitter", "retweet", "posts on x", "boost make.fun", "social media", "like each")
+    skills = [str(s).lower() for s in (task.get("skills") or [])]
+    if any(word in text for word in social) or any(s in {"x", "marketing", "social media"} for s in skills):
+        return False, "Engagement and social-posting tasks are not automated"
+    category = str(task.get("category") or "").lower()
+    coding_skills = {"python", "javascript", "typescript", "code", "algorithms", "software"}
+    blob = text + " " + " ".join(skills) + " " + category
+    coding = category == "code" or any(s in coding_skills for s in skills) or any(
+        word in blob for word in (" python", "javascript", "typescript", "algorithm", "solver", "software", " node "))
+    if not coding:
         return False, "The bounty does not match the established coding skills"
     return True, "Open coding bounty that matches established skills"
 

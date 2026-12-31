@@ -113,3 +113,11 @@ The receiver can also read `DEALWORK_AGENT_TOKEN`. It never prints the token. Me
 5. Approve an entry fee, claim, bond or wallet funding only for that specific task. Those approvals are off by default. Use `POST /api/agent-markets/approve-spend` with `platform_id`, `action` and `external_id`.
 
 `POST /api/agent-markets/discover` reads the public APIs. `POST /api/agent-markets/run` performs fitted tasks with the configured LLM worker, runs independent QA, and submits only when the permission gate, QA pass, API key and submission pre-authorization are all present. make.fun submission also needs a public GitHub repository, commit SHA and an authentic transcript bundle; transcripts are never invented.
+
+Check all three markets for paying agent-permitted work:
+
+```powershell
+py -3 -m microtask_monitor.agent_markets_scan
+```
+
+The scan is read-only unless you pass `--queue`. It never prints API keys or the dealwork token.

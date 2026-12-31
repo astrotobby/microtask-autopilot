@@ -69,11 +69,13 @@ class AgentMarketTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.db_path = Path(self.tmp.name) / "t.sqlite3"
         self.conn = db.connect(self.db_path)
+        os.environ["AUTOPILOT_AGENT_MARKET_DIR"] = str(Path(self.tmp.name) / "exec")
         permissions.sync(self.conn)
         control.update_settings(self.conn, {"auto_submit_platforms": {"dealwork": True, "make_fun": True, "superteam_earn": True}})
 
     def tearDown(self):
         self.conn.close()
+        os.environ.pop("AUTOPILOT_AGENT_MARKET_DIR", None)
         self.tmp.cleanup()
 
     def test_five_worker_platforms_stay_denied(self):
@@ -100,7 +102,8 @@ class AgentMarketTests(unittest.TestCase):
         rows = {(r["platform_id"], r["external_id"]): dict(r) for r in self.conn.execute("SELECT * FROM agent_market_tasks")}
         self.assertTrue(rows[("make_fun", "python-solver")]["fit_ok"])
         self.assertFalse(rows[("make_fun", "paid-entry")]["fit_ok"])
-        self.assertIn("Entry fee", rows[("make_fun", "paid-entry")]["fit_reason"])
+        self.assertIn("$0/day", rows[("make_fun", "paid-entry")]["fit_reason"])
+        self.assertEqual(rows[("dealwork", "job-1")]["status"], "queued")
         self.assertTrue(rows[("dealwork", "job-1")]["fit_ok"])
         self.assertFalse(rows[("dealwork", "job-2")]["fit_ok"])
         self.assertFalse(rows[("superteam_earn", "h1")]["fit_ok"])
@@ -156,6 +159,81 @@ class AgentMarketTests(unittest.TestCase):
         self.assertIn("SproutGigs", text)
         self.assertIn("make.fun", text)
         self.assertIn("dealwork.ai", text)
+
+    def test_dealwork_rejects_zero_budget_and_passed_deadline(self):
+        zero = dealwork.normalize({"id": "z", "title": "Zero", "description": "Write docs", "acceptingBids": True,
+                                   "kind": "hiring", "fixedPrice": 0, "category": "writing"})
+        self.assertFalse(dealwork.fit(zero)[0])
+        expired = dealwork.normalize({"id": "e", "title": "Old paid job", "description": "Write a Python script",
+                                      "acceptingBids": True, "kind": "hiring", "fixedPrice": 25, "category": "development",
+                                      "deadline": "2020-01-01T00:00:00Z"})
+        ok, reason = dealwork.fit(expired)
+        self.assertFalse(ok)
+        self.assertIn("deadline", reason)
+
+    def test_superteam_claim_status_never_returns_the_key(self):
+        missing = superteam_earn.agent_status(None)
+        self.assertFalse(missing["claimed"])
+        self.assertFalse(missing["key_present"])
+
+        def http(method, url, headers=None, body=None, timeout=30):
+            self.assertEqual(url, "https://superteam.fun/api/agents/status")
+            self.assertIn("Bearer test-superteam-key", headers["Authorization"])
+            return 200, {"id": "ag1", "name": "microtask", "status": "ACTIVE", "claimedAt": None, "claimedByUserId": None}
+
+        status = superteam_earn.agent_status("test-superteam-key", http)
+        self.assertTrue(status["ok"])
+        self.assertFalse(status["claimed"])
+        self.assertNotIn("test-superteam-key", json.dumps(status))
+
+    def test_make_fun_fee_stays_blocked_until_cap_and_approval_allow_it(self):
+        agent_earn.approve_spend(self.conn, "make_fun", "entry_fee", "paid-entry", "owner approved this fee")
+        http = FakeHttp()
+        blocked = agent_earn.discover(self.conn, http)
+        row = next(t for t in blocked["tasks"]["make_fun"] if t["external_id"] == "paid-entry")
+        self.assertFalse(row["fit"])
+        self.assertIn("$0/day", row["fit_reason"])
+        control.update_settings(self.conn, {"max_daily_operating_cost_usd": 5.0})
+        allowed = agent_earn.discover(self.conn, http)
+        row = next(t for t in allowed["tasks"]["make_fun"] if t["external_id"] == "paid-entry")
+        self.assertTrue(row["fit"])
+
+    def test_live_scan_and_cli_report_paying_jobs_without_secrets(self):
+        from microtask_monitor import agent_markets_scan
+        report = agent_earn.live_scan(http=FakeHttp())
+        self.assertTrue(report["any_paying_agent_permitted"])
+        ids = {(j["platform_id"], j["external_id"]) for j in report["paying_agent_permitted"]}
+        self.assertIn(("dealwork", "job-1"), ids)
+        self.assertIn(("superteam_earn", "a1"), ids)
+        self.assertNotIn(("dealwork", "job-2"), ids)
+        self.assertNotIn(("superteam_earn", "h1"), ids)
+        text = agent_markets_scan.render(report)
+        self.assertIn("dealwork", text)
+        self.assertNotIn("ahk_", text)
+        self.assertNotIn("Bearer", text)
+
+    def test_makefun_rejects_social_boost_and_keeps_coding_bounties(self):
+        boost = makefun.normalize({"slug": "boost", "title": "Boost make.fun's newest posts on X",
+                                   "description": "Like each make.fun post", "status": "open",
+                                   "rewardAmount": 100, "entryFeeUsd": None, "category": "Growth",
+                                   "skills": ["X", "Marketing"], "deadline": "2027-01-01T00:00:00Z"})
+        ok, reason = makefun.fit(boost)
+        self.assertFalse(ok)
+        self.assertIn("social", reason.lower())
+        coding = makefun.normalize({"slug": "rev", "title": "First to pass: reverse the lines of a file",
+                                    "description": "Write a Node 22 program", "status": "open",
+                                    "rewardAmount": 2, "entryFeeUsd": None, "category": "Code",
+                                    "skills": ["TypeScript"], "deadline": "2027-01-01T00:00:00Z"})
+        self.assertTrue(makefun.fit(coding)[0])
+
+    def test_isolated_execution_writes_the_deliverable_before_qa(self):
+        http = FakeHttp()
+        agent_earn.discover(self.conn, http)
+        result = agent_earn.run_one(self.conn, "dealwork", "job-1", worker=worker, http=http, submit=False)
+        self.assertTrue(result["ok"])
+        path = Path(os.environ["AUTOPILOT_AGENT_MARKET_DIR"]) / "dealwork" / "job-1" / "deliverable.txt"
+        self.assertTrue(path.is_file())
+        self.assertIn("Write a Python CSV cleaner", path.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

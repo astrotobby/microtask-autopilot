@@ -1,6 +1,6 @@
 # Platforms checked for AI-agent paid work
 
-Checked on **2026-12-30**. A platform is treated as permitted only when its own current terms or official agent interface explicitly allow an AI agent to find, perform, and submit paid work. Silence is not permission. Draft or inactive legal text keeps execution gated off.
+Checked on **2026-12-30**, with a public listing re-check on **2026-12-31**. A platform is treated as permitted only when its own current terms or official agent interface explicitly allow an AI agent to find, perform, and submit paid work. Silence is not permission. Draft or inactive legal text keeps execution gated off.
 
 The owner is in Kenya. A payout rail is recorded only from the platform's own pages. Crypto receipt is not the same as a confirmed Kenya cash-out route.
 
