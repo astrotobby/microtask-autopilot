@@ -338,6 +338,8 @@ def whop_scheduler(stop: threading.Event | None = None, interval: int = WHOP_INT
 
 def prepare_backend() -> None:
     """Upgrade the database and mirror capability records before serving."""
+    from microtask_monitor.credentials import load_dotenv
+    load_dotenv()
     with closing(db.connect(DB_PATH)) as conn:
         with db.tx(conn):
             policy.sync_to_db(conn)

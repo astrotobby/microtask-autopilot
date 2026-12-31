@@ -150,6 +150,59 @@ def prepare_packet(program: dict[str, Any], target: str = "") -> dict[str, Any]:
     return packet
 
 
+def _github_repo(target: str) -> tuple[str, str] | None:
+    host = _host(target)
+    if host not in {"github.com", "www.github.com"}:
+        return None
+    path = urlparse(target if "://" in target else "https://" + target).path.strip("/")
+    parts = [p for p in path.split("/") if p]
+    if len(parts) < 2:
+        return None
+    return parts[0], parts[1].removesuffix(".git")
+
+
+def read_only_recon(program: dict[str, Any], target: str, http=None) -> dict[str, Any]:
+    """Scope-checked public reads only. Never tests a live app, never sends a payload, never submits."""
+    scope = is_target_in_scope(program, target)
+    if not scope.get("in_scope"):
+        return {"ok": False, "in_scope": False, "reason": scope.get("reason"), "notes": []}
+    notes = [f"Target {target} matches recorded scope asset {scope.get('matched_asset')}."]
+    repo = _github_repo(target)
+    if not repo:
+        notes.append("No public GitHub repository is recorded for this target. Live-host probing is not performed.")
+        return {"ok": True, "in_scope": True, "reason": scope.get("reason"), "notes": notes, "github": None}
+    owner, name = repo
+    url = f"https://api.github.com/repos/{owner}/{name}"
+    getter = http
+    if getter is None:
+        try:
+            from microtask_monitor import agent_http
+        except ImportError:  # pragma: no cover
+            import agent_http
+        getter = agent_http.request_json
+    try:
+        status, payload = getter("GET", url, {"Accept": "application/vnd.github+json"})
+    except Exception as exc:
+        notes.append(f"Public GitHub metadata could not be read: {exc}")
+        return {"ok": False, "in_scope": True, "reason": "GitHub metadata read failed", "notes": notes, "github": None}
+    if status != 200 or not isinstance(payload, dict):
+        notes.append(f"Public GitHub metadata returned HTTP {status}.")
+        return {"ok": False, "in_scope": True, "reason": "GitHub metadata was unavailable", "notes": notes, "github": None}
+    meta = {
+        "full_name": payload.get("full_name"),
+        "language": payload.get("language"),
+        "default_branch": payload.get("default_branch"),
+        "archived": payload.get("archived"),
+        "html_url": payload.get("html_url"),
+    }
+    notes.append(
+        f"Public repository {meta.get('full_name') or owner + '/' + name} "
+        f"language={meta.get('language') or 'unknown'} archived={bool(meta.get('archived'))}."
+    )
+    notes.append("Static notes only. No clone of private code, no live-target test, and no exploit payload.")
+    return {"ok": True, "in_scope": True, "reason": scope.get("reason"), "notes": notes, "github": meta}
+
+
 def submit_packet(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
     return {"ok": False, "submitted": False,
             "reason": "Bounty submission is human-only. Packets never auto-submit."}

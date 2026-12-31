@@ -6,7 +6,6 @@ Submission-limit guardrails are computed from read-only submission status.
 """
 from __future__ import annotations
 
-import os
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
@@ -28,15 +27,11 @@ def _http(http: Http | None) -> Http:
 
 
 def api_token(store: Any = None) -> str | None:
-    token = (os.environ.get("BUGCROWD_API_TOKEN") or "").strip() or None
-    if token:
-        return token
     try:
-        vault = store or secret_store.default_store()
-        value = vault.get(PLATFORM, "api_token")
-        return value.strip() if value else None
-    except Exception:
-        return None
+        from microtask_monitor import credentials
+    except ImportError:  # pragma: no cover
+        import credentials
+    return credentials.resolve("bugcrowd", "api_token", store)
 
 
 def _auth_header(token: str) -> dict[str, str]:

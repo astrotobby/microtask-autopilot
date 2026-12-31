@@ -30,6 +30,18 @@ def list_listings(http: Http | None = None) -> list[dict[str, Any]]:
     return [row for row in payload if isinstance(row, dict)]
 
 
+def listing_detail(slug: str, http: Http | None = None) -> dict[str, Any]:
+    """Read the public listing brief. A miss is HTTP 200 with a message body."""
+    if not slug or "/" in slug or ".." in slug:
+        raise agent_http.AgentHttpError("A listing slug is required")
+    status, payload = _http(http)("GET", f"{API}/api/listings/details/{slug}")
+    if status != 200 or not isinstance(payload, dict):
+        raise agent_http.AgentHttpError(f"Superteam Earn listing detail failed with HTTP {status}")
+    if payload.get("message") and not payload.get("id") and not payload.get("slug"):
+        raise agent_http.AgentHttpError(str(payload.get("message"))[:200])
+    return payload
+
+
 def _reward(row: dict[str, Any]) -> float | None:
     value = row.get("rewardAmount")
     if value in (None, ""):

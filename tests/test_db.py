@@ -36,7 +36,7 @@ class MigrationTests(unittest.TestCase):
                            "work_sessions", "evidence", "submissions", "earnings", "payments", "notifications",
                            "platform_capabilities", "audit_log", "opportunity_changes", "reports", "sync_state",
                            "operating_costs", "agent_market_tasks", "agent_market_events",
-                           "agent_market_earnings", "dealwork_deliveries"):
+                           "agent_market_earnings", "dealwork_deliveries", "review_packets"):
                 self.assertIn(needed, tables)
 
     def test_legacy_database_is_upgraded_without_losing_any_record(self):
@@ -98,6 +98,7 @@ class MigrationTests(unittest.TestCase):
                 self.assertIn("operating_costs", tables)
                 self.assertIn("agent_market_tasks", tables)
                 self.assertIn("dealwork_deliveries", tables)
+                self.assertIn("review_packets", tables)
                 columns = {row[1] for row in conn.execute("PRAGMA table_info(shortlist_entries)")}
                 self.assertIn("in_country", columns)
                 row = conn.execute("SELECT in_kenya, in_country FROM shortlist_entries WHERE id=1").fetchone()
@@ -120,6 +121,7 @@ class MigrationTests(unittest.TestCase):
                 self.assertIn("operating_costs", tables)
                 self.assertIn("agent_market_tasks", tables)
                 self.assertIn("dealwork_deliveries", tables)
+                self.assertIn("review_packets", tables)
                 row = conn.execute("SELECT amount, reference FROM operating_costs WHERE reference='receipt-1'").fetchone()
                 self.assertEqual((row["amount"], row["reference"]), (1.25, "receipt-1"))
             self.assertEqual(len(list(Path(tmp).glob("v15.sqlite3.bak-v15-*"))), 1)

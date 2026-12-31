@@ -147,6 +147,19 @@ class LLMRouter:
     def _api_key(self, provider: Provider) -> str:
         if provider.api_key_env and os.environ.get(provider.api_key_env):
             return os.environ[provider.api_key_env]
+        try:
+            from microtask_monitor.credentials import load_dotenv, resolve
+            load_dotenv()
+            if (provider.secret_platform or "") == "llm_openrouter_saved" or "openrouter" in (provider.base_url or ""):
+                value = resolve("llm_openrouter_saved", "api_key", self.secret_store)
+                if value:
+                    return value
+            if provider.api_key_env == "GEMINI_API_KEY" or provider.id.startswith("gemini"):
+                value = resolve("llm_gemini", "api_key", self.secret_store)
+                if value:
+                    return value
+        except Exception as exc:
+            log.warning("Unified credential lookup failed for %s: %s", provider.id, type(exc).__name__)
         if self.secret_store:
             try:
                 return self.secret_store.get(provider.secret_platform or ("llm_" + provider.id), provider.secret_name) or ""

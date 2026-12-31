@@ -107,6 +107,12 @@ class Api:
         n = len(parts)
         if key == ("GET", "health"):
             return self.health(conn)
+        if key == ("GET", "doctor"):
+            from microtask_monitor import doctor
+            return doctor.report(conn)
+        if key == ("GET", "review-queue"):
+            from microtask_monitor import autonomous_worker
+            return autonomous_worker.snapshot(conn)
         if key == ("GET", "overview"):
             return self.overview(conn)
         if key == ("GET", "opportunities"):
@@ -128,7 +134,8 @@ class Api:
             if method == "POST" and parts[1:] == ["discover"]:
                 return agent_earn.discover(conn)
             if method == "POST" and parts[1:] == ["run"]:
-                return agent_earn.run_cycle(conn, limit=int(body.get("limit") or 3))
+                from microtask_monitor import autonomous_worker
+                return autonomous_worker.cycle(conn, limit=int(body.get("limit") or 3))
             if method == "POST" and parts[1:] == ["approve-spend"]:
                 return {"ok": True, "approval": agent_earn.approve_spend(conn, str(body.get("platform_id") or ""), str(body.get("action") or ""), str(body.get("external_id") or ""), str(body.get("note") or ""))}
             raise ApiError(404, "Unknown agent-market route")

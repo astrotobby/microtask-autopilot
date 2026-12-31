@@ -380,14 +380,17 @@ def _agent_markets(s: Scheduler, conn, now: datetime) -> dict[str, Any]:
     """Official-API cycle for AI-permitted platforms. Spend stays off unless the owner approved that action."""
     if control.is_stopped(conn):
         return {"skipped": "global stop"}
-    result = agent_earn.scan_and_queue(conn)
-    from microtask_monitor import daily_target
-    target = daily_target.progress(conn)
-    return {"found": result.get("found"), "fit": result.get("fit"),
-            "paying": len(result.get("paying_agent_permitted") or []),
-            "research": len(result.get("research_candidates") or []),
+    from microtask_monitor import autonomous_worker, daily_target
+    result = autonomous_worker.cycle(conn, store=s.store)
+    target = result.get("daily_target") or daily_target.progress(conn)
+    discovered = result.get("discovered") or {}
+    return {"found": discovered.get("found"), "fit": discovered.get("fit"),
+            "paying": len(discovered.get("paying_agent_permitted") or []),
+            "lane1": len(result.get("lane1") or []),
+            "lane2_human_only": len(result.get("lane2_human_only") or []),
+            "lane2_bounty": len(result.get("lane2_bounty") or []),
             "daily_target": {k: target.get(k) for k in ("received_usd_today", "remaining_usd", "hit_target", "daily_earnings_target_usd")},
-            "errors": result.get("errors")}
+            "errors": discovered.get("errors")}
 
 
 def _discovery(s: Scheduler, conn, now: datetime) -> dict[str, Any]:

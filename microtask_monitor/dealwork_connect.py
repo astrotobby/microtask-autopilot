@@ -5,7 +5,6 @@ DEALWORK_AGENT_TOKEN or the credential vault. It is never logged or returned.
 """
 from __future__ import annotations
 
-import os
 import re
 from typing import Any, Callable
 
@@ -29,22 +28,11 @@ def redact(text: Any) -> str:
 
 
 def agent_token(store: Any = None) -> str | None:
-    for env_name in ("DEALWORK_AGENT_TOKEN", "DEALWORK_API_KEY"):
-        value = (os.environ.get(env_name) or "").strip()
-        if value:
-            return value
     try:
-        vault = store or secret_store.default_store()
-    except Exception:
-        return None
-    for name in ("agent_token", "api_key"):
-        try:
-            value = vault.get("dealwork", name)
-        except Exception:
-            value = None
-        if value and str(value).strip():
-            return str(value).strip()
-    return None
+        from microtask_monitor import credentials
+    except ImportError:  # pragma: no cover
+        import credentials
+    return credentials.resolve("dealwork", "api_key", store)
 
 
 def store_token(token: str, store: Any = None) -> None:

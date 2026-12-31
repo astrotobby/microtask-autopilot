@@ -36,6 +36,11 @@ Worker = Callable[[dict[str, Any]], str]
 
 
 def api_key(platform_id: str, store: Any = None) -> str | None:
+    try:
+        from microtask_monitor import credentials
+    except ImportError:  # pragma: no cover
+        import credentials
+    credentials.load_dotenv()
     if platform_id == "hackerone":
         user, token = hackerone.credentials(store)
         return token if user and token else None
@@ -47,6 +52,10 @@ def api_key(platform_id: str, store: Any = None) -> str | None:
         except ImportError:  # pragma: no cover
             import dealwork_connect
         return dealwork_connect.agent_token(store)
+    if platform_id == "make_fun":
+        return credentials.resolve("make_fun", "api_key", store)
+    if platform_id == "superteam_earn":
+        return credentials.resolve("superteam_earn", "api_key", store)
     env_name = KEY_ENV.get(platform_id)
     if env_name and os.environ.get(env_name):
         return os.environ[env_name].strip() or None
@@ -273,6 +282,14 @@ def discover(conn, http=None) -> dict[str, Any]:
                     payload = {**task, "queued": True, "status_note": "research_packet_only"}
                     conn.execute("""UPDATE agent_market_tasks SET status=?, payload_json=?, updated_at=?
                                     WHERE platform_id=? AND external_id=? AND status IN ('discovered','queued')""",
+                                 ("review_packet", json.dumps(payload, ensure_ascii=False)[:20000], db.now_iso(),
+                                  task["platform_id"], task["external_id"]))
+                    continue
+                elif (task["platform_id"] == "superteam_earn" and task.get("agent_access") not in superteam_earn.AGENT_OK
+                      and task.get("accepting") and task.get("price_disclosed") and float(task.get("reward") or 0) > 0):
+                    payload = {**task, "queued": True, "status_note": "human_only_review_packet"}
+                    conn.execute("""UPDATE agent_market_tasks SET status=?, payload_json=?, updated_at=?
+                                    WHERE platform_id=? AND external_id=? AND status IN ('discovered','queued','review_packet')""",
                                  ("review_packet", json.dumps(payload, ensure_ascii=False)[:20000], db.now_iso(),
                                   task["platform_id"], task["external_id"]))
                     continue
