@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_24 = {
     "clickworker", "gainworkers", "hivemicro", "microworkers", "rapidworkers", "sproutgigs", "timebucks",
     "crowdgen", "handshake_ai", "neevo", "opentrain_ai", "telus_digital_ai",
-    "blend", "braintrust", "reworkio", "paidviewpoint", "swagbucks", "user_interviews", "whop_workforce", "micro1_talent", "sovrano_ai", "taskmarket", "hitworkers", "terac"}
+    "blend", "braintrust", "reworkio", "paidviewpoint", "swagbucks", "user_interviews", "whop_workforce", "micro1_talent", "sovrano_ai", "taskmarket", "hitworkers", "terac", "make_fun", "dealwork", "superteam_earn"}
 SAMPLE_CSV = (b"name,email,country,notes\n  alice  ,Alice@Example.com,ke,invoice for March\nBOB,bob@example.com,UG,refund request\n"
               b" ,,,\nalice,alice@example.com,KE,duplicate row\ncarol,,KE,missing email\ndave,dave@example.com,KE,general question\n")
 SPEC = {"input": "customers.csv", "output": "customers_clean.csv", "columns": ["name", "email", "country", "category"], "required": ["email"],
@@ -88,13 +88,13 @@ class RegistryTests(unittest.TestCase):
     def load(self, name):
         return json.loads((ROOT / "microtask_monitor" / name).read_text(encoding="utf-8"))
 
-    def test_exactly_24_active_platform_ids_everywhere(self):
+    def test_exactly_27_active_platform_ids_everywhere(self):
         platforms = [p["id"] for p in self.load("platforms.json")["platforms"]]
         caps = [p["platform_id"] for p in self.load("capabilities.json")["platforms"]]
-        self.assertEqual(len(platforms), 24)
-        self.assertEqual(len(set(platforms)), 24)
+        self.assertEqual(len(platforms), 27)
+        self.assertEqual(len(set(platforms)), 27)
         self.assertEqual(set(platforms), EXPECTED_24)
-        self.assertEqual(len(caps), 24)
+        self.assertEqual(len(caps), 27)
         self.assertEqual(set(caps), EXPECTED_24)
         self.assertEqual(set(self.load("integrations.json")["platforms"]), EXPECTED_24)
         self.assertEqual({s["platform_id"] for s in self.load("discovery_sources.json")["sources"]}, EXPECTED_24)
@@ -106,12 +106,17 @@ class RegistryTests(unittest.TestCase):
 
     def test_registered_platforms_are_not_presented_as_automated_integrations(self):
         levels = {m["platform_id"]: m["level"] for m in permissions.matrix()}
-        self.assertEqual({p for p, n in levels.items() if n >= 1}, {"opentrain_ai", "whop_workforce"})
-        self.assertEqual({p for p, n in levels.items() if n >= 2}, {"opentrain_ai", "whop_workforce"})
-        self.assertFalse([p for p, n in levels.items() if n >= 4], "no real platform is verified for automated execution or submission")
+        self.assertEqual({p for p, n in levels.items() if n >= 1},
+                         {"opentrain_ai", "whop_workforce", "taskmarket", "make_fun", "dealwork", "superteam_earn"})
+        self.assertEqual({p for p, n in levels.items() if n >= 2},
+                         {"opentrain_ai", "whop_workforce", "taskmarket", "make_fun", "dealwork", "superteam_earn"})
+        self.assertEqual({p for p, n in levels.items() if n >= 4}, {"make_fun", "dealwork", "superteam_earn"})
+        self.assertLess(levels["taskmarket"], 4)
+        self.assertNotEqual(permissions.profile("taskmarket")["actions"]["task_execution"]["result"], "permitted")
+        self.assertNotEqual(permissions.profile("taskmarket")["actions"]["auto_submission"]["result"], "permitted")
         self.assertNotIn(permissions.DIRECT_LANE, levels)
         modes = {a.platform_id: a.mode for a in discovery.default_adapters()}
-        self.assertEqual(sum(1 for m in modes.values() if m == "manual_import"), 22)
+        self.assertEqual(sum(1 for m in modes.values() if m == "manual_import"), 25)
 
     def test_official_urls_are_https_and_unconfirmed_identity_is_not_guessed(self):
         for p in self.load("platforms.json")["platforms"]:
@@ -133,11 +138,16 @@ class PermissionTests(Base):
         for pid in ("microworkers", "sproutgigs", "gainworkers", "handshake_ai"):
             self.assertEqual(m[pid]["level"], 0)
             self.assertEqual(m[pid]["actions"]["task_execution"]["result"], "prohibited")
+        api_workers = {"make_fun", "dealwork", "superteam_earn"}
         for pid, row in m.items():
-            self.assertNotEqual(row["actions"]["task_execution"]["result"], "permitted", pid)
+            if pid in api_workers:
+                self.assertEqual(row["actions"]["task_execution"]["result"], "permitted", pid)
+                self.assertEqual(row["actions"]["auto_submission"]["result"], "permitted", pid)
+            else:
+                self.assertNotEqual(row["actions"]["task_execution"]["result"], "permitted", pid)
             if pid == "whop_workforce":
                 self.assertEqual(row["actions"]["auto_submission"]["result"], "permitted")
-            else:
+            elif pid not in api_workers:
                 self.assertNotEqual(row["actions"]["auto_submission"]["result"], "permitted", pid)
 
     def test_unknown_platform_action_and_missing_evidence_fail_closed(self):
@@ -182,8 +192,9 @@ class PermissionTests(Base):
         # Simulate the older database's blanket suspension after the new submission
         # endpoint was added to the reviewed Whop capability record.
         self.conn.execute(
-            "UPDATE permission_evidence SET suspended_reason='legacy platform-wide suspension', last_reviewed='2026-11-10', record_hash='older-record-hash' WHERE platform_id='whop_workforce'"
+            "UPDATE permission_evidence SET suspended_reason='legacy platform-wide suspension', last_reviewed='2026-12-31', record_hash='older-record-hash' WHERE platform_id='whop_workforce'"
         )
+        caps["whop_workforce"]["execution"]["automated_submission"]["verified_on"] = "2027-01-01"
         permissions.sync(self.conn, caps)
         self.assertIsNone(permissions.suspension(self.conn, 'whop_workforce', 'auto_submission'))
         self.assertIsNotNone(permissions.suspension(self.conn, 'whop_workforce', 'account_monitoring'))
@@ -249,7 +260,7 @@ class ConnectionStateTests(Base):
         with self.assertRaises(cx.ConnectionError_):
             cx.connection_state(self.conn, "mindrift")
         self.assertEqual(cx.connection_state(self.conn, "microworkers")["automation"], "AUTOMATION_NOT_PERMITTED")
-        self.assertEqual(len(cx.list_states(self.conn)), 24)
+        self.assertEqual(len(cx.list_states(self.conn)), 27)
         for st in cx.list_states(self.conn):
             self.assertIn(st["state"], cx.CONNECTION_STATES)
 
@@ -340,7 +351,7 @@ class DiscoveryTests(Base):
         with mock.patch("urllib.request.urlopen", side_effect=AssertionError("network used")):
             out = discovery.run(self.conn, adapters)
         self.assertEqual(out["adapters"]["whop_workforce"]["status"], "needs_you")
-        self.assertEqual(sum(1 for v in out["adapters"].values() if v["status"] == "manual_import_only"), 22)
+        self.assertEqual(sum(1 for v in out["adapters"].values() if v["status"] == "manual_import_only"), 25)
 
     def test_stale_listings_expire(self):
         now = datetime.now(timezone.utc)
@@ -356,7 +367,7 @@ class IntelligenceTests(Base):
 
     def test_country_eligibility_needs_positive_evidence(self):
         self.assertEqual(lifecycle.view(self.conn, self.imp("clickworker"))["state"], "ELIGIBILITY_CHECKED")       # nothing proves Kenya
-        ke = lifecycle.view(self.conn, self.imp("clickworker", id="t-2", allowed_countries=["US", "KE"]))
+        ke = lifecycle.view(self.conn, self.imp("rapidworkers", id="t-2", allowed_countries=["US", "KE"]))
         self.assertIn(ke["state"], ("AUTOMATION_CLASSIFIED", "QUALIFIED"))
         us = lifecycle.view(self.conn, self.imp("clickworker", id="t-3", allowed_countries=["US", "CA"]))
         self.assertEqual((us["state"], us["intel"]["automation_class"]), ("POLICY_BLOCKED", "NOT_FEASIBLE"))
@@ -396,8 +407,10 @@ class IntelligenceTests(Base):
             self.assertEqual((v["state"], v["intel"]["automation_class"]), ("HUMAN_REQUIRED", "HUMAN_REQUIRED"), title)
 
     def test_automation_class_needs_platform_permission_and_task_rule_never_simplicity(self):
-        easy = lifecycle.view(self.conn, self.imp("clickworker", allowed_countries=["KE"], ai_use="allowed", ai_source="Task page: AI tools are permitted"))
+        easy = lifecycle.view(self.conn, self.imp("rapidworkers", allowed_countries=["KE"], ai_use="allowed", ai_source="Task page: AI tools are permitted"))
         self.assertEqual(easy["intel"]["automation_class"], "MANUAL_REVIEW_REQUIRED")          # simple + AI allowed, but platform unverified
+        banned_clickworker = lifecycle.view(self.conn, self.imp("clickworker", allowed_countries=["KE"], ai_use="allowed", ai_source="Task page: AI tools are permitted"))
+        self.assertEqual(banned_clickworker["intel"]["automation_class"], "PLATFORM_AUTOMATION_PROHIBITED")
         banned = lifecycle.view(self.conn, self.imp("microworkers", allowed_countries=["KE"], ai_use="allowed", ai_source="Task page says AI is fine"))
         self.assertEqual((banned["intel"]["automation_class"], banned["state"]), ("PLATFORM_AUTOMATION_PROHIBITED", "POLICY_BLOCKED"))
         self.use_caps(permissive_caps())
@@ -535,7 +548,7 @@ class OrchestratorTests(Base):
         row = {"title": "Clean a product CSV", "instructions": DATA_INSTR, "id": "p-1", "allowed_countries": ["KE"], "reward": 5, "currency": "USD", "deterministic_spec": True}
         aid = discovery.ManualImportAdapter("clickworker").import_records(self.conn, [row])["assignment_ids"][0]
         self.allow()
-        self.assertEqual(lifecycle.view(self.conn, aid)["intel"]["automation_class"], "MANUAL_REVIEW_REQUIRED")
+        self.assertEqual(lifecycle.view(self.conn, aid)["intel"]["automation_class"], "PLATFORM_AUTOMATION_PROHIBITED")
         self.assertFalse(orchestrator.dispatch(self.conn, aid, None, self.dbp, self.execs, probe=self.probe)["started"])
         self.use_caps(permissive_caps())
         aid2 = discovery.ManualImportAdapter("opentrain_ai").import_records(self.conn, [row])["assignment_ids"][0]
@@ -796,7 +809,7 @@ class LedgerTests(Base):
 
     def test_payout_compatibility_separates_platform_from_your_account(self):
         rows = {p["platform_id"]: p for p in ledger.payout_compatibility(self.conn)}
-        self.assertEqual(len(rows), 24)
+        self.assertEqual(len(rows), 27)
         self.assertFalse(any(p["account_verified"] for p in rows.values()))
         with self.assertRaises(ledger.LedgerError):
             ledger.set_route(self.conn, "clickworker", "paypal", True, "", True)
@@ -1024,19 +1037,19 @@ class EngineApiTests(Base):
 
     def test_every_view_answers_from_real_records(self):
         s, r = self.call("GET", "")
-        self.assertEqual((s, r["registered_platforms"], r["tasks_executing"], r["verified_earnings"]["by_currency"]), (200, 24, 0, {}))
+        self.assertEqual((s, r["registered_platforms"], r["tasks_executing"], r["verified_earnings"]["by_currency"]), (200, 27, 0, {}))
         self.assertIn("not the same as automated integrations", r["note"])
         for path in ("/platforms", "/permissions", "/connections", "/onboarding", "/pipeline", "/execution", "/submissions", "/ledger", "/control", "/scheduler", "/discovery"):
             s, r = self.call("GET", path)
             self.assertEqual((s, r["ok"]), (200, True), path)
         s, r = self.call("GET", "/platforms")
-        self.assertEqual(len(r["platforms"]), 24)
+        self.assertEqual(len(r["platforms"]), 27)
         row = {p["platform_id"]: p for p in r["platforms"]}
         for key in ("official_url", "connection", "eligibility", "payment", "automation", "discovery", "opportunities", "required_manual_action"):
             self.assertIn(key, row["clickworker"])
         self.assertEqual(row["opentrain_ai"]["discovery"]["mode"], "public_api")
         s, r = self.call("GET", "/onboarding")
-        self.assertEqual(len(r["platforms"]), 24)
+        self.assertEqual(len(r["platforms"]), 27)
         self.assertNotIn("prolific", {p["platform_id"] for p in r["platforms"]})
         self.assertEqual(self.call("GET", "/nope")[0], 404)
 

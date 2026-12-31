@@ -11,7 +11,7 @@ EXPECTED = {"clickworker", "microworkers", "rapidworkers", "sproutgigs", "handsh
 NEW_FOUR = {"opentrain_ai", "gainworkers", "reworkio"}
 NEW_FIVE = {"user_interviews", "paidviewpoint", "whop_workforce"}
 NEW_EIGHT = {"telus_digital_ai", "crowdgen", "hivemicro", "timebucks", "hitworkers", "neevo", "swagbucks", "blend"}
-ALL_TWENTY_FOUR = EXPECTED | NEW_FOUR | NEW_FIVE | NEW_EIGHT | {"micro1_talent", "sovrano_ai", "taskmarket", "terac"}
+ALL_TWENTY_FOUR = EXPECTED | NEW_FOUR | NEW_FIVE | NEW_EIGHT | {"micro1_talent", "sovrano_ai", "taskmarket", "terac", "make_fun", "dealwork", "superteam_earn"}
 
 
 class PlatformRegistryTests(unittest.TestCase):
@@ -23,14 +23,21 @@ class PlatformRegistryTests(unittest.TestCase):
     def test_original_six_platforms_are_preserved(self):
         self.assertTrue(EXPECTED.issubset({p["id"] for p in self.platforms}))
 
-    def test_registry_contains_all_twenty_four_platforms(self):
+    def test_registry_contains_all_twenty_seven_platforms(self):
         self.assertEqual({p["id"] for p in self.platforms}, ALL_TWENTY_FOUR)
-        self.assertEqual(len(self.platforms), 24)
+        self.assertEqual(len(self.platforms), 27)
 
     def test_terac_is_registered_manual_only_under_current_terms(self):
         terac = next(p for p in self.platforms if p["id"] == "terac")
         self.assertEqual(terac["dashboard_url"], "https://terac.com/me/home")
         self.assertEqual(terac["kenya_eligibility"], "opportunity_specific_country_and_payout_check_required_kenya_unverified")
+        by_id = {p["id"]: p for p in self.platforms}
+        self.assertIn("Kenya is confirmed eligible for payouts via Stripe", by_id["opentrain_ai"]["notes"])
+        self.assertIn("kenya_confirmed_supported_wise_and_stripe_bank_payout", by_id["braintrust"]["kenya_eligibility"])
+        self.assertIn("KES", by_id["crowdgen"]["notes"])
+        self.assertIn("excluding crypto", by_id["whop_workforce"]["notes"])
+        self.assertIn("draft", by_id["taskmarket"]["notes"].lower())
+        self.assertIn("wallet", by_id["taskmarket"]["notes"].lower())
         self.assertEqual(terac["automation_status"], "manual_only_terms_prohibit_automated_access_and_ai_project_work_without_written_permission")
         self.assertNotIn("automated_task_completion", terac["allowed_actions"])
         self.assertIn("automated_task_completion", terac["blocked_actions"])

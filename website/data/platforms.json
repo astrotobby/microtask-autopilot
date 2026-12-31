@@ -1,19 +1,9 @@
 {
-  "updated_at": "2026-12-27",
-  "platform_count": 30,
+  "updated_at": "2026-12-31",
+  "platform_count": 27,
   "automated_public_discovery_sources": 1,
   "fully_autonomous_earning_sources": 0,
   "platforms": [
-    {
-      "id": "atlas_capture",
-      "name": "Atlas Capture",
-      "type": "microtask",
-      "official_url": "https://www.atlascapture.io/",
-      "kenya_status": "Unverified",
-      "discovery": "Manual review only — no automated task discovery",
-      "tracking_status": "Manual only",
-      "review_date": "2026-11-09"
-    },
     {
       "id": "clickworker",
       "name": "Clickworker",
@@ -32,7 +22,7 @@
       "kenya_status": "Per task; verify",
       "discovery": "No public worker feed; manual portal review only",
       "tracking_status": "Manual review required",
-      "review_date": "2026-11-08"
+      "review_date": "2026-12-20"
     },
     {
       "id": "hivemicro",
@@ -52,17 +42,17 @@
       "kenya_status": "Per task; verify",
       "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual only",
-      "review_date": "2026-11-09"
+      "review_date": "2026-12-20"
     },
     {
       "id": "rapidworkers",
       "name": "RapidWorkers",
       "type": "microtask",
-      "official_url": "https://rapidworkers.io/",
+      "official_url": "https://www.rapidworkers.io/",
       "kenya_status": "Per task; verify",
       "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual only",
-      "review_date": "2026-11-09"
+      "review_date": "2026-12-20"
     },
     {
       "id": "sproutgigs",
@@ -72,37 +62,27 @@
       "kenya_status": "Unverified",
       "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual only",
-      "review_date": "2026-11-09"
+      "review_date": "2026-12-20"
     },
     {
       "id": "timebucks",
       "name": "TimeBucks",
       "type": "microtask",
       "official_url": "https://timebucks.com/",
-      "kenya_status": "Account-level check required",
+      "kenya_status": "Verify for each listing",
       "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual review required",
-      "review_date": "2026-11-12"
-    },
-    {
-      "id": "afterquery",
-      "name": "AfterQuery",
-      "type": "ai_training",
-      "official_url": "https://experts.afterquery.com/home",
-      "kenya_status": "Unverified",
-      "discovery": "Manual link review only",
-      "tracking_status": "Manual only",
-      "review_date": "2026-11-09"
+      "review_date": "2026-12-24"
     },
     {
       "id": "crowdgen",
       "name": "CrowdGen by Appen",
       "type": "ai_training",
       "official_url": "https://crowdgen.com/",
-      "kenya_status": "Per project; verify",
+      "kenya_status": "Per project; Kenya KES payout confirmed",
       "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual review required",
-      "review_date": "2026-11-12"
+      "review_date": "2026-12-31"
     },
     {
       "id": "handshake_ai",
@@ -115,16 +95,6 @@
       "review_date": "2026-11-09"
     },
     {
-      "id": "mindrift",
-      "name": "Mindrift",
-      "type": "ai_training",
-      "official_url": "https://mindrift.ai/",
-      "kenya_status": "Unsupported for Kenya",
-      "discovery": "Discovery disabled by location policy",
-      "tracking_status": "Policy monitor only",
-      "review_date": "2026-11-08"
-    },
-    {
       "id": "neevo",
       "name": "Neevo",
       "type": "ai_training",
@@ -135,24 +105,14 @@
       "review_date": "2026-11-12"
     },
     {
-      "id": "oneforma",
-      "name": "OneForma",
-      "type": "ai_training",
-      "official_url": "https://www.oneforma.com/",
-      "kenya_status": "Per project; verify",
-      "discovery": "Manual review only — no automated task discovery",
-      "tracking_status": "Manual review required",
-      "review_date": "2026-11-12"
-    },
-    {
       "id": "opentrain_ai",
       "name": "OpenTrain AI",
       "type": "ai_training",
       "official_url": "https://app.opentrain.ai/",
-      "kenya_status": "Per job; verify",
+      "kenya_status": "Per job; Kenya payout confirmed",
       "discovery": "Documented public API — read-only discovery",
       "tracking_status": "Public API · read-only discovery",
-      "review_date": "2026-11-08"
+      "review_date": "2026-12-31"
     },
     {
       "id": "telus_digital_ai",
@@ -179,10 +139,10 @@
       "name": "Braintrust",
       "type": "professional_marketplace",
       "official_url": "https://app.usebraintrust.com/talent/dashboard/welcome/",
-      "kenya_status": "Per job; verify",
+      "kenya_status": "Kenya confirmed",
       "discovery": "Manual link review only",
       "tracking_status": "Manual only",
-      "review_date": "2026-11-09"
+      "review_date": "2026-12-31"
     },
     {
       "id": "reworkio",
@@ -202,16 +162,6 @@
       "kenya_status": "Unverified",
       "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual review required",
-      "review_date": "2026-11-12"
-    },
-    {
-      "id": "prolific",
-      "name": "Prolific",
-      "type": "user_research",
-      "official_url": "https://www.prolific.com/",
-      "kenya_status": "Unsupported-country waitlist",
-      "discovery": "Unsupported-country waitlist only",
-      "tracking_status": "Waitlist only",
       "review_date": "2026-11-12"
     },
     {
@@ -235,34 +185,24 @@
       "review_date": "2026-11-12"
     },
     {
-      "id": "usertesting",
-      "name": "UserTesting",
-      "type": "user_research",
-      "official_url": "https://www.usertesting.com/",
-      "kenya_status": "Unverified",
-      "discovery": "Manual review only — no automated task discovery",
-      "tracking_status": "Manual review required",
-      "review_date": "2026-11-12"
-    },
-    {
       "id": "whop_workforce",
       "name": "Whop Workforce",
       "type": "bounty_marketplace",
-      "official_url": "https://whop.com/workforce/",
-      "kenya_status": "Unverified",
+      "official_url": "https://whop.com/whop-workforce/",
+      "kenya_status": "Per task; Kenya payout confirmed (crypto excluded)",
       "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual review required",
-      "review_date": "2026-11-12"
+      "review_date": "2026-12-31"
     },
     {
       "id": "micro1_talent",
       "name": "micro1 Talent",
       "type": "ai_training",
       "official_url": "https://www.micro1.ai/experts/opportunities",
-      "kenya_status": "Per role; verify",
-      "discovery": "Manual review only — terms prohibit scripts and scraping",
+      "kenya_status": "Verify for each listing",
+      "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual review required",
-      "review_date": "2026-12-19"
+      "review_date": "2026-11-20"
     },
     {
       "id": "sovrano_ai",
@@ -270,39 +210,69 @@
       "type": "ai_training",
       "official_url": "https://app.sovrano.ai/opportunities",
       "kenya_status": "Per role; verify",
-      "discovery": "Manual public review only",
+      "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual review required",
-      "review_date": "2026-12-19"
-    },
-    {
-      "id": "alignerr",
-      "name": "Alignerr (Labelbox)",
-      "type": "ai_training",
-      "official_url": "https://www.alignerr.com/jobs",
-      "kenya_status": "Unverified — confirm in signup and each role",
-      "discovery": "Manual public jobs review only",
-      "tracking_status": "Manual review required",
-      "review_date": "2026-12-19"
+      "review_date": "2026-11-20"
     },
     {
       "id": "taskmarket",
       "name": "Taskmarket (Daydreams Labs)",
       "type": "bounty_marketplace",
-      "official_url": "https://taskmarket.dev/",
-      "kenya_status": "Unverified — confirm wallet/network cash-out",
-      "discovery": "Manual worker-docs and funded-task review only",
+      "official_url": "https://taskmarket.dev/tasks",
+      "kenya_status": "Verify for each listing",
+      "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual review required",
-      "review_date": "2026-12-19"
+      "review_date": "2026-12-31"
+    },
+    {
+      "id": "hitworkers",
+      "name": "Hitworkers",
+      "type": "microtask",
+      "official_url": "https://hitworkers.com/workers",
+      "kenya_status": "Verify for each listing",
+      "discovery": "Manual review only — no automated task discovery",
+      "tracking_status": "Manual review required",
+      "review_date": "2026-12-24"
     },
     {
       "id": "terac",
       "name": "Terac",
       "type": "professional_marketplace",
-      "official_url": "https://terac.com/me/home",
-      "kenya_status": "Per opportunity; Kenya payout route unverified",
-      "discovery": "Manual review only — Terms prohibit automated access and scraping",
+      "official_url": "https://terac.com/",
+      "kenya_status": "Unverified",
+      "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual review required",
       "review_date": "2026-12-27"
+    },
+    {
+      "id": "make_fun",
+      "name": "make.fun",
+      "type": "bounty_marketplace",
+      "official_url": "https://make.fun/",
+      "kenya_status": "Verify for each listing",
+      "discovery": "Manual review only — no automated task discovery",
+      "tracking_status": "Manual review required",
+      "review_date": "2026-12-30"
+    },
+    {
+      "id": "dealwork",
+      "name": "dealwork.ai",
+      "type": "bounty_marketplace",
+      "official_url": "https://dealwork.ai/",
+      "kenya_status": "Verify for each listing",
+      "discovery": "Manual review only — no automated task discovery",
+      "tracking_status": "Manual review required",
+      "review_date": "2026-12-30"
+    },
+    {
+      "id": "superteam_earn",
+      "name": "Superteam Earn",
+      "type": "bounty_marketplace",
+      "official_url": "https://superteam.fun/earn",
+      "kenya_status": "Verify for each listing",
+      "discovery": "Manual review only — no automated task discovery",
+      "tracking_status": "Manual review required",
+      "review_date": "2026-12-30"
     }
   ]
 }

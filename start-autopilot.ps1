@@ -27,6 +27,9 @@ if ([string]::IsNullOrWhiteSpace($QwenApiKey)) {
 }
 $env:QWEN_LOCAL_API_KEY = $QwenApiKey
 
+# Local-only $0/day profile: no paid cloud host, no paid runner, no cloud AI.
+$env:AUTOPILOT_RUNTIME = "local"
+$env:AUTOPILOT_ENABLE_CLOUD_AI = "false"
 # Free-first hybrid worker: LLMRouter (Gemini Flash Lite, then OpenRouter Free), followed by the configured OpenCode fallback. Paid providers stay disabled in the LLM worker config.
 $env:AUTOPILOT_AI_STRATEGY = "hybrid"
 $env:AUTOPILOT_LLM_ROUTER_ENABLED = "1"

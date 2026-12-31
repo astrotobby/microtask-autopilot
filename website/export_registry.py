@@ -32,8 +32,24 @@ def country_label(value: str | None, platform_id: str, discovery: str) -> str:
         "project_specific": "Per project; verify",
         "role_specific": "Per role; verify",
         "account_check": "Account-level check required",
+        "kenya_confirmed": "Kenya confirmed",
     }
     return labels.get(value, "Verify for each listing")
+
+
+def kenya_status(value: str | None, platform_id: str, discovery: str, payment: dict[str, Any] | None = None) -> str:
+    label = country_label(value, platform_id, discovery)
+    note = str((payment or {}).get("note") or "").lower()
+    documented = (payment or {}).get("status") == "documented" and "kenya" in note
+    if not documented:
+        return label
+    payout = {
+        "opentrain_ai": "Per job; Kenya payout confirmed",
+        "crowdgen": "Per project; Kenya KES payout confirmed",
+        "whop_workforce": "Per task; Kenya payout confirmed (crypto excluded)",
+        "braintrust": "Kenya confirmed",
+    }
+    return payout.get(platform_id, label)
 
 
 def discovery_label(mode: str) -> str:
@@ -80,6 +96,7 @@ def main() -> None:
         capability = capabilities_by_id.get(platform_id, {})
         discovery = integration.get("public_discovery", "none")
         country = (capability.get("country_eligibility") or {}).get("kenya")
+        payment = capability.get("payment_verification") or {}
         review = capability.get("review") or {}
         official_url = platform.get("official_url")
         if not isinstance(official_url, str) or not official_url.startswith("https://"):
@@ -91,7 +108,7 @@ def main() -> None:
                 "name": platform["name"],
                 "type": platform.get("platform_type", "unknown"),
                 "official_url": official_url,
-                "kenya_status": country_label(country, platform_id, discovery),
+                "kenya_status": kenya_status(country, platform_id, discovery, payment),
                 "discovery": discovery_label(discovery),
                 "tracking_status": tracking_label(integration.get("health", "manual_review_required")),
                 "review_date": capability.get("last_policy_verified") or review.get("reviewed_on"),

@@ -1,4 +1,122 @@
 {
-  "about": "Explicit, dated evidence that a platform permits (or prohibits) one capability. A grant needs: https source_url to the platform's own terms/docs/written permission, source_type, the exact clause, verified_at and expires_at. Expired or incomplete grants are ignored (fail closed). Never add a grant without reading the source yourself.",
-  "evidence": []
+  "about": "Explicit, dated evidence that a platform permits (or prohibits) one capability. A grant needs: https source_url to the platform's own terms/docs/written permission, source_type, the exact clause, verified_at and expires_at. Expired or incomplete grants are ignored (fail closed). Never add a grant without reading the source yourself. Entries below were verified on 2026-12-31 against the cited official sources and expire on 2027-03-31.",
+  "taskmarket_execution_gate": {
+    "ai_execution": "fail_closed",
+    "automatic_submission": "fail_closed",
+    "reason": "Official Taskmarket docs describe AI agents finding, executing and submitting paid work, but the legal Terms/AUP bundle Version 2026-12-draft-7 (published 2026-12-29) is marked 'Draft for counsel review. This policy is not approved or active'. GET https://api.taskmarket.dev/api/legal/status returns status draft, enforcementEnabled false, acceptanceAvailable false. capabilities.json keeps evidence_submission=human_only and does not set execution.automated_execution or execution.automated_submission to permitted. Do not enable Taskmarket AI execution or automatic submission until the owner explicitly signs off on an active (non-draft) legal bundle and completes wallet/network setup.",
+    "legal_status_url": "https://api.taskmarket.dev/api/legal/status",
+    "terms_url": "https://taskmarket.dev/legal/terms",
+    "verified_at": "2026-12-31"
+  },
+  "evidence": [
+    {
+      "platform_id": "taskmarket",
+      "capability": "public_discovery",
+      "state": "allowed",
+      "source_url": "https://docs.taskmarket.dev/concepts/fees-payments",
+      "source_type": "api_documentation",
+      "clause": "Search / view tasks: Free. Official API access docs also state: Most reads are public.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31",
+      "scope": "Public task listing/detail via official API/CLI. Does not authorize AI execution, wallet writes, legal acceptance or submission."
+    },
+    {
+      "platform_id": "opentrain_ai",
+      "capability": "public_discovery",
+      "state": "allowed",
+      "source_url": "https://www.opentrain.ai/terms-of-service",
+      "source_type": "platform_terms",
+      "clause": "10.6 Anyone may scrape, collect, copy, repost and share our public job listings ... including each job's title, description, pay, category, countries, languages ... from our public job feeds, API and MCP server, without signing in",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31",
+      "scope": "Public job listings only (GET /jobs anonymous)"
+    },
+    {
+      "platform_id": "whop_workforce",
+      "capability": "public_discovery",
+      "state": "allowed",
+      "source_url": "https://docs.whop.com/api-reference/bounties/list-bounties",
+      "source_type": "api_documentation",
+      "clause": "Lists bounties visible to the credential — ... for a user token, the bounties the user can see and work.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31",
+      "scope": "Official API read only; ToS bans accessing/monitoring the Service by robots/spiders/scrapers, so no website scraping"
+    },
+    {
+      "platform_id": "clickworker",
+      "capability": "ai_execution",
+      "state": "prohibited",
+      "source_url": "https://workplace.clickworker.com/en/agreements/260715",
+      "source_type": "platform_terms",
+      "clause": "4.4 ... You will not employ any automated methods in performing Services, including, without limitation, robots, scripts, and related methods and instruments",
+      "notes": "Terms effective 2026-08-01 (LXT AI Inc.)",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "platform_id": "sproutgigs",
+      "capability": "ai_execution",
+      "state": "prohibited",
+      "source_url": "https://sproutgigs.com/terms.php",
+      "source_type": "platform_terms",
+      "clause": "Users are prohibited from using bots, scripts, browser extensions, AI agents, or any other automated or semi-automated tool to browse jobs, hold or start tasks, complete tasks, or submit proofs on their behalf.",
+      "notes": "Terms last revised 2026-12-15. Also bars logged-in automated access by bots/AI agents.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "platform_id": "sproutgigs",
+      "capability": "automatic_submission",
+      "state": "prohibited",
+      "source_url": "https://sproutgigs.com/proof-integrity-standards.php",
+      "source_type": "platform_terms",
+      "clause": "Do the work yourself. Tasks must be completed by you, not by bots, scripts or AI agents acting on your behalf.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "platform_id": "microworkers",
+      "capability": "authenticated_monitoring",
+      "state": "prohibited",
+      "source_url": "https://www.microworkers.com/terms.php",
+      "source_type": "platform_terms",
+      "clause": "use any robot, spider, scraper or other automated means to access the Microworkers Service",
+      "notes": "Terms effective date Aug 30, 2013 as displayed.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "platform_id": "crowdgen",
+      "capability": "ai_execution",
+      "state": "prohibited",
+      "source_url": "https://crowdgen.com/docs/general-onboarding/getting-started/crowdgen-contributor-standards-what-crowdgen-expects-from-you",
+      "source_type": "platform_terms",
+      "clause": "Using bots or colluding with other contributors is prohibited.",
+      "notes": "Page now branded Appen Experts; updated 18 November 2026.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "platform_id": "oneforma",
+      "capability": "ai_execution",
+      "state": "prohibited",
+      "source_url": "https://www.oneforma.com/terms-and-conditions/",
+      "source_type": "platform_terms",
+      "clause": "perform the Services using automated machines without prior approval of the Project Owners; use unauthorized methods such as copy and paste or AI-generated content (e.g., GPT usage) without prior approval from the Project Owners",
+      "notes": "Conditional prohibition (allowed only with project-owner approval). OneForma is retired in the repo.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "platform_id": "alignerr",
+      "capability": "public_discovery",
+      "state": "prohibited",
+      "source_url": "https://www.alignerr.com/terms",
+      "source_type": "platform_terms",
+      "clause": "8. \"crawls,\" \"scrapes,\" or \"spiders\" any page, data, or portion of or relating to the Services or Content (through use of manual or automated means);",
+      "notes": "Alignerr is retired in the repo. No official API found.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31"
+    }
+  ]
 }

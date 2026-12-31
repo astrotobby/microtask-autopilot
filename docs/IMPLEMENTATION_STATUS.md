@@ -35,7 +35,7 @@ The CI workflow checks Python compilation, JSON validity, the complete unittest 
 The existing scheduler, discovery adapters, orchestrator, QA gate and fail-closed permission engine remain the earning loop. This change adds the missing production accounting and process-resilience pieces without widening platform permissions:
 
 - Recorded operating costs and same-currency net PnL (`operating_costs` table, schema version 15). Advertised rewards and planning estimates never become income or recorded cost.
-- Cost-aware ranking and an optional daily USD operating-cost cap.
+- Cost-aware ranking and a daily USD operating-cost cap. The local default is `0.0` (`$0/day`): `$0`-cost deterministic work and public discovery stay allowed, and any paid-cost execution is blocked.
 - Local API write rate limits, cloud admin rate limits, SIGTERM/SIGINT graceful shutdown, scheduler pass checkpoints, and a Linux watchdog (`watchdog-autopilot.sh`).
 - `.env.example` documents host secrets; real values stay in the environment or secret store.
 

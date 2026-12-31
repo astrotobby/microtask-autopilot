@@ -35,7 +35,8 @@ class MigrationTests(unittest.TestCase):
             for needed in ("opportunities", "applications", "application_drafts", "tasks", "task_checklist_items",
                            "work_sessions", "evidence", "submissions", "earnings", "payments", "notifications",
                            "platform_capabilities", "audit_log", "opportunity_changes", "reports", "sync_state",
-                           "operating_costs"):
+                           "operating_costs", "agent_market_tasks", "agent_market_events",
+                           "agent_market_earnings", "dealwork_deliveries"):
                 self.assertIn(needed, tables)
 
     def test_legacy_database_is_upgraded_without_losing_any_record(self):
@@ -95,11 +96,33 @@ class MigrationTests(unittest.TestCase):
                 self.assertEqual(db.migrate(conn, path), db.LATEST_VERSION)
                 tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
                 self.assertIn("operating_costs", tables)
+                self.assertIn("agent_market_tasks", tables)
+                self.assertIn("dealwork_deliveries", tables)
                 columns = {row[1] for row in conn.execute("PRAGMA table_info(shortlist_entries)")}
                 self.assertIn("in_country", columns)
                 row = conn.execute("SELECT in_kenya, in_country FROM shortlist_entries WHERE id=1").fetchone()
                 self.assertEqual(tuple(row), (1, 0))
             self.assertEqual(len(list(Path(tmp).glob("v13.sqlite3.bak-v13-*"))), 1)
+
+    def test_v15_operating_costs_survive_agent_market_migrations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "v15.sqlite3"
+            with closing(sqlite3.connect(path)) as old:
+                db._m15_operating_costs(old)
+                old.execute("""INSERT INTO operating_costs(incurred_on, amount, currency, category, description, reference, recorded_at)
+                               VALUES('2026-12-31', 1.25, 'USD', 'hosting', 'kept', 'receipt-1', '2026-12-31T00:00:00+00:00')""")
+                old.execute("PRAGMA user_version = 15")
+                old.commit()
+            with closing(sqlite3.connect(path)) as conn:
+                conn.row_factory = sqlite3.Row
+                self.assertEqual(db.migrate(conn, path), db.LATEST_VERSION)
+                tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                self.assertIn("operating_costs", tables)
+                self.assertIn("agent_market_tasks", tables)
+                self.assertIn("dealwork_deliveries", tables)
+                row = conn.execute("SELECT amount, reference FROM operating_costs WHERE reference='receipt-1'").fetchone()
+                self.assertEqual((row["amount"], row["reference"]), (1.25, "receipt-1"))
+            self.assertEqual(len(list(Path(tmp).glob("v15.sqlite3.bak-v15-*"))), 1)
 
     def test_failed_migration_rolls_back_and_keeps_old_version(self):
         with tempfile.TemporaryDirectory() as tmp:

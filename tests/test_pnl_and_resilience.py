@@ -86,6 +86,25 @@ class CostLedgerTests(unittest.TestCase):
         reasons = orchestrator.authorize(self.conn, assignment, probe={"disk_mb": 10**6, "memory_mb": 10**6})["reasons"]
         self.assertTrue(any("daily cost cap" in r for r in reasons))
 
+    def test_zero_daily_cost_cap_allows_free_work_and_blocks_paid_cost(self):
+        self.assertEqual(control.settings(self.conn)["max_daily_operating_cost_usd"], 0.0)
+        probe = {"disk_mb": 10**6, "memory_mb": 10**6}
+        free = {"id": 1, "platform_id": "direct_client", "title": "t", "instructions": "i", "ai_use": "allowed",
+                "stage": "accepted",
+                "intel": {"automation_class": "DETERMINISTIC_LOCAL_PROCESSING", "category": "data_processing",
+                          "economics": {"advertised": 10.0, "currency": "USD", "estimated_minutes": 5,
+                                        "execution_cost": 0.0, "net_value": 8.0}}}
+        free_reasons = orchestrator.authorize(self.conn, free, probe=probe)["reasons"]
+        self.assertFalse(any("cost cap" in r or "$0/day" in r for r in free_reasons))
+        paid = {**free, "intel": {**free["intel"], "economics": {**free["intel"]["economics"], "execution_cost": 0.01}}}
+        paid_reasons = orchestrator.authorize(self.conn, paid, probe=probe)["reasons"]
+        self.assertTrue(any("$0/day" in r for r in paid_reasons))
+        ledger.record_cost(self.conn, 1.0, "USD", "llm", "already-spent", confirmed_by_user=True)
+        still_free = orchestrator.authorize(self.conn, free, probe=probe)["reasons"]
+        self.assertFalse(any("cost cap" in r or "$0/day" in r for r in still_free))
+        from microtask_monitor import permissions
+        self.assertTrue(permissions.decide(self.conn, "opentrain_ai", "public_discovery")["allowed"])
+
 
 class RateLimitTests(unittest.TestCase):
     def test_token_bucket_blocks_after_burst(self):
@@ -133,6 +152,11 @@ class CheckpointAndShutdownTests(unittest.TestCase):
         self.assertIn("AUTOPILOT_ADMIN_TOKEN=", env)
         self.assertNotRegex(env, r"AUTOPILOT_ADMIN_TOKEN=.+")
         self.assertIn("Never commit real values", env)
+        self.assertIn("AUTOPILOT_RUNTIME=local", env)
+        local_env = (ROOT / ".env.local.example").read_text(encoding="utf-8")
+        self.assertIn("AUTOPILOT_ALLOW_PAID_RUNNER=0", local_env)
+        self.assertIn("AUTOPILOT_ENABLE_CLOUD_AI=false", local_env)
+        self.assertNotRegex(local_env, r"(?i)(api[_-]?key|token|password)=.+")
 
     def test_local_server_registers_graceful_shutdown(self):
         src = (ROOT / "microtask_monitor" / "local_server.py").read_text(encoding="utf-8")

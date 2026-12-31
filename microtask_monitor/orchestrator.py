@@ -177,15 +177,19 @@ def authorize(conn, a: dict[str, Any], settings: dict[str, Any] | None = None, p
     cost = float(eco.get("execution_cost") or 0)
     if cost > 0 and net is not None and net <= 0:
         reasons.append(f"Expected net value after operating cost is {net}: this task is not worth starting")
-    cap = float(s.get("max_daily_operating_cost_usd") or 0)
-    if cap > 0:
-        try:
-            from microtask_monitor import ledger
-        except ImportError:  # pragma: no cover
-            import ledger
-        spent = ledger.spent_today_usd(conn)
-        planned = cost if currency == "USD" else 0.0
-        if spent + planned > cap:
+    cap = float(s.get("max_daily_operating_cost_usd") if s.get("max_daily_operating_cost_usd") is not None else 0)
+    try:
+        from microtask_monitor import ledger
+    except ImportError:  # pragma: no cover
+        import ledger
+    spent = ledger.spent_today_usd(conn)
+    planned = cost if currency == "USD" else (cost if cost > 0 else 0.0)
+    if cap == 0.0:
+        if planned > 0:
+            reasons.append(f"Today's $0/day operating-cost cap blocks paid-cost execution (this run USD {planned})")
+    elif cap > 0:
+        planned_usd = cost if currency == "USD" else 0.0
+        if spent + planned_usd > cap:
             reasons.append(f"Today's recorded operating costs (USD {spent}) plus this run would exceed your daily cost cap (USD {cap})")
     if started_today(conn) >= s.get("max_daily_tasks", 10**6):
         reasons.append(f"{s['max_daily_tasks']} task(s) already started today (your daily task limit)")
