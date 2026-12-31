@@ -173,6 +173,20 @@ def authorize(conn, a: dict[str, Any], settings: dict[str, Any] | None = None, p
         reasons.append(f"The expected hourly rate ({'unknown' if hourly is None else hourly}) is below your minimum (USD {s['min_hourly_rate_usd']})")
     if s.get("min_reward_usd", 0) > 0 and currency == "USD" and value is not None and value < s["min_reward_usd"]:
         reasons.append(f"The reward (USD {value}) is below your minimum reward (USD {s['min_reward_usd']})")
+    net = eco.get("net_value")
+    cost = float(eco.get("execution_cost") or 0)
+    if cost > 0 and net is not None and net <= 0:
+        reasons.append(f"Expected net value after operating cost is {net}: this task is not worth starting")
+    cap = float(s.get("max_daily_operating_cost_usd") or 0)
+    if cap > 0:
+        try:
+            from microtask_monitor import ledger
+        except ImportError:  # pragma: no cover
+            import ledger
+        spent = ledger.spent_today_usd(conn)
+        planned = cost if currency == "USD" else 0.0
+        if spent + planned > cap:
+            reasons.append(f"Today's recorded operating costs (USD {spent}) plus this run would exceed your daily cost cap (USD {cap})")
     if started_today(conn) >= s.get("max_daily_tasks", 10**6):
         reasons.append(f"{s['max_daily_tasks']} task(s) already started today (your daily task limit)")
     if minutes_used_today(conn) + float(eco.get("estimated_minutes") or 0) > s["max_daily_execution_minutes"]:

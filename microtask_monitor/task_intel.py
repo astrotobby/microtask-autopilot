@@ -254,7 +254,8 @@ def history(conn, platform_id: str) -> dict[str, int]:
             "similar": 0}
 
 
-def economics(a: dict[str, Any], x: dict[str, Any], automation_class: str, category: str, hist: dict[str, int]) -> dict[str, Any]:
+def economics(a: dict[str, Any], x: dict[str, Any], automation_class: str, category: str, hist: dict[str, int],
+              cost: float = 0.0, cost_basis: str = "unmetered: no recorded operating cost") -> dict[str, Any]:
     advertised, currency = x["compensation"], (x["currency"] or "").upper() or None
     worker = WORKER_FOR.get(category)
     minutes = x["estimated_minutes"] or _DEFAULT_MINUTES.get(worker, 60)
@@ -266,7 +267,10 @@ def economics(a: dict[str, Any], x: dict[str, Any], automation_class: str, categ
         p_pay = (hist["paid"] + 1) / (hist["accepted"] + 2)
     else:
         p_pay = 0.9 if x["payment_status"] == "documented" else 0.6
-    cost = 0.0                                      # runs on this PC with the subscription you already have: no marginal spend
+    try:
+        cost = max(0.0, float(cost or 0.0))
+    except (TypeError, ValueError):
+        cost = 0.0
     expected = net = hourly = risk_adjusted = None
     if isinstance(advertised, (int, float)) and advertised > 0:
         expected = round(advertised * p_accept, 4)
@@ -278,7 +282,7 @@ def economics(a: dict[str, Any], x: dict[str, Any], automation_class: str, categ
             "effective_hourly": hourly, "hourly_comparable_usd": hourly if currency == "USD" else None,
             "acceptance_probability": round(p_accept, 3), "acceptance_basis": f"{decided} decided submission(s) on this platform" if decided else "prior only (no history yet)",
             "payment_reliability": round(p_pay, 3), "payout_compatibility": x.get("payout_compatibility"),
-            "execution_cost": cost, "similar_tasks_seen": hist.get("similar", 0),
+            "execution_cost": cost, "execution_cost_basis": cost_basis, "similar_tasks_seen": hist.get("similar", 0),
             "note": "Estimates for ranking only. Small positive rewards remain included; nothing here is income until a payment is recorded."}
 
 
@@ -344,7 +348,14 @@ def analyse(conn, a: dict[str, Any], caps: dict[str, dict[str, Any]] | None = No
     cls, reasons = classify_automation(a, category, x, caps)
     hist = history(conn, a.get("platform_id") or "")
     hist["similar"] = conn.execute("SELECT COUNT(*) FROM assignments WHERE platform_id=? AND title=? AND id<>?", (a.get("platform_id"), a.get("title"), a.get("id") or 0)).fetchone()[0]
-    eco = economics(a, x, cls, category, hist)
+    cost, cost_basis = 0.0, "unmetered: no recorded operating cost"
+    if conn is not None:
+        try:
+            from microtask_monitor import ledger
+        except ImportError:  # pragma: no cover
+            import ledger
+        cost, cost_basis = ledger.planning_execution_cost(conn, a, cls)
+    eco = economics(a, x, cls, category, hist, cost=cost, cost_basis=cost_basis)
     sc, parts = score(a, x, cls, eco, now)
     st = control.settings(conn) if conn is not None else dict(control.DEFAULTS)
     cat8, why8 = category8(a, cls, x, eco, st, caps)

@@ -49,10 +49,13 @@ DEFAULTS: dict[str, Any] = {
     "max_daily_tasks": 20,                 # cap on new executions started per day
     "preferred_platforms": [],             # ranked higher when everything else is equal
     "preferred_categories": [],
+    "max_daily_operating_cost_usd": 0.0,   # 0 = no dollar cap configured; recorded USD costs are still tracked
+    "planning_cost_per_ai_run_usd": 0.0,   # ranking estimate only; never written to the cost ledger
 }
 _LIMITS = {"max_concurrency": (1, 4), "max_task_value_usd": (0, 100000), "min_hourly_rate_usd": (0, 10000), "max_daily_execution_minutes": (0, 1440),
            "min_free_disk_mb": (100, 1_000_000), "min_free_memory_mb": (64, 1_000_000), "job_timeout_seconds": (60, 14400), "retention_days": (1, 3650),
-           "min_reward_usd": (0, 100000), "max_daily_tasks": (0, 500)}
+           "min_reward_usd": (0, 100000), "max_daily_tasks": (0, 500),
+           "max_daily_operating_cost_usd": (0, 100000), "planning_cost_per_ai_run_usd": (0, 10000)}
 
 
 class ControlError(ValueError):

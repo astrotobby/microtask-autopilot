@@ -46,6 +46,7 @@ CIRCUIT_PROBE_SECONDS = 6 * 60 * 60
 TRANSIENT_CIRCUIT_PREFIX = "Transient failure circuit open; automatic probe scheduled"
 HEARTBEAT_FILE = db.DATA_DIR / "scheduler-heartbeat.json"
 HEARTBEAT_STALE_SECONDS = 90
+CHECKPOINT_NAME = "scheduler-checkpoint.json"
 
 
 def write_scheduler_heartbeat(path: Path | None = None, now: datetime | None = None) -> dict[str, Any]:
@@ -138,6 +139,7 @@ class Scheduler:
         self.jobs = jobs if jobs is not None else self.default_jobs()
         self.heartbeat_at: str | None = None
         self.heartbeat_interval_seconds = 10
+        self.checkpoint_path = Path(self.db_path).parent / CHECKPOINT_NAME
 
     # ---------------------------------------------------------------- job bodies
     def default_jobs(self) -> list[Job]:
@@ -273,7 +275,31 @@ class Scheduler:
             self.heartbeat_at = now.isoformat()
             with db.tx(conn):
                 db.set_state(conn, "scheduler_heartbeat", {"at": self.heartbeat_at, "owner": owner()})
+        self.write_checkpoint(out, now)
         return out
+
+    def write_checkpoint(self, results: list[dict[str, Any]], now: datetime | None = None) -> dict[str, Any]:
+        """Persist the last completed scheduler pass so a restart can report what already ran."""
+        stamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
+        payload = {
+            "at": stamp,
+            "owner": owner(),
+            "ran": [r["job"] for r in results if r.get("ran")],
+            "failed": [r["job"] for r in results if r.get("ran") and not r.get("ok", True)],
+        }
+        try:
+            from microtask_monitor.reliability import atomic_write_text
+        except ImportError:  # pragma: no cover
+            from reliability import atomic_write_text
+        atomic_write_text(self.checkpoint_path, json.dumps(payload, separators=(",", ":")))
+        return payload
+
+    def read_checkpoint(self) -> dict[str, Any] | None:
+        try:
+            payload = json.loads(self.checkpoint_path.read_text(encoding="utf-8"))
+            return payload if isinstance(payload, dict) else None
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            return None
 
     def _write_heartbeat(self) -> None:
         """Publish scheduler liveness without waiting for a SQLite write lock."""
@@ -309,7 +335,11 @@ class Scheduler:
                          AND (lease_until IS NULL OR lease_until < ?)""",
                     (owner(), now),
                 ).rowcount
-            return {"leases_released": released, **orchestrator.recover(conn), "submissions_marked_unknown": submission.recover(conn)}
+            recovered = {"leases_released": released, **orchestrator.recover(conn), "submissions_marked_unknown": submission.recover(conn)}
+            checkpoint = self.read_checkpoint()
+            if checkpoint:
+                recovered["last_checkpoint"] = {k: checkpoint.get(k) for k in ("at", "ran", "failed")}
+            return recovered
 
     def loop(self, stop: threading.Event | None = None, tick: int = TICK_SECONDS) -> None:
         # Liveness must not depend on every due job finishing. A slow read-only inbox request can
@@ -548,5 +578,13 @@ def status(conn) -> dict[str, Any]:
                 alive = (datetime.now(timezone.utc) - datetime.fromisoformat(beat["at"])).total_seconds() < TICK_SECONDS * 6
             except ValueError:
                 pass
+    checkpoint = None
+    try:
+        path = Path(db.DB_PATH).parent / CHECKPOINT_NAME
+        if path.exists():
+            checkpoint = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        checkpoint = None
     return {"heartbeat": beat, "alive": alive, "jobs": db.rows(conn.execute("SELECT * FROM scheduler_jobs ORDER BY name")),
+            "checkpoint": checkpoint,
             "daily_target": "08:00 Africa/Nairobi (05:00 UTC); a missed run is recovered the next time this PC is on"}

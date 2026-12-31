@@ -34,7 +34,8 @@ class MigrationTests(unittest.TestCase):
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             for needed in ("opportunities", "applications", "application_drafts", "tasks", "task_checklist_items",
                            "work_sessions", "evidence", "submissions", "earnings", "payments", "notifications",
-                           "platform_capabilities", "audit_log", "opportunity_changes", "reports", "sync_state"):
+                           "platform_capabilities", "audit_log", "opportunity_changes", "reports", "sync_state",
+                           "operating_costs"):
                 self.assertIn(needed, tables)
 
     def test_legacy_database_is_upgraded_without_losing_any_record(self):
@@ -91,7 +92,9 @@ class MigrationTests(unittest.TestCase):
                 old.execute("PRAGMA user_version = 13")
                 old.commit()
             with closing(sqlite3.connect(path)) as conn:
-                self.assertEqual(db.migrate(conn, path), 14)
+                self.assertEqual(db.migrate(conn, path), db.LATEST_VERSION)
+                tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                self.assertIn("operating_costs", tables)
                 columns = {row[1] for row in conn.execute("PRAGMA table_info(shortlist_entries)")}
                 self.assertIn("in_country", columns)
                 row = conn.execute("SELECT in_kenya, in_country FROM shortlist_entries WHERE id=1").fetchone()

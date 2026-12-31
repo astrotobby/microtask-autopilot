@@ -442,10 +442,27 @@ def _m14_active_country_shortlist(conn: sqlite3.Connection) -> None:
     _add_column(conn, "shortlist_entries", "in_country", "INTEGER NOT NULL DEFAULT 0")
 
 
+def _m15_operating_costs(conn: sqlite3.Connection) -> None:
+    """Recorded operating costs for PnL. Amounts are evidence-backed; estimates never enter this table."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS operating_costs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        incurred_on TEXT NOT NULL,
+        amount REAL NOT NULL CHECK (amount > 0),
+        currency TEXT NOT NULL,
+        category TEXT NOT NULL,
+        description TEXT,
+        reference TEXT NOT NULL,
+        assignment_id INTEGER REFERENCES assignments(id) ON DELETE SET NULL,
+        recorded_at TEXT NOT NULL,
+        recorded_by TEXT NOT NULL DEFAULT 'user')""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_operating_costs_day ON operating_costs(incurred_on, currency)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_operating_costs_assignment ON operating_costs(assignment_id)")
+
+
 MIGRATIONS = [(1, _m1_baseline), (2, _m2_intelligence_and_work), (3, _m3_daily_pipeline), (4, _m4_first_earning_workflow), (5, _m5_execution_engine), (6, _m6_platform_connections),
               (7, _m7_assignments_and_whop), (8, _m8_converge_risk_and_assignments), (9, _m9_autonomy_engine),
               (10, _m10_owner_shorts), (11, _m11_owner_outreach), (12, _m12_freelance_business), (13, _m13_employer_crm),
-              (14, _m14_active_country_shortlist)]
+              (14, _m14_active_country_shortlist), (15, _m15_operating_costs)]
 LATEST_VERSION = MIGRATIONS[-1][0]
 
 
