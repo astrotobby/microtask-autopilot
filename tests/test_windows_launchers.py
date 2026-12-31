@@ -47,6 +47,13 @@ class WindowsLauncherTests(unittest.TestCase):
         self.assertIn("[switch]$Once", text)
         self.assertIn("Start-Sleep -Seconds $IntervalSeconds", text)
 
+    def test_linux_watchdog_checks_scheduler_heartbeat(self):
+        text = (ROOT / "watchdog-autopilot.sh").read_text(encoding="utf-8")
+        self.assertIn("/api/healthz", text)
+        self.assertIn("scheduler", text)
+        self.assertIn("local_server.py", text)
+        self.assertIn("--once", text)
+
     def test_batch_files_are_checked_out_with_crlf(self):
         attrs = (ROOT / ".gitattributes").read_text(encoding="ascii")
         self.assertIn("*.bat text eol=crlf", attrs)

@@ -30,6 +30,17 @@ This is a repository-grounded status map, not a claim that every proposed enhanc
 
 The CI workflow checks Python compilation, JSON validity, the complete unittest suite and a production Docker build. The existing scheduled/report workflow remains separate, so CI validation does not trigger extra opportunity discovery runs.
 
+## 24/7 loop hardening (2026-12-31)
+
+The existing scheduler, discovery adapters, orchestrator, QA gate and fail-closed permission engine remain the earning loop. This change adds the missing production accounting and process-resilience pieces without widening platform permissions:
+
+- Recorded operating costs and same-currency net PnL (`operating_costs` table, schema version 15). Advertised rewards and planning estimates never become income or recorded cost.
+- Cost-aware ranking and an optional daily USD operating-cost cap.
+- Local API write rate limits, cloud admin rate limits, SIGTERM/SIGINT graceful shutdown, scheduler pass checkpoints, and a Linux watchdog (`watchdog-autopilot.sh`).
+- `.env.example` documents host secrets; real values stay in the environment or secret store.
+
+Automated platform execution and submission remain blocked until a platform record carries current, dated evidence. No earnings are fabricated.
+
 ## Revenue execution upgrades
 
 The direct-client revenue lane now follows a deposit-backed lifecycle:

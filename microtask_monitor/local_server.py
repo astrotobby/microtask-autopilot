@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import signal
 import sys
 import threading
 import time
@@ -20,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from microtask_monitor import api as api_module, daily, db, policy, reliability
+from microtask_monitor import api as api_module, daily, db, policy, rate_limit, reliability
 from microtask_monitor.sync_reports import DB_PATH, LATEST_REPORT, sync_once
 
 DASHBOARD = ROOT / "dashboard"
@@ -176,7 +177,18 @@ class Handler(SimpleHTTPRequestHandler):
                 except (ValueError, OSError):
                     pass
             self.send_json({"ok": False, "error": why}, 403)
-        return ok
+            return False
+        if method in ("POST", "PUT") and not rate_limit.allow_local_write(self.client_address[0] if self.client_address else "loopback"):
+            if method in ("POST", "PUT"):
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                    if 0 < n <= MAX_BODY_BYTES:
+                        self.rfile.read(n)
+                except (ValueError, OSError):
+                    pass
+            self.send_json({"ok": False, "error": "Too many write requests; wait and retry"}, 429)
+            return False
+        return True
 
     def _read_body(self) -> dict | None:
         try:
@@ -352,21 +364,36 @@ def main() -> None:
     # ONE scheduler owns every periodic job (report sync, discovery incl. Whop, daily analysis, upkeep, orchestrator, submissions),
     # so jobs never overlap. background_sync / daily_scheduler / whop_scheduler above remain for tests and manual use only.
     from microtask_monitor import scheduler as scheduler_module
+    stop = threading.Event()
     engine = scheduler_module.Scheduler(DB_PATH, sync_fn=run_sync_guarded)
-    threading.Thread(target=engine.loop, daemon=True, name="autopilot-scheduler").start()
+    worker = threading.Thread(target=engine.loop, args=(stop,), daemon=True, name="autopilot-scheduler")
+    worker.start()
     try:
         server = serve()
     except OSError:
+        stop.set()
         print(f"Microtask Autopilot is already running (port {PORT} is in use). Open http://127.0.0.1:{PORT}/ instead of starting a second copy.")
         return
     LOG.info("Dashboard: http://%s:%s", HOST, PORT)
     LOG.info("Local-only binding; not exposed to your network")
+
+    def _request_stop(signum, _frame):
+        LOG.info("Stopping local dashboard server after signal %s", signum)
+        stop.set()
+        threading.Thread(target=server.shutdown, daemon=True, name="autopilot-shutdown").start()
+
+    signal.signal(signal.SIGINT, _request_stop)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _request_stop)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         LOG.info("Stopping local dashboard server")
+        stop.set()
     finally:
+        stop.set()
         server.server_close()
+        worker.join(timeout=20)
 
 
 if __name__ == "__main__":

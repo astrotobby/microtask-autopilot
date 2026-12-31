@@ -458,6 +458,16 @@ def route(api, conn, method: str, rest: list[str], q: dict, body: dict) -> dict[
                 raise EngineApiError(400, str(exc))
         if rest == ["payout-methods"]:
             return {"ok": True, "methods": ledger.set_owned_methods(conn, body.get("methods"), yes)}
+        if rest == ["operating-costs"]:
+            try:
+                recorded = ledger.record_cost(
+                    conn, body.get("amount"), str(body.get("currency") or ""), str(body.get("category") or ""),
+                    str(body.get("reference") or ""), incurred_on=body.get("incurred_on"),
+                    description=str(body.get("description") or ""), assignment_id=body.get("assignment_id"),
+                    confirmed_by_user=yes)
+            except ledger.LedgerError as exc:
+                raise EngineApiError(400, str(exc)) from None
+            return {"ok": True, "cost": recorded, **ledger.view(conn)}
         if rest == ["payout-routes"]:
             return {"ok": True, "route": ledger.set_route(conn, str(body.get("platform_id", "")), str(body.get("method", "")), body.get("account_verified") is True,
                                                            str(body.get("evidence", "")), yes)}

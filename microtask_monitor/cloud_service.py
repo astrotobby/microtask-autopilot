@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import shutil
+import signal
 import sqlite3
 import tempfile
 import threading
@@ -518,6 +519,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not self._admin_required():
             return
+        from microtask_monitor import rate_limit
+        client = self.client_address[0] if self.client_address else "admin"
+        if not rate_limit.allow_cloud_admin(client):
+            self.send_error(429, "Too many admin requests; wait and retry")
+            return
         if not self._origin_ok():
             self.send_error(403, "Same-origin HTTPS request required")
             return
@@ -581,6 +587,22 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
 
+def request_shutdown(signum=None, _frame=None) -> None:
+    """Stop accepting work, then let the scheduler and backup threads drain."""
+    if signum is not None:
+        LOG.info("Cloud shutdown requested by signal %s", signum)
+    _stop.set()
+    server = _server
+    if server is not None:
+        threading.Thread(target=server.shutdown, daemon=True, name="cloud-shutdown").start()
+
+
+def install_signal_handlers() -> None:
+    signal.signal(signal.SIGINT, request_shutdown)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, request_shutdown)
+
+
 def main():
     global _server
     os.environ.setdefault("AUTOPILOT_RUNTIME", "cloud")
@@ -593,11 +615,12 @@ def main():
     port = int(os.environ.get("PORT", "10000"))
     _server = ThreadingHTTPServer((host, port), Handler)
     _server.daemon_threads = True
+    install_signal_handlers()
     LOG.info("Cloud control service listening on %s:%s", host, port)
     try:
         _server.serve_forever(poll_interval=0.5)
     except KeyboardInterrupt:
-        pass
+        request_shutdown()
     finally:
         _stop.set()
         _server.server_close()

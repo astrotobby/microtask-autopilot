@@ -14,15 +14,21 @@ withdrawals, transfers and purchases are yours alone.
 """
 from __future__ import annotations
 
+import math
+import re
+from datetime import date
 from typing import Any
 
 try:
-    from microtask_monitor import db, permissions, policy, task_intel, workflow as wf
+    from microtask_monitor import control, db, permissions, policy, task_intel, workflow as wf
 except ImportError:  # pragma: no cover
-    import db, permissions, policy, task_intel, workflow as wf
+    import control, db, permissions, policy, task_intel, workflow as wf
 
 METHODS = ("paypal", "payoneer", "bank_transfer", "mpesa", "other")
 AVAILABILITY = ("documented", "unverified", "not_available")
+COST_CATEGORIES = ("llm", "hosting", "platform_fee", "payout_fee", "other")
+_CURRENCY = re.compile(r"^[A-Z]{3}$")
+_SECRETISH = re.compile(r"pass(word|wd)?|cookie|otp|token|api[_-]?key|secret|session", re.I)
 _ROWS = (("potential_opportunities", ("discovered", "qualified", "ready")),
          ("tasks_accepted", ("accepted", "executing", "qa")),
          ("work_completed", ("ready_for_delivery",)),
@@ -58,7 +64,9 @@ def totals(conn) -> dict[str, Any]:
                               "by_currency": {c: v["pending"] for c, v in money.items() if v["pending"]}}
     out["money_received"] = {"count": conn.execute("SELECT COUNT(*) FROM payments").fetchone()[0],
                              "by_currency": {c: v["received"] for c, v in money.items() if v["received"]}}
-    out["note"] = "Only 'money_received' is income: payments you recorded with a reference. Every other row is advertised or owed, not earned."
+    out["operating_costs"] = cost_totals(conn)
+    out["net_pnl"] = pnl(conn)
+    out["note"] = "Only 'money_received' is income: payments you recorded with a reference. Every other row is advertised or owed, not earned. Net PnL subtracts only recorded operating costs in the same currency."
     return out
 
 
@@ -193,6 +201,118 @@ def owned_methods(conn) -> dict[str, Any]:
     return db.get_state(conn, "payout_methods_owned", {}) or {"methods": []}
 
 
+def _table_ready(conn) -> bool:
+    row = conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='operating_costs'").fetchone()
+    return bool(row)
+
+
+def cost_totals(conn) -> dict[str, Any]:
+    if not _table_ready(conn):
+        return {"count": 0, "by_currency": {}, "today_by_currency": {}}
+    today = date.today().isoformat()
+    by = {r["currency"]: round(r["total"] or 0, 2) for r in conn.execute(
+        "SELECT currency, SUM(amount) total FROM operating_costs GROUP BY currency")}
+    today_by = {r["currency"]: round(r["total"] or 0, 2) for r in conn.execute(
+        "SELECT currency, SUM(amount) total FROM operating_costs WHERE incurred_on=? GROUP BY currency", (today,))}
+    return {"count": conn.execute("SELECT COUNT(*) FROM operating_costs").fetchone()[0],
+            "by_currency": by, "today_by_currency": today_by}
+
+
+def spent_today_usd(conn, today: str | None = None) -> float:
+    if not _table_ready(conn):
+        return 0.0
+    today = today or date.today().isoformat()
+    row = conn.execute("SELECT SUM(amount) FROM operating_costs WHERE incurred_on=? AND currency='USD'", (today,)).fetchone()
+    return round(float(row[0] or 0), 4)
+
+
+def pnl(conn) -> dict[str, Any]:
+    """Received payments minus recorded costs, kept per currency. No exchange rate is invented."""
+    received = {r["currency"]: round(r["s"], 2) for r in conn.execute("SELECT currency, SUM(amount) s FROM payments GROUP BY currency")}
+    costs = cost_totals(conn)["by_currency"]
+    currencies = sorted(set(received) | set(costs))
+    by = {c: round(received.get(c, 0) - costs.get(c, 0), 2) for c in currencies}
+    return {"received_by_currency": received, "costs_by_currency": costs, "net_by_currency": by,
+            "note": "Net PnL uses recorded payments and recorded operating costs only. Advertised rewards are excluded."}
+
+
+def list_costs(conn, limit: int = 200) -> list[dict[str, Any]]:
+    if not _table_ready(conn):
+        return []
+    return db.rows(conn.execute(
+        """SELECT id, incurred_on, amount, currency, category, description, reference, assignment_id, recorded_at
+           FROM operating_costs ORDER BY incurred_on DESC, id DESC LIMIT ?""", (limit,)))
+
+
+def record_cost(conn, amount: Any, currency: str, category: str, reference: str, incurred_on: str | None = None,
+                description: str = "", assignment_id: int | None = None, confirmed_by_user: bool = False) -> dict[str, Any]:
+    """Record a real operating cost. A missing reference or confirmation is refused; estimates are never stored here."""
+    if confirmed_by_user is not True:
+        raise LedgerError("Only you can record an operating cost (confirmed_by_user=true)")
+    try:
+        value = float(amount)
+    except (TypeError, ValueError):
+        raise LedgerError("Cost amount must be a number") from None
+    if not math.isfinite(value) or value <= 0:
+        raise LedgerError("Cost amount must be a positive number")
+    cur = str(currency or "").strip().upper()
+    if not _CURRENCY.fullmatch(cur):
+        raise LedgerError("Currency must be a 3-letter code")
+    cat = str(category or "").strip().lower()
+    if cat not in COST_CATEGORIES:
+        raise LedgerError("Category must be one of: " + ", ".join(COST_CATEGORIES))
+    ref = str(reference or "").strip()
+    if not ref or len(ref) > 120:
+        raise LedgerError("Record the invoice, receipt or meter reference")
+    if _SECRETISH.search(ref) or _SECRETISH.search(str(description or "")):
+        raise LedgerError("Do not put passwords, tokens or other secrets in a cost record")
+    day = str(incurred_on or date.today().isoformat())[:10]
+    try:
+        parsed = date.fromisoformat(day)
+    except ValueError:
+        raise LedgerError("incurred_on must be an ISO date") from None
+    if parsed > date.today():
+        raise LedgerError("A cost date cannot be in the future")
+    aid = None
+    if assignment_id not in (None, ""):
+        try:
+            aid = int(assignment_id)
+        except (TypeError, ValueError):
+            raise LedgerError("assignment_id must be a number") from None
+        if not conn.execute("SELECT 1 FROM assignments WHERE id=?", (aid,)).fetchone():
+            raise LedgerError("Unknown assignment")
+    if not _table_ready(conn):
+        raise LedgerError("Operating-cost table is not available yet")
+    with db.tx(conn):
+        cur_id = conn.execute(
+            """INSERT INTO operating_costs(incurred_on,amount,currency,category,description,reference,assignment_id,recorded_at,recorded_by)
+               VALUES(?,?,?,?,?,?,?,?,?)""",
+            (day, round(value, 4), cur, cat, str(description or "")[:300], ref, aid, db.now_iso(), "user")).lastrowid
+        db.audit(conn, "ledger.operating_cost", "operating_cost", cur_id,
+                 {"amount": round(value, 4), "currency": cur, "category": cat, "reference": ref, "assignment_id": aid})
+    return {"id": cur_id, "amount": round(value, 4), "currency": cur, "category": cat, "reference": ref,
+            "incurred_on": day, "assignment_id": aid}
+
+
+def planning_execution_cost(conn, assignment: dict[str, Any], automation_class: str) -> tuple[float, str]:
+    """Cost used only for ranking. Recorded assignment costs win; otherwise an owner planning estimate; otherwise zero."""
+    aid = assignment.get("id")
+    if aid and _table_ready(conn):
+        row = conn.execute("SELECT SUM(amount) FROM operating_costs WHERE assignment_id=? AND currency='USD'", (aid,)).fetchone()
+        if row and row[0]:
+            return round(float(row[0]), 4), "recorded operating costs for this assignment"
+        avg = conn.execute(
+            """SELECT AVG(amount) FROM operating_costs WHERE currency='USD' AND assignment_id IS NOT NULL""").fetchone()
+        if avg and avg[0]:
+            return round(float(avg[0]), 4), "average recorded USD cost of previously metered assignments"
+    settings = control.settings(conn) if conn is not None else dict(control.DEFAULTS)
+    estimate = float(settings.get("planning_cost_per_ai_run_usd") or 0)
+    if estimate > 0 and automation_class != "DETERMINISTIC_LOCAL_PROCESSING":
+        return round(estimate, 4), "owner planning estimate; not a recorded cost"
+    return 0.0, "unmetered: no recorded operating cost"
+
+
 def view(conn) -> dict[str, Any]:
     return {"totals": totals(conn), "entries": entries(conn), "by_platform": by_platform(conn), "trend": trend(conn),
-            "payout_compatibility": payout_compatibility(conn), "methods": list(METHODS), "owned_methods": owned_methods(conn)}
+            "payout_compatibility": payout_compatibility(conn), "methods": list(METHODS), "owned_methods": owned_methods(conn),
+            "operating_costs": list_costs(conn), "pnl": pnl(conn), "cost_categories": list(COST_CATEGORIES)}

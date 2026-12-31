@@ -424,6 +424,9 @@ footer{padding:22px 0;color:#778398;font-size:12px}
  <section id="ledger" class="panel">
   <h1>Earnings Ledger</h1><div class="notice" id="ledgerNote"></div>
   <div class="grid" id="ledgerCards" style="margin-top:12px"></div>
+  <div class="section-head"><h2>Operating costs and net PnL</h2><span class="muted">Only costs you record with a receipt or meter reference are subtracted. Planning estimates never appear here.</span></div>
+  <div class="grid" id="ledgerPnl" style="margin-top:12px"></div>
+  <div id="ledgerCosts"></div>
   <div class="section-head"><h2>Per assignment</h2></div><div id="ledgerEntries"></div>
   <div class="section-head"><h2>Confirmed earnings by platform</h2></div><div id="ledgerPlatforms"></div>
   <div class="section-head"><h2>Historical trend (received)</h2></div><div id="ledgerTrend"></div>
@@ -1418,8 +1421,19 @@ async function loadLedger() {
   E("ledgerCards").innerHTML = [row("1 · Potential opportunities (advertised)", t.potential_opportunities), row("2 · Tasks accepted", t.tasks_accepted), row("3 · Work completed", t.work_completed),
     row("4 · Deliverables submitted", t.deliverables_submitted), row("5 · Work accepted", t.work_accepted), row("6 · Payment pending", t.payment_pending),
     card("7 · Money actually received", sums(t.money_received.by_currency), t.money_received.count + " recorded payment(s)"),
-    card("Expected compensation (estimate)", sums(t.expected_compensation.by_currency), "ranking estimate, not income")].join("");
+    card("Expected compensation (estimate)", sums(t.expected_compensation.by_currency), "ranking estimate, not income"),
+    card("Operating costs (recorded)", sums((t.operating_costs || {}).by_currency), ((t.operating_costs || {}).count || 0) + " recorded cost(s)"),
+    card("Net PnL (received − recorded costs)", sums((t.net_pnl || {}).net_by_currency), "same-currency only; no exchange rate")].join("");
   E("ledgerNote").textContent = t.note + (d.owned_methods && d.owned_methods.methods.length ? " Payout methods you have: " + d.owned_methods.methods.join(", ").replace(/_/g, " ") + "." : "");
+  const pnl = d.pnl || t.net_pnl || {};
+  E("ledgerPnl").innerHTML = [
+    card("Received", sums(pnl.received_by_currency), "recorded payments"),
+    card("Recorded costs", sums(pnl.costs_by_currency), "receipts and meter references only"),
+    card("Net", sums(pnl.net_by_currency), pnl.note || "")
+  ].join("");
+  E("ledgerCosts").innerHTML = table(["Date", "Amount", "Category", "Reference", "Assignment", "Note"], (d.operating_costs || []).map(c =>
+    "<tr><td>" + esc(c.incurred_on) + "</td><td><b>" + esc(c.currency) + " " + c.amount + "</b></td><td>" + esc(c.category) + "</td><td>" + esc(c.reference) +
+    "</td><td>" + (c.assignment_id ? "#" + c.assignment_id : "—") + "</td><td>" + esc(c.description || "") + "</td></tr>"), "No operating cost has been recorded yet.");
   const m = v => v == null ? "—" : v;
   E("ledgerEntries").innerHTML = table(["Assignment", "Platform", "Advertised", "Expected", "Submitted", "Accepted", "Pending", "Received", "Payment ref / date"], d.entries.map(e =>
     "<tr><td>#" + e.assignment_id + " " + esc(e.title) + "</td><td>" + esc(e.platform_id) + "</td><td>" + esc(e.currency || "") + " " + m(e.advertised) + "</td><td>" + m(e.expected) + "</td><td>" + m(e.submitted) + "</td><td>" + m(e.accepted) +
