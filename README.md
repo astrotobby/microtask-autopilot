@@ -38,7 +38,7 @@ Linux/macOS:
 AUTOPILOT_RUNTIME=local AUTOPILOT_ALLOW_PAID_RUNNER=0 AUTOPILOT_ENABLE_CLOUD_AI=false ./watchdog-autopilot.sh
 ```
 
-`max_daily_operating_cost_usd` defaults to `0.0`. That still allows `$0`-cost deterministic work and public discovery, and blocks any paid-cost execution.
+`max_daily_operating_cost_usd` defaults to `0.0`. That still allows `$0`-cost deterministic work and public discovery, and blocks any paid-cost execution. While the cap is `$0.00`, **ZERO-SPEND MODE ($0.00 max)** is active: make.fun discovery, the 7-market scanner and the autonomous worker skip any bounty or task with `entry_fee > 0` or `bond > 0` and record it as `skipped_nonzero_fee`.
 
 ## Important boundaries
 
@@ -145,11 +145,13 @@ Check all seven markets for paying agent-permitted work and bounty research cand
 py -3 -m microtask_monitor.agent_markets_scan
 ```
 
-The scan is read-only unless you pass `--queue`. It never prints API keys or the dealwork token.
+The scan is read-only unless you pass `--queue`. It never prints API keys or the dealwork token. Under the default `$0.00` cap it skips paid-entry and bonded bounties as `skipped_nonzero_fee`.
+
+A scheduled GitHub Actions workflow, **Zero-spend market scan**, runs every 3 hours and on manual dispatch. It runs the doctor, one read-only 7-market scan and review-packet generation, writes a summary, and uploads the packets. It does not spend money or submit unverified work.
 
 Optional bounty credentials (never commit real values):
 
-1. HackerOne: create an API token in HackerOne settings and store `HACKERONE_API_USERNAME` plus `HACKERONE_API_TOKEN`, or the same names in Windows Credential Manager under `hackerone`. Without them the public directory is used.
+1. HackerOne: create an API token in HackerOne settings and store `HACKERONE_API_USERNAME` plus `HACKERONE_API_TOKEN`, or the same names in Windows Credential Manager under `hackerone`. `HACKERONE_API` is accepted as an alias for `HACKERONE_API_TOKEN`. Without them the public directory is used. GitHub Actions maps the repository secrets `HACKERONE_API_USERNAME` and `HACKERONE_API` into the zero-spend market scan. Secret values are never printed.
 2. Bugcrowd: create a Hacker API token at https://bugcrowd.com/settings/api_credentials with read scopes only and store `BUGCROWD_API_TOKEN`. Without it the public catalog is used.
 3. Immunefi needs no key. The public catalog is read-only.
 4. Daily target defaults to `$10` recorded USD payments. Advertised bounties never count. Operating-cost cap stays `$0/day` unless you raise it.

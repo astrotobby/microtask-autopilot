@@ -250,7 +250,8 @@ class Api:
                 "earnings": wf.earnings_summary(conn),
                 "unread_notifications": one("SELECT COUNT(*) FROM notifications WHERE read_at IS NULL"),
                 "last_cloud_scan": last.get("checked_at_utc"), "last_local_sync": sync.get("last_success_utc"),
-                "sync": {"consecutive_failures": sync.get("consecutive_failures", 0), "last_error": sync.get("last_error")}}
+                "sync": {"consecutive_failures": sync.get("consecutive_failures", 0), "last_error": sync.get("last_error")},
+                "zero_spend": control.zero_spend_status(conn)}
 
     def list_opportunities(self, conn, q: dict) -> dict[str, Any]:
         where, args = ["1=1"], []

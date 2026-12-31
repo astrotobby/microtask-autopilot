@@ -24,6 +24,8 @@ def render(report: dict[str, Any]) -> str:
         f"Checked at {report.get('checked_at')}",
         "Paying agent-permitted jobs: " + ("yes" if report.get("any_paying_agent_permitted") else "none open right now"),
         "Bounty research candidates: " + str(report.get("research_candidates") or 0),
+        (report.get("zero_spend") or {}).get("badge") or "ZERO-SPEND MODE ($0.00 max)",
+        "Skipped paid-entry or bonded work: " + str(report.get("skipped_nonzero_fee") or 0),
     ]
     for platform_id, block in (report.get("platforms") or {}).items():
         extra = ""

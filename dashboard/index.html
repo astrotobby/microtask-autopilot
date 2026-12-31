@@ -53,7 +53,7 @@ footer{padding:22px 0;color:#778398;font-size:12px}
 </head>
 <body>
 <header class="top">
- <div><div class="brand">⚙ Microtask Autopilot</div><div class="sub">Global earning operations · autonomous task, QA, submission and payment tracking · Free local dashboard</div><div class="sub" id="agentStatus">Connecting to local agent…</div></div>
+ <div><div class="brand">⚙ Microtask Autopilot</div><div class="sub">Global earning operations · autonomous task, QA, submission and payment tracking · Free local dashboard</div><div class="sub" id="agentStatus">Connecting to local agent…</div><div style="margin-top:6px"><span class="tag ok" id="zeroSpendBadge">ZERO-SPEND MODE ($0.00 max)</span></div></div>
  <div class="row" style="flex:0 0 auto">
   <button class="btn danger" id="stopAll" onclick="stopAll()" title="Emergency stop: nothing automated starts, running jobs pause">&#9632; STOP ALL AUTOMATION</button>
   <button class="btn primary hidden" id="resumeAll" onclick="resumeAll()">&#9654; Release stop</button>
@@ -105,6 +105,7 @@ footer{padding:22px 0;color:#778398;font-size:12px}
  <section id="overview" class="panel active">
   <h1>Operations overview</h1><p class="muted">Everything below comes from the persistent local database.</p>
   <div id="syncBanner"></div>
+  <div class="banner ok" id="overviewZeroSpend">ZERO-SPEND MODE ($0.00 max). Paid entry fees and bonds are skipped. Only recorded payments count as income.</div>
   <div class="section-head"><h2>TODAY'S ACTIONS</h2><span class="muted" id="actionSummary"></span></div>
   <p class="muted">The most important things for you to do next, in priority order. Nothing here is done for you: each item tells you what to do and where. Tick an item when you have done it.</p>
   <div id="actionList" class="card"></div>
@@ -211,6 +212,7 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   <p class="muted">Turn real task instructions from your own account into checked deliverables. The local worker prepares files in an isolated workspace and independent quality checks run. The separate Chrome bridge can inspect and execute task steps only on platforms whose verified capability record explicitly permits those actions; otherwise the platform interaction remains yours. AI assistance is task-specific. This agent does not bypass CAPTCHAs, MFA, KYC, location restrictions, or platform rules, and never handles withdrawals.</p>
   <div class="card" id="doctorCard" style="margin:12px 0">
    <div class="section-head"><div><h2>Preflight doctor</h2><p class="muted">Checks every earning market, the LLM router and payout readiness. Secret values are never shown. LIVE means a stored credential is present for authenticated work. READ-ONLY means public discovery can run. NEEDS KEY names the hidden-prompt store command.</p></div><button class="btn" type="button" onclick="loadDoctor()">Refresh</button></div>
+   <div id="doctorZeroSpend" class="banner ok">ZERO-SPEND MODE ($0.00 max)</div>
    <div id="doctorState" class="muted">Checking credentials…</div>
    <div id="doctorTable" class="table-wrap" style="margin-top:8px"></div>
   </div>
@@ -623,6 +625,10 @@ async function loadOverview(){
  $("overviewCards").innerHTML=cards.map(c=>'<div class="card"><div class="muted">'+esc(c[0])+'</div><div class="metric" style="'+(String(c[1]).length>12?"font-size:15px":"")+'">'+esc(c[1])+'</div></div>').join("");
  const fails=o.sync.consecutive_failures||0;
  $("syncBanner").innerHTML=fails?'<div class="banner bad"><strong>Synchronization failing ('+fails+' in a row).</strong> '+esc(o.sync.last_error||"")+(h&&h.explanation?'<br>'+esc(h.explanation):"")+' Your existing data is unchanged.</div>':'<div class="banner ok">Synchronization healthy. Your data is stored locally.</div>';
+ const spend=o.zero_spend||{};
+ const spendBadge=spend.badge||"ZERO-SPEND MODE ($0.00 max)";
+ if($("overviewZeroSpend")) $("overviewZeroSpend").textContent=spendBadge+(spend.active===false?"":". Paid entry fees and bonds are skipped. Only recorded payments count as income.");
+ if($("zeroSpendBadge")) $("zeroSpendBadge").textContent=spendBadge;
  $("agentStatus").textContent="Agent connected · "+o.opportunities.total+" opportunities · last sync "+when(o.last_local_sync);
  setBadge(o.unread_notifications);
  loadActions();
@@ -994,6 +1000,10 @@ async function loadDoctor(){
  const state=E("doctorState"), box=E("doctorTable");
  if(!r||!r.ok){state.textContent="Doctor report is unavailable.";return}
  const rows=(r.platforms||[]).concat(r.llm_router?[r.llm_router]:[]);
+ const spend=r.zero_spend||{};
+ const badge=spend.badge||"ZERO-SPEND MODE ($0.00 max)";
+ const badgeEl=E("doctorZeroSpend"); if(badgeEl){badgeEl.textContent=badge+(spend.note?" — "+spend.note:""); badgeEl.className="banner "+(spend.active===false?"warn":"ok");}
+ const headerBadge=E("zeroSpendBadge"); if(headerBadge) headerBadge.textContent=badge;
  state.textContent=(r.payout&&r.payout.note)||r.note||"";
  box.innerHTML="<table><thead><tr><th>Check</th><th>Status</th><th>Note</th><th>Store command</th></tr></thead><tbody>"+rows.map(x=>"<tr><td>"+esc(x.id)+"</td><td>"+esc(x.status)+"</td><td>"+esc(x.note||"")+"</td><td>"+esc(x.store_command||"")+"</td></tr>").join("")+"</tbody></table>";
 }
@@ -1221,7 +1231,7 @@ async function loadEarnings(){
  $("payDate").value=$("payDate").value||todayStr();
  const r=await act(()=>api("GET","/api/earnings"));if(!r)return;const by=r.summary.by_currency;
  const t=r.daily_target||{};
- $("dailyTargetCards").innerHTML='<div class="card"><div class="muted">Daily target</div><div class="metric">$'+Number(t.daily_earnings_target_usd||10).toFixed(2)+'</div></div><div class="card"><div class="muted">Received today (USD)</div><div class="metric">$'+Number(t.received_usd_today||0).toFixed(2)+'</div></div><div class="card"><div class="muted">Remaining / surplus</div><div>$'+Number(t.remaining_usd||0).toFixed(2)+' remaining · $'+Number(t.surplus_usd||0).toFixed(2)+' surplus</div></div><div class="card"><div class="muted">7-day average · streak · net PnL</div><div>$'+Number(t.rolling_7_day_average_usd||0).toFixed(2)+' · '+Number(t.days_hit_streak||0)+' day(s) · $'+Number(t.net_pnl_usd_today||0).toFixed(2)+'</div><div class="muted">Operating-cost cap $'+Number(t.max_daily_operating_cost_usd||0).toFixed(2)+'/day. Recorded payments only.</div></div>';
+ $("dailyTargetCards").innerHTML='<div class="card"><div class="muted">Daily target</div><div class="metric">$'+Number(t.daily_earnings_target_usd||10).toFixed(2)+'</div></div><div class="card"><div class="muted">Received today (USD)</div><div class="metric">$'+Number(t.received_usd_today||0).toFixed(2)+'</div></div><div class="card"><div class="muted">Remaining / surplus</div><div>$'+Number(t.remaining_usd||0).toFixed(2)+' remaining · $'+Number(t.surplus_usd||0).toFixed(2)+' surplus</div></div><div class="card"><div class="muted">7-day average · streak · net PnL</div><div>$'+Number(t.rolling_7_day_average_usd||0).toFixed(2)+' · '+Number(t.days_hit_streak||0)+' day(s) · $'+Number(t.net_pnl_usd_today||0).toFixed(2)+'</div><div class="muted">'+esc((t.zero_spend&&t.zero_spend.badge)||("Operating-cost cap $"+Number(t.max_daily_operating_cost_usd||0).toFixed(2)+"/day"))+'. Recorded payments only.</div></div>';
  $("earningCards").innerHTML=Object.keys(by).length?Object.keys(by).map(c=>'<div class="card"><div class="muted">'+esc(c)+'</div><div>Expected: <strong>'+money(by[c].expected,c)+'</strong></div><div>Pending: <strong>'+money(by[c].pending,c)+'</strong></div><div>Received: <strong>'+money(by[c].received,c)+'</strong></div></div>').join(""):'<div class="card"><div class="muted">No earnings recorded yet.</div></div>';
  $("payEarning").innerHTML='<option value="">None / standalone</option>'+r.earnings.filter(e=>["expected","pending"].includes(e.status)).map(e=>'<option value="'+e.id+'">#'+e.id+' '+esc(e.description||platformName(e.platform_id))+' ('+e.amount+' '+esc(e.currency)+')</option>').join("");
  $("earningTable").innerHTML=r.earnings.length?'<table><thead><tr><th>Type</th><th>Platform</th><th>Amount</th><th>Description</th></tr></thead><tbody>'+r.earnings.map(e=>'<tr><td><span class="tag '+(e.status==="received"?"ok":"warn")+'">'+esc(e.status)+'</span></td><td>'+esc(platformName(e.platform_id))+'</td><td>'+money(e.amount,e.currency)+'</td><td>'+esc(e.description||"")+'</td></tr>').join("")+'</tbody></table>':'<div class="empty">None.</div>';

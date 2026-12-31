@@ -1,7 +1,8 @@
 """HackerOne discovery adapter.
 
 Authenticated reads use the official Hacker API with optional HACKERONE_API_USERNAME and
-HACKERONE_API_TOKEN. Without credentials the public program directory JSON is used.
+HACKERONE_API_TOKEN. HACKERONE_API is accepted as an alias for HACKERONE_API_TOKEN.
+Without credentials the public program directory JSON is used.
 Automatic report submission is never called.
 """
 from __future__ import annotations
