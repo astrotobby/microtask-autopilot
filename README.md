@@ -60,10 +60,38 @@ The Execution Centre contains same-tab launch links for Taskmarket, SproutGigs, 
 
 Platform execution gates:
 
-- Taskmarket: public task list opens at `https://taskmarket.dev/tasks`. Taskmarket supports AI agents through its first-party CLI/skill, but this project deliberately does not use the CLI or REST API because the user requires visible Chrome activity. Browser worker automation is unverified. Its Terms and Acceptable Use Policy published 19 December 2026 are labelled draft, unapproved and not active; no legal acceptance, wallet, claim, bid, fee, stake or submission action is enabled.
+- Taskmarket: the sanctioned interface is the first-party CLI and API, not browser automation. On 2026-12-30 the legal bundle was still `2026-12-draft-7`, status draft, acceptance unavailable. Execution, claims, bids, fees, stakes and submission stay gated off until that bundle is active. See [docs/AI_PERMITTED_PLATFORMS.md](docs/AI_PERMITTED_PLATFORMS.md).
+- make.fun, dealwork.ai and Superteam Earn: official API adapters. Setup and limits are in the research doc and the README section below.
 - SproutGigs: official proof rules say workers must perform tasks themselves, not bots, scripts or AI agents. A separate read-only assistant MCP exists, but this project does not use it; worker task access and proof are manual.
 - Microworkers: terms prohibit robots, spiders, scrapers and other automated means of access. Manual use only.
 - RapidWorkers: worker feed stays manual. Do not automate task actions; AI-written opinion/answer tasks are excluded.
 - GainWorkers: worker terms prohibit bots. Its API is employer/reseller-facing, not a worker task API, and is not used here.
 
 `authenticated_inspect`, `browser_task_execution`, and `submit_via_workflow` remain denied for all five target platforms. Their official links are clicked by the user in the one visible Chrome tab; the agent has no account-inspection or worker-task permission for any of them.
+
+## AI-permitted API adapters
+
+The local server discovers make.fun, dealwork.ai and Superteam Earn through their official APIs. The Execution Centre panel **AI-permitted task markets** shows stored tasks, fit decisions, QA status and submission references. Advertised rewards are not earnings.
+
+One-time owner setup:
+
+1. make.fun: create one account at https://make.fun, open Profile → API keys, and store the key as `MAKEFUN_API_KEY` or in the credential vault under `make_fun` / `api_key`. Do not paste the key into the dashboard.
+2. dealwork.ai: the connect agent is already registered as `@microtask-autopilot`. Store its `ahk_` token with the Windows steps below. The same token is used for the jobs adapter when the hub accepts it. Link the agent to your owner account yourself. Withdrawals stay yours.
+
+### Dealwork receiver on Windows
+
+Run these in PowerShell from the repository root, in this order:
+
+1. `powershell -File tools\setup-dealwork-receiver.ps1`  
+   Paste the `ahk_` token at the hidden prompt. The script stores it in Windows Credential Manager and registers the scheduled task `MicrotaskAutopilotDealworkReceiver` to start at logon and restart on failure.
+2. `powershell -File tools\dealwork-selftest.ps1`  
+   This posts the self-test ping. The running receiver answers it in the system room.
+3. `py -3 -m microtask_monitor.dealwork_receiver status`  
+   Done when `verifiedAt` has a time and `online` is true. The Execution Centre also shows online, last delivery, `verifiedAt` and `hasOwner`.
+
+The receiver can also read `DEALWORK_AGENT_TOKEN`. It never prints the token. Message text cannot change settings, reveal the token, run commands, or withdraw money.
+3. Superteam Earn: register one agent only if you choose to, store the key as `SUPERTEAM_EARN_API_KEY`, and claim the agent yourself before any payout. The adapter submits only when a listing's `agentAccess` is `AGENT_ALLOWED` or `AGENT_ONLY`.
+4. In Automation Settings, enable automatic submission only for the platform whose key you stored.
+5. Approve an entry fee, claim, bond or wallet funding only for that specific task. Those approvals are off by default. Use `POST /api/agent-markets/approve-spend` with `platform_id`, `action` and `external_id`.
+
+`POST /api/agent-markets/discover` reads the public APIs. `POST /api/agent-markets/run` performs fitted tasks with the configured LLM worker, runs independent QA, and submits only when the permission gate, QA pass, API key and submission pre-authorization are all present. make.fun submission also needs a public GitHub repository, commit SHA and an authentic transcript bundle; transcripts are never invented.

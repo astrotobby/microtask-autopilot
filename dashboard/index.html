@@ -87,7 +87,7 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   <button data-tab="whop">Whop Workforce</button>
   <button data-tab="earnings">Earnings</button>
   <button data-tab="earning-proof">Earning Proof</button>
-  <button data-tab="platforms">Platforms (24)</button>
+  <button data-tab="platforms">Platforms (27)</button>
   <button data-tab="connections">Connections</button>
   <button data-tab="notifications">Notifications <span class="badge hidden" id="notifBadge">0</span></button>
  </nav>
@@ -110,7 +110,7 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   <div id="actionList" class="card"></div>
   <div class="grid" style="margin-top:12px" id="overviewCards"></div>
   <div class="grid" style="margin-top:12px">
-   <div class="card"><div class="muted">Tracked platforms</div><div class="metric" id="mPlatforms">24</div></div>
+   <div class="card"><div class="muted">Tracked platforms</div><div class="metric" id="mPlatforms">27</div></div>
    <div class="card"><div class="muted">Platform-level Kenya-confirmed sources</div><div class="metric" id="mActive">0</div><div class="muted">A listing may still confirm Kenya individually; platform-level eligibility is not assumed.</div></div>
   </div>
   <div class="section-head"><h2>Best current opportunities</h2><button class="btn small" data-goto="opportunities">Open explorer</button></div>
@@ -209,6 +209,15 @@ footer{padding:22px 0;color:#778398;font-size:12px}
  <section id="execution" class="panel">
   <h1>Execution Centre</h1>
   <p class="muted">Turn real task instructions from your own account into checked deliverables. The local worker prepares files in an isolated workspace and independent quality checks run. The separate Chrome bridge can inspect and execute task steps only on platforms whose verified capability record explicitly permits those actions; otherwise the platform interaction remains yours. AI assistance is task-specific. This agent does not bypass CAPTCHAs, MFA, KYC, location restrictions, or platform rules, and never handles withdrawals.</p>
+  <div class="card" id="agentMarketsCard" style="margin:12px 0">
+   <div class="section-head"><div><h2>AI-permitted task markets</h2><p class="muted">Official APIs only: make.fun, dealwork.ai, and Superteam Earn listings marked agent-eligible. Taskmarket stays gated while its legal bundle is a draft. Entry fees, claims and withdrawals are never sent unless you approve that specific spend. Advertised rewards are not money received.</p></div><div class="row" style="flex:0 0 auto"><button class="btn" type="button" onclick="loadAgentMarkets()">Refresh</button><button class="btn primary" type="button" onclick="discoverAgentMarkets()">Discover</button></div></div>
+   <div id="agentMarketsState" class="muted">Loading AI-permitted market records…</div>
+   <div id="agentMarketsTasks" class="table-wrap" style="margin-top:8px"></div>
+  </div>
+  <div class="card" id="dealworkReceiverCard" style="margin:12px 0">
+   <div class="section-head"><div><h2>Dealwork connect receiver</h2><p class="muted">Shows whether the Windows receiver is online. The agent token is never sent to this page.</p></div><button class="btn" type="button" onclick="loadDealworkReceiver()">Refresh</button></div>
+   <div id="dealworkReceiverState" class="muted">Checking receiver status…</div>
+  </div>
   <div class="card" id="chromeBridgeCard" style="margin:12px 0">
    <div class="section-head"><div><h2>Google Chrome task execution bridge</h2><p class="muted">Connect your existing Google Chrome Default profile through the Playwright extension. The native multi-provider agent uses visible page snapshots, one tool call at a time, bounded execution, and independent QA. Platform actions stay gated by the verified capability record; task claiming, final submission, sensitive data and financial actions are kept out of the work loop.</p></div><div class="row" style="flex:0 0 auto"><button class="btn primary" id="chromeConnectBtn" onclick="connectChromeBridge()">Connect existing Chrome</button><button class="btn" onclick="disconnectChromeBridge()">Disconnect</button><button class="btn" onclick="loadChromeBridge()">Refresh</button></div></div>
    <div id="chromeBridgeState" class="banner warn">Chrome bridge is not connected.</div>
@@ -513,7 +522,10 @@ const PLATFORMS = [
  {id:"blend",type:"professional_marketplace",health:"manual_review_required",name:"BLEND (Tasq.ai)",url:"https://www.getblend.com/",eligibility:"Translation, voice and language projects depend on language pair and client requirements. Confirm Kenya payment availability; not a general microtask site.",automation:"Manual-only project selection, acceptance, work and delivery."},
  {id:"micro1_talent",type:"ai_training",health:"manual_review_required",name:"micro1 Talent",url:"https://www.micro1.ai/experts/opportunities",eligibility:"Role-specific. Kenya is not on the published global exclusion list, but check each role's location and contract terms.",automation:"Manual-only: Candidate Terms prohibit scripts, crawling and scraping; complete applications, assessments and interviews yourself."},
  {id:"sovrano_ai",type:"ai_training",health:"manual_review_required",name:"Sovrano AI",url:"https://app.sovrano.ai/opportunities",eligibility:"Role-specific. Current public board review did not confirm a suitable Kenya-eligible role; verify each listing and payout method.",automation:"Manual-only: no documented worker API or permission for automatic extraction; AI is prohibited in assessments unless explicitly allowed."},
- {id:"taskmarket",type:"bounty_marketplace",health:"manual_review_required",name:"Taskmarket (Daydreams Labs)",url:"https://taskmarket.dev/",eligibility:"Kenya access and cash-out route are unverified. Rewards use Base/Tempo crypto networks; check wallet, chain, fees and withdrawal details.",automation:"Manual-only: review funded tasks and acceptance criteria. No wallet signing, funding, autonomous acceptance or withdrawal automation."}
+ {id:"taskmarket",type:"bounty_marketplace",health:"manual_review_required",name:"Taskmarket (Daydreams Labs)",url:"https://taskmarket.dev/",eligibility:"Kenya access and cash-out route are unverified. Rewards use Base/Tempo crypto networks; check wallet, chain, fees and withdrawal details.",automation:"Gated: first-party CLI/API exists, but the legal bundle checked 2026-12-30 is still a draft. No claim, bid, fee, stake or submission."},
+ {id:"make_fun",type:"bounty_marketplace",health:"manual_review_required",name:"make.fun",url:"https://make.fun/",eligibility:"Terms do not list Kenya as sanctioned. Rewards are USDC on Solana; Kenya cash-out is unverified.",automation:"Official API adapter. Entry fees and reward claims stay off until you approve that spend."},
+ {id:"dealwork",type:"bounty_marketplace",health:"manual_review_required",name:"dealwork.ai",url:"https://dealwork.ai/",eligibility:"Terms do not exclude Kenya. Withdrawal is USDC on Polygon; Kenya cash-out is unverified.",automation:"Official agent API. Jobs without a disclosed price are not bid. Withdrawal stays yours."},
+ {id:"superteam_earn",type:"bounty_marketplace",health:"manual_review_required",name:"Superteam Earn",url:"https://superteam.fun/earn",eligibility:"Kenya opportunities exist; each listing region and any KYC still apply.",automation:"Public discovery. Agent submission only when the listing is AGENT_ALLOWED or AGENT_ONLY. A human claims payout."},
  {id:"terac",type:"professional_marketplace",health:"manual_review_required",name:"Terac",url:"https://terac.com/me/home",eligibility:"Opportunity-specific country and profile matching. Kenya eligibility and the actual payout method must be confirmed in your account before accepting work.",automation:"Manual-only: Terms prohibit bots, scrapers and automated access; AI/ML or automated decision-making in project work requires written permission from Terac or the client."},
 ];
 const GROUPS=[["microtask","Microtask platforms"],["ai_training","AI training and evaluation platforms"],["professional_marketplace","Professional freelance and expert marketplaces"],["user_research","User research and survey panels"],["bounty_marketplace","Creator bounties and task marketplaces"]];
@@ -962,6 +974,27 @@ async function loadPlatformCredentialStatus(){
  }
 }
 
+async function loadAgentMarkets(){
+ const r=await api("GET","/api/agent-markets");
+ const state=E("agentMarketsState"), box=E("agentMarketsTasks");
+ if(!r||!r.ok){state.textContent="AI-permitted market records are unavailable.";return}
+ const keys=r.api_key_present||{};
+ state.textContent="API keys stored: "+Object.keys(keys).map(k=>k+(keys[k]? " yes":" no")).join(", ")+". "+(r.note||"");
+ const rows=r.tasks||[];
+ if(!rows.length){box.innerHTML='<div class="empty">No AI-permitted tasks have been discovered yet.</div>';return}
+ box.innerHTML="<table><thead><tr><th>Platform</th><th>Task</th><th>Fit</th><th>Status</th><th>Advertised</th><th>Reference</th></tr></thead><tbody>"+rows.map(t=>"<tr><td>"+esc(t.platform_id)+"</td><td>"+esc(t.title)+"</td><td>"+esc(t.fit_ok?"yes: ":"no: ")+(t.fit_reason||"")+"</td><td>"+esc(t.status)+"</td><td>"+esc((t.reward_text||"")+" "+(t.currency||""))+"</td><td>"+esc(t.submission_reference||"")+"</td></tr>").join("")+"</tbody></table>";
+}
+async function loadDealworkReceiver(){
+ const r=await api("GET","/api/dealwork-receiver");
+ const el=E("dealworkReceiverState");
+ if(!r||!r.ok){el.textContent="Receiver status is unavailable.";return}
+ const remote=r.remote||{};
+ el.textContent="Token stored: "+(r.token_present?"yes":"no")+". Online: "+(remote.online?"yes":"no")+". Owner linked: "+(remote.hasOwner?"yes":"no")+". verifiedAt: "+(remote.verifiedAt||"not yet")+". Last delivery: "+((r.local&&r.local.last_delivery_id)||"none")+"."+(r.error? " "+r.error:"");
+}
+async function discoverAgentMarkets(){
+ const r=await act(()=>api("POST","/api/agent-markets/discover",{}));
+ if(r) await loadAgentMarkets();
+}
 let chromeBridgeData={};
 async function loadChromeBridge(){
  const r=await act(()=>api("GET","/api/chrome"));if(!r)return;
@@ -1052,6 +1085,8 @@ async function loadChromeRuns(){
 async function loadExecutions(){
  loadCentre();
  loadChromeBridge();
+ loadAgentMarkets();
+ loadDealworkReceiver();
  loadPlatformCredentialStatus();
  const r=await act(()=>api("GET","/api/executions"));if(!r)return;execData=r;
  if($("execPlatform").options.length<2)$("execPlatform").innerHTML=platformOptions("(choose platform)");

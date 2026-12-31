@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-27",
+  "updated_at": "2026-12-30",
   "note": "User-confirmed browser sessions are recorded separately from API verification and from permission to automate platform actions.",
   "platforms": {
     "clickworker": {
@@ -145,6 +145,24 @@
       "authenticated_manual_review": "yes",
       "automation_permitted": "none",
       "health": "manual_review_required"
+    },
+    "make_fun": {
+      "public_discovery": "official_public_api",
+      "authenticated_manual_review": "owner_api_key",
+      "automation_permitted": "official_api_with_money_out_gated",
+      "health": "adapter_ready_needs_owner_key"
+    },
+    "dealwork": {
+      "public_discovery": "official_public_api",
+      "authenticated_manual_review": "owner_api_key",
+      "automation_permitted": "official_api_withdrawal_human_only",
+      "health": "adapter_ready_needs_owner_key"
+    },
+    "superteam_earn": {
+      "public_discovery": "official_public_api",
+      "authenticated_manual_review": "owner_api_key",
+      "automation_permitted": "agent_submission_only_on_agent_eligible_listings",
+      "health": "discovery_ready_submission_listing_gated"
     }
   }
 }

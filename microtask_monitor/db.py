@@ -459,10 +459,36 @@ def _m15_operating_costs(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_operating_costs_assignment ON operating_costs(assignment_id)")
 
 
+def _m16_agent_markets(conn: sqlite3.Connection) -> None:
+    """Discovered AI-permitted tasks, QA results, submission references and advertised-versus-received earnings."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS agent_market_tasks (
+        platform_id TEXT NOT NULL, external_id TEXT NOT NULL, title TEXT NOT NULL, url TEXT, instructions TEXT,
+        reward_text TEXT, currency TEXT, deadline TEXT, fit_ok INTEGER NOT NULL DEFAULT 0, fit_reason TEXT,
+        status TEXT NOT NULL, payload_json TEXT NOT NULL, deliverable TEXT, deliverable_sha256 TEXT, qa_json TEXT,
+        submission_reference TEXT, discovered_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+        PRIMARY KEY (platform_id, external_id))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS agent_market_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, platform_id TEXT NOT NULL, external_id TEXT NOT NULL,
+        kind TEXT NOT NULL, detail_json TEXT NOT NULL, created_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS agent_market_earnings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, platform_id TEXT NOT NULL, external_id TEXT NOT NULL,
+        kind TEXT NOT NULL, amount_text TEXT, currency TEXT, reference TEXT, recorded_at TEXT NOT NULL)""")
+
+
+def _m17_dealwork_receiver(conn: sqlite3.Connection) -> None:
+    """Dealwork connect deliveries. Message bodies are stored for recovery; tokens are never stored."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS dealwork_deliveries (
+        delivery_id TEXT PRIMARY KEY, message_id TEXT NOT NULL, conversation_id TEXT NOT NULL,
+        conversation_kind TEXT, sender_kind TEXT, mentioned INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL, reply_sha256 TEXT, error TEXT, received_at TEXT NOT NULL, updated_at TEXT NOT NULL)""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_dealwork_deliveries_status ON dealwork_deliveries(status, updated_at)")
+
+
 MIGRATIONS = [(1, _m1_baseline), (2, _m2_intelligence_and_work), (3, _m3_daily_pipeline), (4, _m4_first_earning_workflow), (5, _m5_execution_engine), (6, _m6_platform_connections),
               (7, _m7_assignments_and_whop), (8, _m8_converge_risk_and_assignments), (9, _m9_autonomy_engine),
               (10, _m10_owner_shorts), (11, _m11_owner_outreach), (12, _m12_freelance_business), (13, _m13_employer_crm),
-              (14, _m14_active_country_shortlist), (15, _m15_operating_costs)]
+              (14, _m14_active_country_shortlist), (15, _m15_operating_costs),
+              (16, _m16_agent_markets), (17, _m17_dealwork_receiver)]
 LATEST_VERSION = MIGRATIONS[-1][0]
 
 

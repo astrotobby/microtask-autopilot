@@ -33,9 +33,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 try:
-    from microtask_monitor import connections as cx, control, daily, db, discovery, execution as ex, notify, orchestrator, permissions, submission
+    from microtask_monitor import agent_earn, connections as cx, control, daily, db, discovery, execution as ex, notify, orchestrator, permissions, submission
 except ImportError:  # pragma: no cover
-    import connections as cx, control, daily, db, discovery, execution as ex, notify, orchestrator, permissions, submission
+    import agent_earn, connections as cx, control, daily, db, discovery, execution as ex, notify, orchestrator, permissions, submission
 
 LOG = logging.getLogger("microtask_autopilot.scheduler")
 TICK_SECONDS = 30
@@ -146,6 +146,7 @@ class Scheduler:
         return [Job("report_sync", 900, lambda s, c, n: s.sync_fn() if s.sync_fn else "no sync function in this process"),
                 Job("maintenance", 600, _maintenance),
                 Job("discovery", 300, _discovery),
+                Job("agent_markets", 900, _agent_markets),
                 Job("daily_analysis", 600, _daily, due=lambda c, n: daily.due_today(c, n)),
                 Job("stale_check", 21600, lambda s, c, n: discovery.stale_check(c, n)),
                 Job("connection_health", 21600, _connection_health),
@@ -373,6 +374,14 @@ def _maintenance(s: Scheduler, conn, now: datetime) -> str:
     reminders.notify_due(conn, now)
     actions.persist_today(conn, now)
     return "ok"
+
+
+def _agent_markets(s: Scheduler, conn, now: datetime) -> dict[str, Any]:
+    """Official-API cycle for AI-permitted platforms. Spend stays off unless the owner approved that action."""
+    if control.is_stopped(conn):
+        return {"skipped": "global stop"}
+    result = agent_earn.discover(conn)
+    return {"found": result.get("found"), "fit": result.get("fit"), "errors": result.get("errors")}
 
 
 def _discovery(s: Scheduler, conn, now: datetime) -> dict[str, Any]:

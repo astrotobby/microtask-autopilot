@@ -28,16 +28,17 @@ class CapabilityRecordTests(unittest.TestCase):
             self.assertTrue(rec["levels"])
             self.assertTrue(set(rec["levels"]) <= set(policy.LEVELS), pid)
 
-    def test_only_whop_permits_official_api_submission_of_completed_work(self):
+    def test_only_verified_official_apis_permit_submission_of_completed_work(self):
+        api_delivery = {"whop_workforce", "make_fun", "dealwork", "superteam_earn"}
         for pid, rec in CAPS.items():
             self.assertEqual(rec["application_submission"], "human_only", pid)
-            if pid == "whop_workforce":
+            if pid in api_delivery:
                 self.assertEqual(rec["evidence_submission"], "automation_permitted", pid)
-                self.assertEqual(rec["permitted_automation"], ["api_read"], pid)
                 self.assertIn("automated_submission", rec["execution"])
             else:
                 self.assertEqual(rec["evidence_submission"], "human_only", pid)
             self.assertIn("automated_application_submission", rec["prohibited_automation"], pid)
+        self.assertEqual(CAPS["whop_workforce"]["permitted_automation"], ["api_read"])
 
     def test_unverified_policies_are_not_claimed_as_verified(self):
         # Worker-facing terms could not be read for these: they must stay unverified.
@@ -136,12 +137,13 @@ class EnforcementTests(unittest.TestCase):
         prohibited["x"]["levels"].append("AUTOMATION_PROHIBITED")
         self.assertFalse(policy.check_action("x", "auto_submit_application", caps=prohibited, user_authorized=True).allowed)
 
-    def test_only_opentrain_may_use_public_discovery_and_api_read(self):
+    def test_only_documented_public_apis_may_use_public_discovery_and_api_read(self):
         allowed_discovery = [p for p in ALL_IDS if policy.check_action(p, "public_discovery").allowed]
         allowed_api = [p for p in ALL_IDS if policy.check_action(p, "api_read").allowed]
-        self.assertEqual(allowed_discovery, ["opentrain_ai"])
+        self.assertEqual(sorted(allowed_discovery), ["dealwork", "make_fun", "opentrain_ai", "superteam_earn"])
         # OpenTrain: public jobs API. Whop: documented API with the owner's own OAuth authorization (read scope only).
-        self.assertEqual(sorted(allowed_api), ["opentrain_ai", "whop_workforce"])
+        # make.fun, dealwork and Superteam Earn: official public listing APIs checked 2026-12-30.
+        self.assertEqual(sorted(allowed_api), ["dealwork", "make_fun", "opentrain_ai", "superteam_earn", "whop_workforce"])
 
     def test_restricted_platforms_cannot_be_discovered_or_read_by_api(self):
         for pid in ("microworkers", "sproutgigs", "gainworkers", "reworkio"):
@@ -201,9 +203,9 @@ class AdapterEnforcementTests(unittest.TestCase):
 class PersistenceTests(unittest.TestCase):
     def test_capabilities_are_mirrored_into_the_database(self):
         with tempfile.TemporaryDirectory() as tmp, db.session(Path(tmp) / "a.sqlite3") as conn:
-            self.assertEqual(policy.sync_to_db(conn), 24)
-            self.assertEqual(policy.sync_to_db(conn), 24)         # idempotent
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM platform_capabilities").fetchone()[0], 24)
+            self.assertEqual(policy.sync_to_db(conn), 27)
+            self.assertEqual(policy.sync_to_db(conn), 27)         # idempotent
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM platform_capabilities").fetchone()[0], 27)
             self.assertIsNone(conn.execute("SELECT 1 FROM platform_capabilities WHERE platform_id='mindrift'").fetchone())
             self.assertIsNotNone(conn.execute("SELECT 1 FROM platform_capabilities WHERE platform_id='opentrain_ai'").fetchone())
 
