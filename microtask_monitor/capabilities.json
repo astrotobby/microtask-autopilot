@@ -2278,6 +2278,258 @@
       ],
       "official_url": "https://superteam.fun/api/agents",
       "official_domain": "superteam.fun"
+    },
+    {
+      "platform_id": "hackerone",
+      "name": "HackerOne",
+      "levels": [
+        "PUBLIC_DISCOVERY_ALLOWED",
+        "DOCUMENTED_API_ALLOWED"
+      ],
+      "public_discovery": "official_public_api",
+      "documented_api": {
+        "available": true,
+        "url": "https://api.hackerone.com/getting-started-hacker-api/",
+        "scope": "Read-only program discovery; submission stays human-only"
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [
+        "opportunity_discovery",
+        "api_read"
+      ],
+      "prohibited_automation": [
+        "automatic_submission",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "fabricated_evidence_or_identity",
+        "multiple_accounts",
+        "out_of_scope_testing",
+        "high_volume_low_signal_reports",
+        "automated_application_submission"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "Program and account payout check required"
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Bounty payout is program-specific; Kenya cash-out unverified"
+      },
+      "last_policy_verified": "2026-12-31",
+      "policy_urls": [
+        "https://www.hackerone.com/policies/code-of-conduct",
+        "https://api.hackerone.com/getting-started-hacker-api/"
+      ],
+      "notes": "HackerOne permits and encourages the responsible use of AI tools throughout the research workflow. Community Members remain fully responsible for any submissions. Hackbots must not operate in a fully autonomous manner.",
+      "review": {
+        "reviewed_on": "2026-12-31",
+        "public_listing_interface": "Official API or public catalog, read-only",
+        "automation_clause": "HackerOne permits and encourages the responsible use of AI tools throughout the research workflow. Community Members remain fully responsible for any submissions. Hackbots must not operate in a fully autonomous manner.",
+        "terms_read": [
+          "https://www.hackerone.com/policies/code-of-conduct",
+          "https://api.hackerone.com/getting-started-hacker-api/"
+        ],
+        "not_read_or_unavailable": [
+          "The owner's live researcher account, KYC and payout method have not been checked."
+        ],
+        "findings": [
+          "HackerOne permits and encourages the responsible use of AI tools throughout the research workflow. Community Members remain fully responsible for any submissions. Hackbots must not operate in a fully autonomous manner."
+        ]
+      },
+      "execution": {
+        "verified_on": "2026-12-31",
+        "discovery": "Official read-only discovery",
+        "instructions_retrieval": "Program policy and scope from the official interface",
+        "ai_assistance": {
+          "status": "human_accountable_research_only",
+          "note": "HackerOne permits and encourages the responsible use of AI tools throughout the research workflow. Community Members remain fully responsible for any submissions. Hackbots must not operate in a fully autonomous manner."
+        },
+        "automated_discovery_of_task_instructions": true,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Validate findings yourself",
+          "Prepare a reproducible PoC",
+          "Submit only after human review"
+        ]
+      },
+      "access_class": "official_api_permitted",
+      "access_note": "Official read-only discovery. Account submission stays with you.",
+      "api_account_access": [
+        "own_submissions"
+      ],
+      "official_url": "https://www.hackerone.com/policies/code-of-conduct",
+      "official_domain": "www.hackerone.com"
+    },
+    {
+      "platform_id": "bugcrowd",
+      "name": "Bugcrowd",
+      "levels": [
+        "PUBLIC_DISCOVERY_ALLOWED",
+        "DOCUMENTED_API_ALLOWED"
+      ],
+      "public_discovery": "official_public_api",
+      "documented_api": {
+        "available": true,
+        "url": "https://docs.bugcrowd.com/hacker-api/getting-started/",
+        "scope": "Read-only program discovery; submission stays human-only"
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [
+        "opportunity_discovery",
+        "api_read"
+      ],
+      "prohibited_automation": [
+        "automatic_submission",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "fabricated_evidence_or_identity",
+        "multiple_accounts",
+        "out_of_scope_testing",
+        "submission_farming",
+        "automated_application_submission"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "Identity verification required for managed bounty submissions"
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Bounty payout is program-specific; Kenya cash-out unverified"
+      },
+      "last_policy_verified": "2026-12-31",
+      "policy_urls": [
+        "https://docs.bugcrowd.com/researchers/onboarding/ai-privacy-security/",
+        "https://docs.bugcrowd.com/hacker-api/getting-started/"
+      ],
+      "notes": "Researchers must manually verify the accuracy and reproducibility of any findings assisted by GenAI. Automated or unverified outputs are not accepted as valid submissions.",
+      "review": {
+        "reviewed_on": "2026-12-31",
+        "public_listing_interface": "Official API or public catalog, read-only",
+        "automation_clause": "Researchers must manually verify the accuracy and reproducibility of any findings assisted by GenAI. Automated or unverified outputs are not accepted as valid submissions.",
+        "terms_read": [
+          "https://docs.bugcrowd.com/researchers/onboarding/ai-privacy-security/",
+          "https://docs.bugcrowd.com/hacker-api/getting-started/"
+        ],
+        "not_read_or_unavailable": [
+          "The owner's live researcher account, KYC and payout method have not been checked."
+        ],
+        "findings": [
+          "Researchers must manually verify the accuracy and reproducibility of any findings assisted by GenAI. Automated or unverified outputs are not accepted as valid submissions."
+        ]
+      },
+      "execution": {
+        "verified_on": "2026-12-31",
+        "discovery": "Official read-only discovery",
+        "instructions_retrieval": "Program policy and scope from the official interface",
+        "ai_assistance": {
+          "status": "human_accountable_research_only",
+          "note": "Researchers must manually verify the accuracy and reproducibility of any findings assisted by GenAI. Automated or unverified outputs are not accepted as valid submissions."
+        },
+        "automated_discovery_of_task_instructions": true,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Validate findings yourself",
+          "Prepare a reproducible PoC",
+          "Submit only after human review"
+        ]
+      },
+      "access_class": "official_api_permitted",
+      "access_note": "Official read-only discovery. Account submission stays with you.",
+      "api_account_access": [
+        "own_submissions"
+      ],
+      "official_url": "https://docs.bugcrowd.com/researchers/onboarding/ai-privacy-security/",
+      "official_domain": "docs.bugcrowd.com"
+    },
+    {
+      "platform_id": "immunefi",
+      "name": "Immunefi",
+      "levels": [
+        "PUBLIC_DISCOVERY_ALLOWED"
+      ],
+      "public_discovery": "official_public_api",
+      "documented_api": {
+        "available": true,
+        "url": "https://immunefi.com/public-api/bounties.json",
+        "scope": "Read-only program discovery; submission stays human-only"
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [
+        "opportunity_discovery"
+      ],
+      "prohibited_automation": [
+        "automatic_submission",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "fabricated_evidence_or_identity",
+        "multiple_accounts",
+        "out_of_scope_testing",
+        "ai_generated_or_scanner_reports",
+        "live_mainnet_or_public_testnet_testing",
+        "automated_application_submission"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "KYC may be required for payment"
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "Bounty payout is program-specific; Kenya cash-out unverified"
+      },
+      "last_policy_verified": "2026-12-31",
+      "policy_urls": [
+        "https://immunefi.com/rules/",
+        "https://immunefi.com/public-api/bounties.json"
+      ],
+      "notes": "Submitting AI-generated/automated scanner bug reports that lack the required information regarding the vulnerability's impact on the reported asset is prohibited. Any testing with mainnet or public testnet contracts is grounds for an immediate and permanent ban.",
+      "review": {
+        "reviewed_on": "2026-12-31",
+        "public_listing_interface": "Official API or public catalog, read-only",
+        "automation_clause": "Submitting AI-generated/automated scanner bug reports that lack the required information regarding the vulnerability's impact on the reported asset is prohibited. Any testing with mainnet or public testnet contracts is grounds for an immediate and permanent ban.",
+        "terms_read": [
+          "https://immunefi.com/rules/",
+          "https://immunefi.com/public-api/bounties.json"
+        ],
+        "not_read_or_unavailable": [
+          "The owner's live researcher account, KYC and payout method have not been checked."
+        ],
+        "findings": [
+          "Submitting AI-generated/automated scanner bug reports that lack the required information regarding the vulnerability's impact on the reported asset is prohibited. Any testing with mainnet or public testnet contracts is grounds for an immediate and permanent ban."
+        ]
+      },
+      "execution": {
+        "verified_on": "2026-12-31",
+        "discovery": "Official read-only discovery",
+        "instructions_retrieval": "Program policy and scope from the official interface",
+        "ai_assistance": {
+          "status": "human_accountable_research_only",
+          "note": "Submitting AI-generated/automated scanner bug reports that lack the required information regarding the vulnerability's impact on the reported asset is prohibited. Any testing with mainnet or public testnet contracts is grounds for an immediate and permanent ban."
+        },
+        "automated_discovery_of_task_instructions": true,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Validate findings yourself",
+          "Prepare a reproducible PoC",
+          "Submit only after human review"
+        ]
+      },
+      "access_class": "official_api_permitted",
+      "access_note": "Official read-only discovery. Account submission stays with you.",
+      "api_account_access": [],
+      "official_url": "https://immunefi.com/rules/",
+      "official_domain": "immunefi.com"
     }
   ]
 }

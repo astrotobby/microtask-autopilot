@@ -17,18 +17,18 @@ MICROTASK = {"clickworker", "microworkers", "rapidworkers", "sproutgigs", "gainw
 AI_TRAINING = {"handshake_ai", "opentrain_ai", "telus_digital_ai", "crowdgen", "neevo", "micro1_talent", "sovrano_ai"}
 PROFESSIONAL = {"braintrust", "reworkio", "blend", "terac"}
 USER_RESEARCH = {"user_interviews", "paidviewpoint", "swagbucks"}
-BOUNTY = {"whop_workforce", "taskmarket", "make_fun", "dealwork", "superteam_earn"}
+BOUNTY = {"whop_workforce", "taskmarket", "make_fun", "dealwork", "superteam_earn", "hackerone", "bugcrowd", "immunefi"}
 
 
 class ClassificationTests(unittest.TestCase):
-    def test_all_twenty_seven_platforms_are_classified_into_five_groups(self):
-        self.assertEqual(len(PLATFORMS), 27)
+    def test_all_thirty_platforms_are_classified_into_five_groups(self):
+        self.assertEqual(len(PLATFORMS), 30)
         for ids, kind in ((MICROTASK, "microtask"), (AI_TRAINING, "ai_training"),
                           (PROFESSIONAL, "professional_marketplace"), (USER_RESEARCH, "user_research"),
                           (BOUNTY, "bounty_marketplace")):
             for pid in ids:
                 self.assertEqual(BY_ID[pid]["platform_type"], kind, pid)
-        self.assertEqual(len(MICROTASK | AI_TRAINING | PROFESSIONAL | USER_RESEARCH | BOUNTY), 27)
+        self.assertEqual(len(MICROTASK | AI_TRAINING | PROFESSIONAL | USER_RESEARCH | BOUNTY), 30)
 
     def test_new_worker_platforms_are_registered_without_claiming_connection(self):
         self.assertEqual(BY_ID["hitworkers"]["platform_type"], "microtask")
@@ -57,7 +57,7 @@ class ClassificationTests(unittest.TestCase):
 
     def test_only_documented_read_only_automation_is_permitted(self):
         automated = {pid for pid, m in INTEGRATIONS.items() if m["automation_permitted"] != "none"}
-        self.assertEqual(automated, {"opentrain_ai", "whop_workforce", "make_fun", "dealwork", "superteam_earn"})
+        self.assertEqual(automated, {"opentrain_ai", "whop_workforce", "make_fun", "dealwork", "superteam_earn", "hackerone", "bugcrowd", "immunefi"})
         self.assertEqual(INTEGRATIONS["whop_workforce"]["automation_permitted"], "read_only_official_api_with_user_oauth")
         self.assertEqual(INTEGRATIONS["opentrain_ai"]["automation_permitted"], "read_only_public_job_listing")
 
@@ -115,7 +115,7 @@ class ReportIntegrationTests(unittest.TestCase):
         self.assertEqual(health["reworkio"]["status"], "manual_review_required")
         self.assertEqual(health["reworkio"]["platform_type"], "professional_marketplace")
         self.assertEqual(len(items), 1)
-        self.assertEqual(len(health), 27)
+        self.assertEqual(len(health), 30)
         self.assertFalse({"oneforma", "atlas_capture", "alignerr", "afterquery", "usertesting", "prolific", "mindrift"} & set(health))
 
     def test_whop_uses_authorized_adapter_and_not_manual_import(self):
@@ -148,7 +148,7 @@ class ReportIntegrationTests(unittest.TestCase):
                   "medium_review_count": 0, "important_note": "Verify."}
         page = scan_feeds.render_html(report)
         self.assertIn("Integration health", page)
-        self.assertIn("27-platform", page)
+        self.assertIn("30-platform", page)
         self.assertIn("REWORKIO", page)
         self.assertIn("Job &lt;b&gt;1&lt;/b&gt;", page)
         self.assertNotIn("<b>1</b>", page)
@@ -178,8 +178,8 @@ class ReportIntegrationTests(unittest.TestCase):
 
 
 class DashboardDisplayTests(unittest.TestCase):
-    def test_twenty_seven_platforms_in_five_groups_with_independent_eligibility_and_health(self):
-        self.assertIn("Platforms (27)", DASH)
+    def test_thirty_platforms_in_five_groups_with_independent_eligibility_and_health(self):
+        self.assertIn("Platforms (30)", DASH)
         for pid in BY_ID:
             self.assertIn(f'id:"{pid}"', DASH)
         for title in ("Microtask platforms", "AI training and evaluation platforms",

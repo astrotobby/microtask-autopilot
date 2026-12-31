@@ -1,5 +1,5 @@
 """Milestone 1, the Platform Access & Execution Engine: capability profiles and evidence, the four-part gate, the standard
-adapter interface for all 27 active platforms, email discovery (.eml folder and a read-only inbox), the eight categories and
+adapter interface for all 30 active platforms, email discovery (.eml folder and a read-only inbox), the eight categories and
 ranking preferences, the research worker, submission outcomes A/B/C, public states, ledger fields, endpoints and the
 dashboard.
 
@@ -55,9 +55,9 @@ def grant(pid="opentrain_ai", capability="ai_execution", **kw):
 
 # --------------------------------------------------------------------------------------------- capabilities and evidence
 class CapabilityTests(Base):
-    def test_all_27_active_platforms_have_eleven_capabilities_in_three_states(self):
+    def test_all_30_active_platforms_have_eleven_capabilities_in_three_states(self):
         profiles = capmod.all_profiles()
-        self.assertEqual(len(profiles), 27)
+        self.assertEqual(len(profiles), 30)
         for p in profiles:
             self.assertEqual(tuple(p["capabilities"]), capmod.CAPABILITIES)
             self.assertTrue(set(p["capabilities"].values()) <= set(capmod.STATES), p["platform_id"])
@@ -70,7 +70,7 @@ class CapabilityTests(Base):
             if p["platform_id"] in allowed:
                 self.assertEqual(p["capabilities"]["automatic_submission"], "allowed", p["platform_id"])
                 self.assertEqual(p["submission_mode"], "automatic", p["platform_id"])
-            elif p["platform_id"] == "sproutgigs":
+            elif p["platform_id"] in {"sproutgigs", "hackerone", "bugcrowd", "immunefi"}:
                 self.assertEqual(p["capabilities"]["automatic_submission"], "prohibited")
                 self.assertEqual(p["submission_mode"], "prohibited")
             else:
@@ -123,15 +123,19 @@ class EvidenceTests(Base):
 
     def test_shipped_evidence_file_records_verified_dated_entries(self):
         entries = permissions.load_evidence()
-        self.assertEqual(len(entries), 10)
+        self.assertEqual(len(entries), 19)
         allowed = {(e["platform_id"], e["capability"]) for e in entries if e.get("state") == "allowed"}
         prohibited = {(e["platform_id"], e["capability"]) for e in entries if e.get("state") == "prohibited"}
         self.assertEqual(allowed, {("opentrain_ai", "public_discovery"), ("whop_workforce", "public_discovery"),
-                                   ("taskmarket", "public_discovery")})
+                                   ("taskmarket", "public_discovery"), ("hackerone", "public_discovery"),
+                                   ("hackerone", "authenticated_monitoring"), ("bugcrowd", "public_discovery"),
+                                   ("bugcrowd", "authenticated_monitoring"), ("immunefi", "public_discovery")})
         self.assertEqual(prohibited, {("clickworker", "ai_execution"), ("sproutgigs", "ai_execution"),
                                       ("sproutgigs", "automatic_submission"), ("microworkers", "authenticated_monitoring"),
                                       ("crowdgen", "ai_execution"), ("oneforma", "ai_execution"),
-                                      ("alignerr", "public_discovery")})
+                                      ("alignerr", "public_discovery"), ("hackerone", "automatic_submission"),
+                                      ("bugcrowd", "automatic_submission"), ("immunefi", "ai_execution"),
+                                      ("immunefi", "automatic_submission")})
         for e in entries:
             self.assertEqual(e["verified_at"], "2026-12-31")
             self.assertEqual(e["expires_at"], "2027-03-31")
@@ -149,9 +153,9 @@ class AdapterTests(Base):
     METHODS = ("get_platform_info", "check_connection", "discover_opportunities", "retrieve_opportunity", "classify_opportunity", "prepare_task",
                "execute_task", "verify_result", "prepare_submission", "submit_result", "retrieve_earnings")
 
-    def test_all_27_active_platforms_have_the_standard_interface(self):
+    def test_all_30_active_platforms_have_the_standard_interface(self):
         ads = pa.all_adapters(self.conn)
-        self.assertEqual(len(ads), 27)
+        self.assertEqual(len(ads), 30)
         for ad in ads:
             for m in self.METHODS:
                 self.assertTrue(callable(getattr(ad, m)), f"{ad.platform_id}.{m}")
@@ -167,16 +171,17 @@ class AdapterTests(Base):
         with self.assertRaises(policy.PermissionDenied):
             pa.adapter(self.conn, "made_up_platform")
 
-    def test_control_centre_lists_27_from_real_records(self):
+    def test_control_centre_lists_30_from_real_records(self):
         rows = pa.control_centre(self.conn)
-        self.assertEqual(len(rows), 27)
+        self.assertEqual(len(rows), 30)
         modes = {r["platform_id"]: r["submission_mode"] for r in rows}
         self.assertEqual(modes["whop_workforce"], "automatic")
         automatic = {"whop_workforce", "make_fun", "dealwork", "superteam_earn"}
         self.assertTrue(all(mode == "automatic" for pid, mode in modes.items() if pid in automatic))
-        self.assertEqual(modes["sproutgigs"], "prohibited")
+        prohibited = {"sproutgigs", "hackerone", "bugcrowd", "immunefi"}
+        self.assertTrue(all(modes[pid] == "prohibited" for pid in prohibited))
         self.assertTrue(all(mode == "human_required" for pid, mode in modes.items()
-                            if pid not in automatic and pid != "sproutgigs"))
+                            if pid not in automatic and pid not in prohibited))
 
     def _import(self, pid, **row):
         from microtask_monitor import discovery
@@ -435,7 +440,7 @@ class StateLedgerApiTests(Base):
     def test_endpoints(self):
         ed.import_messages(self.conn, ed.EmlFolder(SAMPLES).fetch(), "eml_folder")
         r = engine_api.route(None, self.conn, "GET", ["capabilities"], {}, {})
-        self.assertEqual(len(r["platforms"]), 27)
+        self.assertEqual(len(r["platforms"]), 30)
         r = engine_api.route(None, self.conn, "GET", ["opportunities"], {}, {})
         self.assertEqual(len(r["opportunities"]), 2)
         self.assertEqual(sum(c["count"] for c in r["category_counts"]), 2)

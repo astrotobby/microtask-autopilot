@@ -11,7 +11,7 @@ EXPECTED = {"clickworker", "microworkers", "rapidworkers", "sproutgigs", "handsh
 NEW_FOUR = {"opentrain_ai", "gainworkers", "reworkio"}
 NEW_FIVE = {"user_interviews", "paidviewpoint", "whop_workforce"}
 NEW_EIGHT = {"telus_digital_ai", "crowdgen", "hivemicro", "timebucks", "hitworkers", "neevo", "swagbucks", "blend"}
-ALL_TWENTY_FOUR = EXPECTED | NEW_FOUR | NEW_FIVE | NEW_EIGHT | {"micro1_talent", "sovrano_ai", "taskmarket", "terac", "make_fun", "dealwork", "superteam_earn"}
+ALL_TWENTY_FOUR = EXPECTED | NEW_FOUR | NEW_FIVE | NEW_EIGHT | {"micro1_talent", "sovrano_ai", "taskmarket", "terac", "make_fun", "dealwork", "superteam_earn", "hackerone", "bugcrowd", "immunefi"}
 
 
 class PlatformRegistryTests(unittest.TestCase):
@@ -23,9 +23,9 @@ class PlatformRegistryTests(unittest.TestCase):
     def test_original_six_platforms_are_preserved(self):
         self.assertTrue(EXPECTED.issubset({p["id"] for p in self.platforms}))
 
-    def test_registry_contains_all_twenty_seven_platforms(self):
+    def test_registry_contains_all_thirty_platforms(self):
         self.assertEqual({p["id"] for p in self.platforms}, ALL_TWENTY_FOUR)
-        self.assertEqual(len(self.platforms), 27)
+        self.assertEqual(len(self.platforms), 30)
 
     def test_terac_is_registered_manual_only_under_current_terms(self):
         terac = next(p for p in self.platforms if p["id"] == "terac")

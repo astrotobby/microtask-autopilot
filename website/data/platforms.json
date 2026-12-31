@@ -1,6 +1,6 @@
 {
   "updated_at": "2026-12-31",
-  "platform_count": 27,
+  "platform_count": 30,
   "automated_public_discovery_sources": 1,
   "fully_autonomous_earning_sources": 0,
   "platforms": [
@@ -273,6 +273,36 @@
       "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual review required",
       "review_date": "2026-12-30"
+    },
+    {
+      "id": "hackerone",
+      "name": "HackerOne",
+      "type": "bounty_marketplace",
+      "official_url": "https://hackerone.com/directory/programs",
+      "kenya_status": "Unverified",
+      "discovery": "Manual review only — no automated task discovery",
+      "tracking_status": "Manual review required",
+      "review_date": "2026-12-31"
+    },
+    {
+      "id": "bugcrowd",
+      "name": "Bugcrowd",
+      "type": "bounty_marketplace",
+      "official_url": "https://bugcrowd.com/engagements",
+      "kenya_status": "Unverified",
+      "discovery": "Manual review only — no automated task discovery",
+      "tracking_status": "Manual review required",
+      "review_date": "2026-12-31"
+    },
+    {
+      "id": "immunefi",
+      "name": "Immunefi",
+      "type": "bounty_marketplace",
+      "official_url": "https://immunefi.com/bug-bounty/",
+      "kenya_status": "Unverified",
+      "discovery": "Manual review only — no automated task discovery",
+      "tracking_status": "Manual review required",
+      "review_date": "2026-12-31"
     }
   ]
 }

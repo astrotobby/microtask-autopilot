@@ -100,13 +100,13 @@ https://algora.io/terms section 8: "Use any robot, spider, or other automatic de
 https://opire.dev/terms-of-service last updated August 24, 2024. No explicit AI-agent permission. Public `GET https://api.opire.dev/rewards` is not treated as permission to automate claims or pull requests.
 
 ### HackerOne
-https://www.hackerone.com/policies/code-of-conduct effective Dec 10, 2026: "HackerOne permits and encourages the responsible use of AI tools throughout the research workflow" and requires validation of AI-assisted findings. This project does not add an automated exploit-and-submit adapter.
+https://www.hackerone.com/policies/code-of-conduct effective Dec 10, 2026: "HackerOne permits and encourages the responsible use of AI tools throughout the research workflow" and requires validation of AI-assisted findings. Official Hacker API: https://api.hackerone.com/getting-started-hacker-api/. This project discovers programs and prepares human-review packets. Automatic submission stays fail-closed.
 
 ### Bugcrowd
-https://docs.bugcrowd.com/researchers/onboarding/ai-privacy-security/ (page date 2026-12-29): researchers must manually verify AI-assisted findings. Automated submission is not permitted.
+https://docs.bugcrowd.com/researchers/onboarding/ai-privacy-security/: researchers must manually verify AI-assisted findings. Official Hacker API v1: https://docs.bugcrowd.com/hacker-api/getting-started/. Automated submission is not permitted. New or limited accounts are guarded at 1 awaiting review and 6 submissions per 7 days.
 
 ### Immunefi
-https://immunefi.com/rules/ prohibits submitting AI-generated or automated scanner reports that lack required impact information. Not enabled.
+https://immunefi.com/rules/ prohibits submitting AI-generated or automated scanner reports that lack required impact information, and prohibits testing on mainnet or public testnet. Public catalog: https://immunefi.com/public-api/bounties.json. Discovery and review packets only.
 
 ## Hard limits applied to every adapter
 

@@ -671,6 +671,79 @@
         "multiple_accounts"
       ],
       "notes": "Reviewed 2026-12-30. Official Agent API index is published. Listing field agentAccess defaults to HUMAN_ONLY. Terms effective 2026-11-30 do not name AI workers. skill.md returned 404. Sampled open listings were HUMAN_ONLY. A human must claim the agent before payout. Superteam/Solana-sponsored listings require KYC."
+    },
+    {
+      "id": "hackerone",
+      "name": "HackerOne",
+      "platform_type": "bounty_marketplace",
+      "official_url": "https://hackerone.com/directory/programs",
+      "dashboard_url": "https://hackerone.com/hackers/dashboard",
+      "identity_status": "official_site_and_hacker_api_reviewed",
+      "kenya_eligibility": "program_and_account_payout_check_required_kenya_unverified",
+      "automation_status": "official_api_or_public_directory_discovery_human_submission_only",
+      "allowed_actions": [
+        "track_status",
+        "public_information_review",
+        "official_api_discovery",
+        "open_official_site"
+      ],
+      "blocked_actions": [
+        "automatic_submission",
+        "unverified_ai_reports",
+        "out_of_scope_testing",
+        "unsafe_testing",
+        "captcha_or_identity_bypass",
+        "fabricated_evidence_or_identity"
+      ],
+      "notes": "Reviewed 2026-12-31. Official Hacker API https://api.hackerone.com/v1/hackers/programs with optional API username/token. Public directory JSON fallback. Code of Conduct effective 2026-12-10 permits responsible AI assistance with human accountability and prohibits high-volume low-signal reports. Automatic submission is prohibited. Kenya payout unverified."
+    },
+    {
+      "id": "bugcrowd",
+      "name": "Bugcrowd",
+      "platform_type": "bounty_marketplace",
+      "official_url": "https://bugcrowd.com/engagements",
+      "dashboard_url": "https://bugcrowd.com/dashboard",
+      "identity_status": "official_site_and_hacker_api_reviewed",
+      "kenya_eligibility": "program_and_account_payout_check_required_kenya_unverified",
+      "automation_status": "official_api_or_public_catalog_discovery_human_submission_only",
+      "allowed_actions": [
+        "track_status",
+        "public_information_review",
+        "official_api_discovery",
+        "open_official_site"
+      ],
+      "blocked_actions": [
+        "automatic_submission",
+        "submission_farming",
+        "unverified_ai_reports",
+        "captcha_or_identity_bypass",
+        "fabricated_evidence_or_identity"
+      ],
+      "notes": "Reviewed 2026-12-31. Official Hacker API v1 https://hacker-api.bugcrowd.com/v1/engagements with optional token. Public catalog https://bugcrowd.com/engagements.json fallback. Researchers must manually verify AI-assisted findings. Automatic submission is prohibited. New/limited accounts: 1 awaiting review and 6 submissions per 7 days. Kenya payout unverified."
+    },
+    {
+      "id": "immunefi",
+      "name": "Immunefi",
+      "platform_type": "bounty_marketplace",
+      "official_url": "https://immunefi.com/bug-bounty/",
+      "dashboard_url": "https://bugs.immunefi.com/",
+      "identity_status": "official_site_and_public_catalog_reviewed",
+      "kenya_eligibility": "program_kyc_and_payout_token_check_required_kenya_unverified",
+      "automation_status": "public_catalog_discovery_human_submission_only",
+      "allowed_actions": [
+        "track_status",
+        "public_information_review",
+        "official_api_discovery",
+        "open_official_site"
+      ],
+      "blocked_actions": [
+        "automatic_submission",
+        "ai_generated_or_scanner_reports",
+        "live_mainnet_or_public_testnet_testing",
+        "captcha_or_identity_bypass",
+        "fabricated_evidence_or_identity"
+      ],
+      "notes": "Reviewed 2026-12-31. Unauthenticated public catalog https://immunefi.com/public-api/bounties.json. Rules prohibit AI-generated or automated scanner reports that lack required impact information, and prohibit testing on mainnet or public testnet. Automatic submission and raw AI execution stay fail-closed. Kenya payout unverified."
     }
   ]
 }

@@ -15,21 +15,32 @@ from pathlib import Path
 from typing import Any, Callable
 
 try:
-    from microtask_monitor import control, db, dealwork, ledger, makefun, permissions, secret_store, superteam_earn
+    from microtask_monitor import (bounty_research, bugcrowd, control, daily_target, db, dealwork, hackerone,
+                                   immunefi, ledger, makefun, permissions, secret_store, superteam_earn, taskmarket)
 except ImportError:  # pragma: no cover
-    import control, db, dealwork, ledger, makefun, permissions, secret_store, superteam_earn
+    import bounty_research, bugcrowd, control, daily_target, db, dealwork, hackerone, immunefi, ledger, makefun, permissions, secret_store, superteam_earn, taskmarket
 
-PLATFORMS = ("make_fun", "dealwork", "superteam_earn")
+FAST_CASHFLOW = ("make_fun", "dealwork", "superteam_earn", "taskmarket")
+SECURITY_LANE = ("hackerone", "bugcrowd", "immunefi")
+PLATFORMS = FAST_CASHFLOW + SECURITY_LANE
+EXECUTE_PLATFORMS = ("make_fun", "dealwork", "superteam_earn")
 KEY_ENV = {
     "make_fun": "MAKEFUN_API_KEY",
     "dealwork": "DEALWORK_AGENT_TOKEN",
     "superteam_earn": "SUPERTEAM_EARN_API_KEY",
+    "hackerone": "HACKERONE_API_TOKEN",
+    "bugcrowd": "BUGCROWD_API_TOKEN",
 }
 SECRET_RE = re.compile(r"(?i)(api[_-]?key|secret|password|private key|seed phrase)\s*[:=]\s*\S+")
 Worker = Callable[[dict[str, Any]], str]
 
 
 def api_key(platform_id: str, store: Any = None) -> str | None:
+    if platform_id == "hackerone":
+        user, token = hackerone.credentials(store)
+        return token if user and token else None
+    if platform_id == "bugcrowd":
+        return bugcrowd.api_token(store)
     if platform_id == "dealwork":
         try:
             from microtask_monitor import dealwork_connect
@@ -167,9 +178,19 @@ def _save_task(conn, task: dict[str, Any], fit_ok: bool, reason: str) -> None:
          1 if fit_ok else 0, reason, "discovered", json.dumps(task, ensure_ascii=False)[:20000], now, now))
 
 
+def _rank_fast(task: dict[str, Any], remaining_usd: float) -> float:
+    reward = float(task.get("reward") or 0)
+    fee = float(task.get("entry_fee_usd") or 0)
+    net = max(0.0, reward - fee)
+    gap_bonus = 2.0 if remaining_usd > 0 and net >= min(remaining_usd, 10) else 0.0
+    turnaround = 1.0 if task.get("deadline") else 0.5
+    return round(net + gap_bonus + turnaround, 4)
+
+
 def discover(conn, http=None) -> dict[str, Any]:
-    found = {"make_fun": [], "dealwork": [], "superteam_earn": []}
+    found = {pid: [] for pid in PLATFORMS}
     errors = {}
+    remaining = daily_target.progress(conn).get("remaining_usd", 10.0)
     try:
         for row in makefun.list_open(http):
             task = makefun.normalize(row)
@@ -180,29 +201,82 @@ def discover(conn, http=None) -> dict[str, Any]:
                     ok, reason = False, blocked
                 elif not spend_approved(conn, "make_fun", "entry_fee", task["external_id"]):
                     ok, reason = False, "Entry fee is not approved"
-            found["make_fun"].append({**task, "fit": ok, "fit_reason": reason, "score": score_task(task)})
+            found["make_fun"].append({**task, "fit": ok, "fit_reason": reason, "score": _rank_fast(task, remaining), "lane": "fast_cashflow"})
     except Exception as exc:
         errors["make_fun"] = secret_store.redact(exc)[:300]
     try:
         for row in dealwork.list_jobs(http):
             task = dealwork.normalize(row)
             ok, reason = dealwork.fit(task)
-            found["dealwork"].append({**task, "fit": ok, "fit_reason": reason, "score": score_task(task)})
+            found["dealwork"].append({**task, "fit": ok, "fit_reason": reason, "score": _rank_fast(task, remaining), "lane": "fast_cashflow"})
     except Exception as exc:
         errors["dealwork"] = secret_store.redact(exc)[:300]
     try:
         for row in superteam_earn.list_listings(http):
             task = superteam_earn.normalize(row)
             ok, reason = superteam_earn.fit(task)
-            found["superteam_earn"].append({**task, "fit": ok, "fit_reason": reason, "score": score_task(task)})
+            found["superteam_earn"].append({**task, "fit": ok, "fit_reason": reason, "score": _rank_fast(task, remaining), "lane": "fast_cashflow"})
     except Exception as exc:
         errors["superteam_earn"] = secret_store.redact(exc)[:300]
+    try:
+        legal = taskmarket.legal_status(http)
+        for row in taskmarket.list_tasks(http):
+            task = taskmarket.normalize(row)
+            ok, reason = taskmarket.fit(task, legal)
+            found["taskmarket"].append({**task, "fit": ok, "fit_reason": reason, "score": _rank_fast(task, remaining), "lane": "fast_cashflow"})
+    except Exception as exc:
+        errors["taskmarket"] = secret_store.redact(exc)[:300]
+    try:
+        rows, source = hackerone.list_programs(http)
+        for row in rows:
+            task = hackerone.normalize(row)
+            ok, reason = hackerone.fit(task)
+            packet = bounty_research.prepare_packet(task) if ok else None
+            found["hackerone"].append({**task, "fit": ok, "fit_reason": reason, "score": bounty_research.score_program(task),
+                                       "source": source, "packet": packet, "lane": "security_bounty"})
+    except Exception as exc:
+        errors["hackerone"] = secret_store.redact(exc)[:300]
+    try:
+        rows, source = bugcrowd.list_engagements(http)
+        guard = bugcrowd.submission_guard(bugcrowd.list_submissions(http))
+        for row in rows:
+            task = bugcrowd.normalize(row)
+            ok, reason = bugcrowd.fit(task)
+            packet = bounty_research.prepare_packet(task) if ok else None
+            found["bugcrowd"].append({**task, "fit": ok, "fit_reason": reason, "score": bounty_research.score_program(task),
+                                      "source": source, "packet": packet, "submission_guard": guard, "lane": "security_bounty"})
+    except Exception as exc:
+        errors["bugcrowd"] = secret_store.redact(exc)[:300]
+    try:
+        for row in immunefi.list_bounties(http):
+            task = immunefi.normalize(row)
+            ok, reason = immunefi.fit(task)
+            packet = bounty_research.prepare_packet(task) if ok else None
+            found["immunefi"].append({**task, "fit": ok, "fit_reason": reason, "score": bounty_research.score_program(task),
+                                      "packet": packet, "lane": "security_bounty"})
+    except Exception as exc:
+        errors["immunefi"] = secret_store.redact(exc)[:300]
     with db.tx(conn):
         for rows in found.values():
             rows.sort(key=lambda item: float(item.get("score") or 0), reverse=True)
             for task in rows:
                 _save_task(conn, task, bool(task["fit"]), str(task["fit_reason"]))
-                if task["fit"]:
+                if task["fit"] and task["platform_id"] in EXECUTE_PLATFORMS:
+                    proposal = prepare_proposal(task)
+                    payload = {**task, "proposal": proposal, "queued": True}
+                    conn.execute("""UPDATE agent_market_tasks SET status=?, payload_json=?, updated_at=?
+                                    WHERE platform_id=? AND external_id=? AND status IN ('discovered','queued')""",
+                                 ("queued", json.dumps(payload, ensure_ascii=False)[:20000], db.now_iso(),
+                                  task["platform_id"], task["external_id"]))
+                    continue
+                elif task["fit"] and task["platform_id"] in SECURITY_LANE:
+                    payload = {**task, "queued": True, "status_note": "research_packet_only"}
+                    conn.execute("""UPDATE agent_market_tasks SET status=?, payload_json=?, updated_at=?
+                                    WHERE platform_id=? AND external_id=? AND status IN ('discovered','queued')""",
+                                 ("review_packet", json.dumps(payload, ensure_ascii=False)[:20000], db.now_iso(),
+                                  task["platform_id"], task["external_id"]))
+                    continue
+                elif task["fit"]:
                     proposal = prepare_proposal(task)
                     payload = {**task, "proposal": proposal, "queued": True}
                     conn.execute("""UPDATE agent_market_tasks SET status=?, payload_json=?, updated_at=?
@@ -211,10 +285,12 @@ def discover(conn, http=None) -> dict[str, Any]:
                                   task["platform_id"], task["external_id"]))
     paying = [{k: t.get(k) for k in ("platform_id", "external_id", "title", "url", "reward", "currency",
                                      "entry_fee_usd", "agent_access", "fit", "fit_reason", "score")}
-              for rows in found.values() for t in rows if t.get("fit")]
+              for pid, rows in found.items() if pid in EXECUTE_PLATFORMS for t in rows if t.get("fit")]
+    research = [{k: t.get(k) for k in ("platform_id", "external_id", "title", "url", "reward", "currency", "score")}
+                for pid, rows in found.items() if pid in SECURITY_LANE for t in rows if t.get("fit")]
     return {"ok": not errors, "found": {k: len(v) for k, v in found.items()},
             "fit": {k: sum(1 for t in v if t["fit"]) for k, v in found.items()},
-            "paying_agent_permitted": paying, "errors": errors, "tasks": found}
+            "paying_agent_permitted": paying, "research_candidates": research, "errors": errors, "tasks": found}
 
 
 def _record_event(conn, platform_id: str, external_id: str, kind: str, detail: dict[str, Any]) -> None:
@@ -234,6 +310,10 @@ def run_one(conn, platform_id: str, external_id: str, worker: Worker | None = No
     task = json.loads(row["payload_json"])
     if not row["fit_ok"]:
         return {"ok": False, "reason": row["fit_reason"]}
+    if platform_id in SECURITY_LANE:
+        return {"ok": False, "reason": "Security bounty work stays in human-reviewed research packets; automatic execution and submission are prohibited"}
+    if platform_id == "taskmarket":
+        return {"ok": False, "reason": "Taskmarket execution stays fail-closed while legal bundle 2026-12-draft-7 is draft"}
     settings = control.settings(conn)
     planned = float(settings.get("planning_cost_per_ai_run_usd") or 0)
     blocked = paid_spend_block(conn, planned)
@@ -283,6 +363,8 @@ def submit_ready(conn, platform_id: str, external_id: str, http=None, store=None
         "needs_ai": True}, settings=settings)
     if not decision["allowed"]:
         return {"ok": False, "reason": "; ".join(decision["reasons"]), "qa": "PASS"}
+    if platform_id in SECURITY_LANE or platform_id == "taskmarket":
+        return {"ok": False, "submitted": False, "reason": "Automatic submission is fail-closed for this market"}
     key = api_key(platform_id, store)
     if not key:
         return {"ok": False, "reason": "No API key is stored for this platform", "needs_owner_setup": True}
@@ -366,21 +448,24 @@ def snapshot(conn) -> dict[str, Any]:
         "SELECT platform_id, external_id, kind, amount_text, currency, reference, recorded_at FROM agent_market_earnings ORDER BY id DESC LIMIT 50")]
     keys = {pid: bool(api_key(pid)) for pid in PLATFORMS}
     claim = superteam_earn.agent_status(api_key("superteam_earn"))
-    queued = [t for t in tasks if t.get("fit_ok") and t.get("status") in {"queued", "discovered"}]
+    queued = [t for t in tasks if t.get("fit_ok") and t.get("status") in {"queued", "discovered", "review_packet"}]
     return {"ok": True, "platforms": list(PLATFORMS), "api_key_present": keys, "tasks": tasks, "earnings": earnings,
             "queued_paying": queued, "superteam_claim": {k: claim.get(k) for k in ("ok", "key_present", "claimed", "reason", "status")},
-            "note": "Advertised rewards are not money received. Withdrawals and wallet claims stay with the owner."}
+            "daily_target": daily_target.progress(conn),
+            "lanes": {"fast_cashflow": list(FAST_CASHFLOW), "security_bounty": list(SECURITY_LANE)},
+            "note": "Advertised rewards are not money received. Withdrawals and wallet claims stay with the owner. Bounty submission stays human-only."}
 
 
 def scan_and_queue(conn, http=None) -> dict[str, Any]:
     """Public scan used by the scheduler, receiver and CLI. Queues paying agent-permitted jobs."""
     discovered = discover(conn, http)
-    return {k: discovered[k] for k in ("ok", "found", "fit", "paying_agent_permitted", "errors")}
+    return {k: discovered[k] for k in ("ok", "found", "fit", "paying_agent_permitted", "research_candidates", "errors")}
 
 
 def live_scan(http=None, store=None) -> dict[str, Any]:
     """Read-only public scan. Does not write SQLite, submit work, or print secrets."""
-    report = {"ok": True, "checked_at": datetime.now(timezone.utc).isoformat(), "platforms": {}, "paying_agent_permitted": []}
+    report = {"ok": True, "checked_at": datetime.now(timezone.utc).isoformat(), "platforms": {}, "paying_agent_permitted": [],
+              "lanes": {"fast_cashflow": list(FAST_CASHFLOW), "security_bounty": list(SECURITY_LANE)}}
     errors = {}
     try:
         rows = []
@@ -437,9 +522,67 @@ def live_scan(http=None, store=None) -> dict[str, Any]:
             for t in rows if t["fit"])
     except Exception as exc:
         errors["superteam_earn"] = secret_store.redact(exc)[:300]
+    try:
+        legal = taskmarket.legal_status(http)
+        rows = []
+        for row in taskmarket.list_tasks(http):
+            task = taskmarket.normalize(row)
+            ok, reason = taskmarket.fit(task, legal)
+            rows.append({**task, "fit": ok, "fit_reason": reason, "score": score_task(task)})
+        report["platforms"]["taskmarket"] = {
+            "open": len(rows), "paying_agent_permitted": 0, "key_present": False, "legal": legal,
+            "jobs": [{k: t.get(k) for k in ("external_id", "title", "url", "reward", "fit", "fit_reason", "score")} for t in rows[:40]],
+        }
+    except Exception as exc:
+        errors["taskmarket"] = secret_store.redact(exc)[:300]
+    try:
+        rows_raw, source = hackerone.list_programs(http, store)
+        rows = []
+        for row in rows_raw:
+            task = hackerone.normalize(row)
+            ok, reason = hackerone.fit(task)
+            rows.append({**task, "fit": ok, "fit_reason": reason, "score": bounty_research.score_program(task)})
+        report["platforms"]["hackerone"] = {
+            "open": len(rows), "paying_agent_permitted": 0, "research_candidates": sum(1 for t in rows if t["fit"]),
+            "key_present": bool(api_key("hackerone", store)), "source": source,
+            "jobs": [{k: t.get(k) for k in ("external_id", "title", "url", "reward", "ai_safe_harbor", "fit", "fit_reason", "score")}
+                     for t in sorted(rows, key=lambda item: -float(item.get("score") or 0))[:40]],
+        }
+    except Exception as exc:
+        errors["hackerone"] = secret_store.redact(exc)[:300]
+    try:
+        rows_raw, source = bugcrowd.list_engagements(http, store)
+        rows = []
+        for row in rows_raw:
+            task = bugcrowd.normalize(row)
+            ok, reason = bugcrowd.fit(task)
+            rows.append({**task, "fit": ok, "fit_reason": reason, "score": bounty_research.score_program(task)})
+        report["platforms"]["bugcrowd"] = {
+            "open": len(rows), "paying_agent_permitted": 0, "research_candidates": sum(1 for t in rows if t["fit"]),
+            "key_present": bool(api_key("bugcrowd", store)), "source": source,
+            "jobs": [{k: t.get(k) for k in ("external_id", "title", "url", "reward", "fit", "fit_reason", "score")}
+                     for t in sorted(rows, key=lambda item: -float(item.get("score") or 0))[:40]],
+        }
+    except Exception as exc:
+        errors["bugcrowd"] = secret_store.redact(exc)[:300]
+    try:
+        rows = []
+        for row in immunefi.list_bounties(http):
+            task = immunefi.normalize(row)
+            ok, reason = immunefi.fit(task)
+            rows.append({**task, "fit": ok, "fit_reason": reason, "score": bounty_research.score_program(task)})
+        report["platforms"]["immunefi"] = {
+            "open": len(rows), "paying_agent_permitted": 0, "research_candidates": sum(1 for t in rows if t["fit"]),
+            "key_present": False,
+            "jobs": [{k: t.get(k) for k in ("external_id", "title", "url", "reward", "kyc", "fit", "fit_reason", "score")}
+                     for t in sorted(rows, key=lambda item: -float(item.get("score") or 0))[:40]],
+        }
+    except Exception as exc:
+        errors["immunefi"] = secret_store.redact(exc)[:300]
     report["errors"] = errors
     report["ok"] = not errors
     report["any_paying_agent_permitted"] = bool(report["paying_agent_permitted"])
+    report["research_candidates"] = sum(int((report["platforms"].get(pid) or {}).get("research_candidates") or 0) for pid in SECURITY_LANE)
     return report
 
 
@@ -447,12 +590,15 @@ def run_cycle(conn, worker: Worker | None = None, http=None, store=None, limit: 
               exec_root: Path | str | None = None) -> dict[str, Any]:
     discovered = discover(conn, http)
     ran = []
-    ranked = sorted((t for rows in discovered["tasks"].values() for t in rows if t.get("fit")),
+    ranked = sorted((t for pid, rows in discovered["tasks"].items() if pid in EXECUTE_PLATFORMS for t in rows if t.get("fit")),
                     key=lambda item: float(item.get("score") or 0), reverse=True)
+    packets = [t.get("packet") for pid in SECURITY_LANE for t in discovered["tasks"].get(pid, []) if t.get("fit") and t.get("packet")]
     for task in ranked:
         if len(ran) >= limit:
             break
         ran.append({"platform_id": task["platform_id"], "external_id": task["external_id"],
                     **run_one(conn, task["platform_id"], task["external_id"], worker=worker, http=http,
                               store=store, exec_root=exec_root)})
-    return {"discovered": {k: discovered[k] for k in ("found", "fit", "errors", "paying_agent_permitted")}, "runs": ran}
+    return {"discovered": {k: discovered[k] for k in ("found", "fit", "errors", "paying_agent_permitted")},
+            "runs": ran, "research_packets": len(packets),
+            "daily_target": daily_target.progress(conn)}
