@@ -24,6 +24,7 @@ venv/
 .env
 .env.*
 !.env.example
+!.env.local.example
 
 # Adapter caches (restored by GitHub Actions cache)
 microtask_monitor/cache/

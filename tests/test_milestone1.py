@@ -69,6 +69,9 @@ class CapabilityTests(Base):
             if p["platform_id"] == "whop_workforce":
                 self.assertEqual(p["capabilities"]["automatic_submission"], "allowed")
                 self.assertEqual(p["submission_mode"], "automatic")
+            elif p["platform_id"] == "sproutgigs":
+                self.assertEqual(p["capabilities"]["automatic_submission"], "prohibited")
+                self.assertEqual(p["submission_mode"], "prohibited")
             else:
                 self.assertEqual(p["capabilities"]["automatic_submission"], "prohibited", p["platform_id"])
                 self.assertEqual(p["submission_mode"], "human_required", p["platform_id"])
@@ -117,8 +120,27 @@ class EvidenceTests(Base):
         self.assertEqual(p["capabilities"]["automatic_submission"], "prohibited")
         self.assertEqual(p["submission_mode"], "human_required")
 
-    def test_shipped_evidence_file_grants_nothing(self):
-        self.assertEqual(permissions.load_evidence(), [])
+    def test_shipped_evidence_file_records_verified_dated_entries(self):
+        entries = permissions.load_evidence()
+        self.assertEqual(len(entries), 10)
+        allowed = {(e["platform_id"], e["capability"]) for e in entries if e.get("state") == "allowed"}
+        prohibited = {(e["platform_id"], e["capability"]) for e in entries if e.get("state") == "prohibited"}
+        self.assertEqual(allowed, {("opentrain_ai", "public_discovery"), ("whop_workforce", "public_discovery"),
+                                   ("taskmarket", "public_discovery")})
+        self.assertEqual(prohibited, {("clickworker", "ai_execution"), ("sproutgigs", "ai_execution"),
+                                      ("sproutgigs", "automatic_submission"), ("microworkers", "authenticated_monitoring"),
+                                      ("crowdgen", "ai_execution"), ("oneforma", "ai_execution"),
+                                      ("alignerr", "public_discovery")})
+        for e in entries:
+            self.assertEqual(e["verified_at"], "2026-12-31")
+            self.assertEqual(e["expires_at"], "2027-03-31")
+            self.assertEqual(permissions.evidence_problems(e), [], e)
+        self.assertNotIn(("taskmarket", "ai_execution"), allowed)
+        self.assertNotIn(("taskmarket", "automatic_submission"), allowed)
+        self.assertNotEqual(capmod.profile("taskmarket")["capabilities"]["ai_execution"], "allowed")
+        self.assertNotEqual(capmod.profile("taskmarket")["capabilities"]["automatic_submission"], "allowed")
+        self.assertEqual(policy.load_capabilities()["taskmarket"]["evidence_submission"], "human_only")
+        self.assertFalse(policy.load_capabilities()["taskmarket"]["execution"].get("automated_execution"))
 
 
 # --------------------------------------------------------------------------------------------- adapters
@@ -149,7 +171,8 @@ class AdapterTests(Base):
         self.assertEqual(len(rows), 24)
         modes = {r["platform_id"]: r["submission_mode"] for r in rows}
         self.assertEqual(modes["whop_workforce"], "automatic")
-        self.assertTrue(all(mode == "human_required" for pid, mode in modes.items() if pid != "whop_workforce"))
+        self.assertEqual(modes["sproutgigs"], "prohibited")
+        self.assertTrue(all(mode == "human_required" for pid, mode in modes.items() if pid not in {"whop_workforce", "sproutgigs"}))
 
     def _import(self, pid, **row):
         from microtask_monitor import discovery

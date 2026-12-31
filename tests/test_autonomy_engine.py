@@ -106,9 +106,12 @@ class RegistryTests(unittest.TestCase):
 
     def test_registered_platforms_are_not_presented_as_automated_integrations(self):
         levels = {m["platform_id"]: m["level"] for m in permissions.matrix()}
-        self.assertEqual({p for p, n in levels.items() if n >= 1}, {"opentrain_ai", "whop_workforce"})
-        self.assertEqual({p for p, n in levels.items() if n >= 2}, {"opentrain_ai", "whop_workforce"})
+        self.assertEqual({p for p, n in levels.items() if n >= 1}, {"opentrain_ai", "whop_workforce", "taskmarket"})
+        self.assertEqual({p for p, n in levels.items() if n >= 2}, {"opentrain_ai", "whop_workforce", "taskmarket"})
         self.assertFalse([p for p, n in levels.items() if n >= 4], "no real platform is verified for automated execution or submission")
+        self.assertNotEqual(levels["taskmarket"] >= 4, True)
+        self.assertNotEqual(permissions.profile("taskmarket")["actions"]["task_execution"]["result"], "permitted")
+        self.assertNotEqual(permissions.profile("taskmarket")["actions"]["auto_submission"]["result"], "permitted")
         self.assertNotIn(permissions.DIRECT_LANE, levels)
         modes = {a.platform_id: a.mode for a in discovery.default_adapters()}
         self.assertEqual(sum(1 for m in modes.values() if m == "manual_import"), 22)
@@ -182,8 +185,9 @@ class PermissionTests(Base):
         # Simulate the older database's blanket suspension after the new submission
         # endpoint was added to the reviewed Whop capability record.
         self.conn.execute(
-            "UPDATE permission_evidence SET suspended_reason='legacy platform-wide suspension', last_reviewed='2026-11-10', record_hash='older-record-hash' WHERE platform_id='whop_workforce'"
+            "UPDATE permission_evidence SET suspended_reason='legacy platform-wide suspension', last_reviewed='2026-12-31', record_hash='older-record-hash' WHERE platform_id='whop_workforce'"
         )
+        caps["whop_workforce"]["execution"]["automated_submission"]["verified_on"] = "2027-01-01"
         permissions.sync(self.conn, caps)
         self.assertIsNone(permissions.suspension(self.conn, 'whop_workforce', 'auto_submission'))
         self.assertIsNotNone(permissions.suspension(self.conn, 'whop_workforce', 'account_monitoring'))
@@ -356,7 +360,7 @@ class IntelligenceTests(Base):
 
     def test_country_eligibility_needs_positive_evidence(self):
         self.assertEqual(lifecycle.view(self.conn, self.imp("clickworker"))["state"], "ELIGIBILITY_CHECKED")       # nothing proves Kenya
-        ke = lifecycle.view(self.conn, self.imp("clickworker", id="t-2", allowed_countries=["US", "KE"]))
+        ke = lifecycle.view(self.conn, self.imp("rapidworkers", id="t-2", allowed_countries=["US", "KE"]))
         self.assertIn(ke["state"], ("AUTOMATION_CLASSIFIED", "QUALIFIED"))
         us = lifecycle.view(self.conn, self.imp("clickworker", id="t-3", allowed_countries=["US", "CA"]))
         self.assertEqual((us["state"], us["intel"]["automation_class"]), ("POLICY_BLOCKED", "NOT_FEASIBLE"))
@@ -396,8 +400,10 @@ class IntelligenceTests(Base):
             self.assertEqual((v["state"], v["intel"]["automation_class"]), ("HUMAN_REQUIRED", "HUMAN_REQUIRED"), title)
 
     def test_automation_class_needs_platform_permission_and_task_rule_never_simplicity(self):
-        easy = lifecycle.view(self.conn, self.imp("clickworker", allowed_countries=["KE"], ai_use="allowed", ai_source="Task page: AI tools are permitted"))
+        easy = lifecycle.view(self.conn, self.imp("rapidworkers", allowed_countries=["KE"], ai_use="allowed", ai_source="Task page: AI tools are permitted"))
         self.assertEqual(easy["intel"]["automation_class"], "MANUAL_REVIEW_REQUIRED")          # simple + AI allowed, but platform unverified
+        banned_clickworker = lifecycle.view(self.conn, self.imp("clickworker", allowed_countries=["KE"], ai_use="allowed", ai_source="Task page: AI tools are permitted"))
+        self.assertEqual(banned_clickworker["intel"]["automation_class"], "PLATFORM_AUTOMATION_PROHIBITED")
         banned = lifecycle.view(self.conn, self.imp("microworkers", allowed_countries=["KE"], ai_use="allowed", ai_source="Task page says AI is fine"))
         self.assertEqual((banned["intel"]["automation_class"], banned["state"]), ("PLATFORM_AUTOMATION_PROHIBITED", "POLICY_BLOCKED"))
         self.use_caps(permissive_caps())
@@ -535,7 +541,7 @@ class OrchestratorTests(Base):
         row = {"title": "Clean a product CSV", "instructions": DATA_INSTR, "id": "p-1", "allowed_countries": ["KE"], "reward": 5, "currency": "USD", "deterministic_spec": True}
         aid = discovery.ManualImportAdapter("clickworker").import_records(self.conn, [row])["assignment_ids"][0]
         self.allow()
-        self.assertEqual(lifecycle.view(self.conn, aid)["intel"]["automation_class"], "MANUAL_REVIEW_REQUIRED")
+        self.assertEqual(lifecycle.view(self.conn, aid)["intel"]["automation_class"], "PLATFORM_AUTOMATION_PROHIBITED")
         self.assertFalse(orchestrator.dispatch(self.conn, aid, None, self.dbp, self.execs, probe=self.probe)["started"])
         self.use_caps(permissive_caps())
         aid2 = discovery.ManualImportAdapter("opentrain_ai").import_records(self.conn, [row])["assignment_ids"][0]

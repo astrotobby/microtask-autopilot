@@ -46,6 +46,9 @@ class WindowsLauncherTests(unittest.TestCase):
         self.assertIn("Port 8765 is owned by an unrecognized process", text)
         self.assertIn("[switch]$Once", text)
         self.assertIn("Start-Sleep -Seconds $IntervalSeconds", text)
+        self.assertIn("AUTOPILOT_RUNTIME", text)
+        self.assertIn("AUTOPILOT_ALLOW_PAID_RUNNER", text)
+        self.assertIn("AUTOPILOT_ENABLE_CLOUD_AI", text)
 
     def test_linux_watchdog_checks_scheduler_heartbeat(self):
         text = (ROOT / "watchdog-autopilot.sh").read_text(encoding="utf-8")
@@ -53,6 +56,9 @@ class WindowsLauncherTests(unittest.TestCase):
         self.assertIn("scheduler", text)
         self.assertIn("local_server.py", text)
         self.assertIn("--once", text)
+        self.assertIn("AUTOPILOT_RUNTIME", text)
+        self.assertIn("AUTOPILOT_ALLOW_PAID_RUNNER", text)
+        self.assertIn("AUTOPILOT_ENABLE_CLOUD_AI", text)
 
     def test_batch_files_are_checked_out_with_crlf(self):
         attrs = (ROOT / ".gitattributes").read_text(encoding="ascii")

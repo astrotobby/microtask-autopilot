@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30",
+  "updated_at": "2026-12-31",
   "levels": [
     "PUBLIC_DISCOVERY_ALLOWED",
     "DOCUMENTED_API_ALLOWED",
@@ -100,31 +100,34 @@
       "application_submission": "human_only",
       "evidence_submission": "human_only",
       "country_eligibility": {
-        "kenya": "job_specific",
-        "note": "Kenya is not on Braintrust's restricted-territory list (terms updated Feb 2025); role-specific limits and your payout method still need confirming."
+        "kenya": "kenya_confirmed",
+        "note": "Official Braintrust support lists Kenya as a supported payment country (verified 2026-12-31). Client roles can still add their own restrictions."
       },
       "payment_verification": {
-        "status": "unverified",
-        "note": "Verify a Kenya-compatible payout route in your own account before relying on income."
+        "status": "documented",
+        "supported_methods": ["wise", "stripe", "bank_transfer"],
+        "note": "Kenya is confirmed supported. Braintrust pays via Wise and Stripe to a bank account in a supported country: https://support.usebraintrust.com/hc/en-us/articles/41239692662807"
       },
       "equipment": {
         "requirements": null,
         "user_device_compatible": null
       },
-      "last_policy_verified": "2026-11-09",
+      "last_policy_verified": "2026-12-31",
       "policy_urls": [
         "https://app.usebraintrust.com/talent/dashboard/welcome/",
         "https://www.usebraintrust.com/terms",
-        "https://www.usebraintrust.com/talent-terms"
+        "https://www.usebraintrust.com/talent-terms",
+        "https://support.usebraintrust.com/hc/en-us/articles/41239692662807"
       ],
       "notes": "Professional talent marketplace: profile, vetting, applications and contracts are manual.",
       "review": {
-        "reviewed_on": "2026-11-09",
+        "reviewed_on": "2026-12-31",
         "public_listing_interface": "none: /jobs is a marketing page with no listings in its public HTML",
         "automation_clause": "none_found_in_terms_read",
         "terms_read": [
           "https://www.usebraintrust.com/terms",
-          "https://www.usebraintrust.com/talent-terms"
+          "https://www.usebraintrust.com/talent-terms",
+          "https://support.usebraintrust.com/hc/en-us/articles/41239692662807"
         ],
         "not_read_or_unavailable": [
           "Network Standards and Code of Conduct",
@@ -133,7 +136,8 @@
         "findings": [
           "Terms of Service (updated Feb 6, 2025) restrict only Cuba, Iran, North Korea, Syria and the Crimea/Donetsk/Luhansk regions: Kenya is not named. Using a VPN to evade the restriction is prohibited.",
           "Talent terms (Jul 19, 2023) forbid falsifying time or keystrokes and misrepresenting your experience or skills or another person's profile.",
-          "The public /jobs page shows no job listings, so there is nothing to discover automatically. Role-specific eligibility and the payout method for Kenya remain unverified."
+          "The public /jobs page shows no job listings, so there is nothing to discover automatically. Role-specific eligibility and the payout method for Kenya remain unverified.",
+          "2026-12-31: official support lists Kenya among supported payment countries; payouts go through Wise and Stripe to a bank account."
         ]
       },
       "execution": {
@@ -268,32 +272,38 @@
       "evidence_submission": "human_only",
       "country_eligibility": {
         "kenya": "project_specific",
-        "note": "Every project has its own target countries and qualification criteria; an account's access must be verified."
+        "note": "Every project has its own target countries and qualification criteria; an account's access must be verified. Kenya KES local bank payout via Dots is documented separately from project eligibility."
       },
       "payment_verification": {
-        "status": "unverified",
-        "note": "CrowdGen Dots payment methods vary by country; official help lists options including PayPal, local bank transfer, Airtm, SWIFT and Payoneer. Current availability must be checked in the account. Official guidance describes payment by the 14th for the prior month's approved work."
+        "status": "documented",
+        "supported_methods": ["bank_transfer"],
+        "note": "Kenya KES local bank transfer via Dots is confirmed (fixed fee USD 2.22 + 1.38%): https://help.crowdgen.com/s/article/Flexible-Payout-Options-with-Dots. Confirm the live method in the account. Official guidance describes payment by the 14th for the prior month's approved work."
       },
-      "last_policy_verified": "2026-11-12",
+      "last_policy_verified": "2026-12-31",
       "policy_urls": [
         "https://crowdgen.com/",
-        "https://crowdgen.com/payments/"
+        "https://crowdgen.com/payments/",
+        "https://help.crowdgen.com/s/article/Flexible-Payout-Options-with-Dots",
+        "https://crowdgen.com/docs/general-onboarding/getting-started/crowdgen-contributor-standards-what-crowdgen-expects-from-you"
       ],
-      "notes": "Manual portal review and local record import only. Do not infer Kenya eligibility or payout availability from a public homepage.",
+      "notes": "Manual portal review and local record import only. Kenya project eligibility stays per project. Kenya KES local bank payout via Dots is documented as of 2026-12-31. Contributor standards prohibit bots.",
       "review": {
-        "reviewed_on": "2026-11-12",
+        "reviewed_on": "2026-12-31",
         "public_listing_interface": "Official public project landing page links through to contributor account projects; do not scrape private project pages.",
         "automation_clause": "not_verified_manual_only_no_supported_worker_api",
         "terms_read": [
           "https://crowdgen.com/",
-          "https://crowdgen.com/payments/"
+          "https://crowdgen.com/payments/",
+          "https://help.crowdgen.com/s/article/Flexible-Payout-Options-with-Dots",
+          "https://crowdgen.com/docs/general-onboarding/getting-started/crowdgen-contributor-standards-what-crowdgen-expects-from-you"
         ],
         "not_read_or_unavailable": [
           "Full contributor terms and any platform-specific written permission for automated worker-side access were not independently verified; no scraper or logged-in browser integration is enabled."
         ],
         "findings": [
           "CrowdGen says projects have their own qualification process and displayed rates; account payment methods are country-specific. Payment help gives a monthly schedule, normally by the 14th for the previous month's approved work.",
-          "The Dots payment methods shown to a contributor depend on account country and verification. No public worker API or account automation permission was confirmed."
+          "The Dots payment methods shown to a contributor depend on account country and verification. No public worker API or account automation permission was confirmed.",
+          "2026-12-31: official Dots help lists Kenya local bank transfer in KES. Appen Experts contributor standards prohibit using bots."
         ]
       },
       "access_class": "prohibited_or_unverified",
@@ -796,32 +806,37 @@
       },
       "payment_verification": {
         "status": "documented",
-        "note": "Kenya appears on OpenTrain's payout-country list (checked 2026-11-08)."
+        "supported_methods": ["stripe", "bank_transfer"],
+        "note": "Kenya is confirmed eligible for payouts via Stripe to a Kenyan bank account: https://www.opentrain.ai/docs/payments/payout-country-availability/ (verified 2026-12-31; page last updated 2026-12-27)."
       },
       "equipment": {
         "requirements": null,
         "user_device_compatible": null
       },
-      "last_policy_verified": "2026-11-08",
+      "last_policy_verified": "2026-12-31",
       "policy_urls": [
         "https://www.opentrain.ai/docs/",
         "https://app.opentrain.ai/api/public/v1/openapi.json",
-        "https://www.opentrain.ai/docs/payments/payout-country-availability/"
+        "https://www.opentrain.ai/docs/payments/payout-country-availability/",
+        "https://www.opentrain.ai/terms-of-service"
       ],
       "notes": "Applications, AI interview, location checks, identity verification and contracts are human-performed.",
       "review": {
-        "reviewed_on": "2026-11-08",
+        "reviewed_on": "2026-12-31",
         "public_listing_interface": "documented anonymous API: GET /api/public/v1/jobs (120 requests/minute/IP)",
         "automation_clause": "documented_api_read_only_permitted",
         "terms_read": [
           "https://www.opentrain.ai/docs/",
           "https://app.opentrain.ai/api/public/v1/openapi.json",
-          "https://www.opentrain.ai/docs/trainers/faq/"
+          "https://www.opentrain.ai/docs/trainers/faq/",
+          "https://www.opentrain.ai/terms-of-service",
+          "https://www.opentrain.ai/docs/payments/payout-country-availability/"
         ],
         "not_read_or_unavailable": [],
         "findings": [
           "The public jobs endpoint needs no key and is documented for search; applying, messaging and interviews stay human-performed.",
-          "A job with no country list does not mean open worldwide (their FAQ)."
+          "A job with no country list does not mean open worldwide (their FAQ).",
+          "2026-12-31: Terms section 10.6 permits collecting public job listings without signing in. Kenya is on the Stripe payout-country list for a Kenyan bank account."
         ]
       },
       "execution": {
@@ -1375,10 +1390,11 @@
         "status": "unverified",
         "note": "Stablecoin network, wallet requirements, on-chain fees and Kenyan withdrawal/cash-out route remain unverified."
       },
-      "last_policy_verified": "2026-12-24",
+      "last_policy_verified": "2026-12-31",
       "policy_urls": [
         "https://docs.taskmarket.dev/",
         "https://docs.taskmarket.dev/developer/api-access",
+        "https://api.taskmarket.dev/api/legal/status",
         "https://docs.taskmarket.dev/getting-started/set-up-your-agent",
         "https://docs.taskmarket.dev/cli/commands",
         "https://taskmarket.dev/blog/how-your-agent-can-earn",
@@ -1389,9 +1405,9 @@
         "https://docs.taskmarket.dev/concepts/fees-payments",
         "https://docs.taskmarket.dev/reference/legal"
       ],
-      "notes": "The website session is owner-confirmed in Chrome. Current first-party docs support agent work through the Taskmarket CLI/skill; hosted Market Agents use taskmarket auth login, while self-hosted agents use a wallet. Base settles in USDC and Tempo in OUSD. This Autopilot has not authorized the Taskmarket CLI, selected a chain, verified the legal bundle or configured a worker wallet. The Chrome-only account integration remains human-assisted; no automated claim, bid, fee payment, task submission or withdrawal is enabled.",
+      "notes": "Public task search/view is documented as free and most API reads are public (verified 2026-12-31). AI execution and automatic submission stay fail-closed: legal bundle Version 2026-12-draft-7 is marked draft/not approved or active, and https://api.taskmarket.dev/api/legal/status returns status draft. Do not set automation_permitted until the owner signs off on an active legal bundle and completes wallet/network setup. The Chrome-only account integration remains human-assisted; no automated claim, bid, fee payment, task submission or withdrawal is enabled.",
       "review": {
-        "reviewed_on": "2026-12-24",
+        "reviewed_on": "2026-12-31",
         "public_listing_interface": "Official /tasks web page and first-party taskmarket CLI/agent skill are documented. This Autopilot entry opens the public web page; no CLI sign-in or wallet operation is configured.",
         "automation_clause": "Taskmarket's first-party CLI/skill supports AI-agent worker workflows. This project has not authorized or configured that CLI/device connection. The user's browser-session confirmation is not CLI OAuth, wallet authorization or acceptance of the legal bundle. Money-moving, legal, task-claim, submission and withdrawal steps stay outside this integration until configured under the platform's current controls.",
         "terms_read": [
@@ -1412,7 +1428,8 @@
           "Official first-party CLI/skill supports worker task list/detail/submission workflows for an explicitly configured agent.",
           "Hosted Market Agent accounts connect through taskmarket auth login; self-hosted agents require a wallet and a selected chain.",
           "Base tasks settle in USDC; Tempo tasks settle in OUSD. Some actions cost 0.001 of the payment token and task modes/settlement terms differ.",
-          "This Autopilot does not yet have Taskmarket CLI/device authorization, a selected network, a verified legal bundle or a worker-wallet setup."
+          "This Autopilot does not yet have Taskmarket CLI/device authorization, a selected network, a verified legal bundle or a worker-wallet setup.",
+          "2026-12-31: public discovery is documented (most reads public; search/view tasks free). Terms/AUP Version 2026-12-draft-7 remain draft and not active, so AI execution and automatic submission stay fail-closed pending owner sign-off on active terms plus wallet setup."
         ]
       },
       "execution": {
@@ -1686,25 +1703,27 @@
         "note": "Every bounty carries allowed_country_codes. KE must be listed, or the list must be empty (documented as worldwide). Opening a listing proves nothing."
       },
       "payment_verification": {
-        "status": "unverified",
-        "note": "Payout terms name ACH, push-to-card, wire and cheque 'subject to jurisdiction' and list no countries. Confirm the payout methods your own Whop account offers in Kenya, and finish any identity check, before relying on a reward."
+        "status": "documented",
+        "supported_methods": ["bank_transfer", "paypal"],
+        "note": "Kenya is confirmed supported for payouts, excluding crypto: https://docs.whop.com/manage-your-business/manage-payouts/payout-methods (verified 2026-12-31). Confirm the live methods in your own Whop account and finish any identity check before relying on a reward."
       },
       "equipment": {
         "requirements": "Data-capture bounties are recorded in the Whop iOS app (iPhone); some also need a head mount. Other bounty types state their own needs.",
         "user_device_compatible": null,
         "note": "Samsung Galaxy A05 (Android): iPhone/data-capture bounties are excluded automatically; other bounties are checked one by one."
       },
-      "last_policy_verified": "2026-11-10",
+      "last_policy_verified": "2026-12-31",
       "policy_urls": [
         "https://whop.com/whop-workforce/",
         "https://docs.whop.com/api-reference/bounties/bounty",
         "https://docs.whop.com/api-reference/bounties/list-bounties",
         "https://whop.com/earnings-terms/",
-        "https://whop.com/payout-terms/"
+        "https://whop.com/payout-terms/",
+        "https://docs.whop.com/manage-your-business/manage-payouts/payout-methods"
       ],
       "notes": "Bounties are read and completed through the official API where the action and scope are authorized. The platform's task instructions and the participant's real-world obligations still govern; the app never fabricates personal proof, accepts a task automatically, withdraws money, or bypasses identity checks.",
       "review": {
-        "reviewed_on": "2026-11-10",
+        "reviewed_on": "2026-12-31",
         "public_listing_interface": "documented API: GET https://api.whop.com/api/v1/bounties (user OAuth token; 403 without the bounty-read scope)",
         "automation_clause": "documented_api_with_user_oauth_permitted__website_automation_prohibited",
         "terms_read": [
@@ -1713,7 +1732,8 @@
           "https://docs.whop.com/api-reference/bounty-submissions/bounty-submission",
           "https://docs.whop.com/developer/guides/oauth",
           "https://whop.com/earnings-terms/",
-          "https://whop.com/payout-terms/"
+          "https://whop.com/payout-terms/",
+          "https://docs.whop.com/manage-your-business/manage-payouts/payout-methods"
         ],
         "not_read_or_unavailable": [
           "https://whop.com/terms-of-service/ returned 404 on 2026-11-10: the clause against robots, spiders and scrapers is recorded from the owner's reading and was not re-read here",
@@ -1723,7 +1743,8 @@
           "List Bounties: 'for a user token, the bounties the user can see and work'. allowed_country_codes: 'Empty means worldwide'.",
           "A submission is authored with a user credential (POST /bounty_submissions, scope bounty:submission:create). This program does not request that scope: submitting stays manual.",
           "Bounty Program terms: participants must be 18+ with an account in good standing; the seller approves the proof, then the reward is sent to the participant's account. Fraudulent activity can end participation.",
-          "data_capture bounties: proof is clips recorded in the Whop app; they are never workable from an Android phone here."
+          "data_capture bounties: proof is clips recorded in the Whop app; they are never workable from an Android phone here.",
+          "2026-12-31: official payout-methods docs confirm Kenya is supported for payouts and that crypto payouts are not offered in Kenya."
         ]
       },
       "execution": {

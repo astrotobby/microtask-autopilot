@@ -49,7 +49,7 @@ DEFAULTS: dict[str, Any] = {
     "max_daily_tasks": 20,                 # cap on new executions started per day
     "preferred_platforms": [],             # ranked higher when everything else is equal
     "preferred_categories": [],
-    "max_daily_operating_cost_usd": 0.0,   # 0 = no dollar cap configured; recorded USD costs are still tracked
+    "max_daily_operating_cost_usd": 0.0,   # 0.0 = $0/day: $0-cost deterministic work and public discovery stay allowed; any paid-cost execution is blocked
     "planning_cost_per_ai_run_usd": 0.0,   # ranking estimate only; never written to the cost ledger
 }
 _LIMITS = {"max_concurrency": (1, 4), "max_task_value_usd": (0, 100000), "min_hourly_rate_usd": (0, 10000), "max_daily_execution_minutes": (0, 1440),
