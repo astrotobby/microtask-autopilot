@@ -177,7 +177,7 @@ def authorize(conn, a: dict[str, Any], settings: dict[str, Any] | None = None, p
     cost = float(eco.get("execution_cost") or 0)
     if cost > 0 and net is not None and net <= 0:
         reasons.append(f"Expected net value after operating cost is {net}: this task is not worth starting")
-    cap = float(s.get("max_daily_operating_cost_usd") if s.get("max_daily_operating_cost_usd") is not None else 0)
+    cap = control.operating_cost_cap(conn)
     try:
         from microtask_monitor import ledger
     except ImportError:  # pragma: no cover

@@ -51,8 +51,8 @@ SPECS: dict[str, dict[str, Any]] = {
             "vault": (("hackerone", "api_username"),),
         },
         "api_token": {
-            "env": ("HACKERONE_API_TOKEN",),
-            "vault": (("hackerone", "api_token"),),
+            "env": ("HACKERONE_API_TOKEN", "HACKERONE_API"),
+            "vault": (("hackerone", "api_token"), ("hackerone", "api")),
         },
     },
     "bugcrowd": {

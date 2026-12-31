@@ -12,9 +12,9 @@ import sys
 from typing import Any
 
 try:
-    from microtask_monitor import credentials, daily_target, db, secret_store, superteam_earn
+    from microtask_monitor import control, credentials, daily_target, db, secret_store, superteam_earn
 except ImportError:  # pragma: no cover
-    import credentials, daily_target, db, secret_store, superteam_earn
+    import control, credentials, daily_target, db, secret_store, superteam_earn
 
 STATUSES = ("LIVE", "READ-ONLY", "NEEDS KEY")
 
@@ -60,7 +60,7 @@ def report(conn=None, store: Any = None, http=None) -> dict[str, Any]:
         _item("hackerone", "LIVE" if h1_user and h1_token else "READ-ONLY",
               "Hacker API credentials stored; authenticated program reads are available. Report submission stays human-only."
               if h1_user and h1_token else
-              "Public directory is used. Store the HackerOne API username and credential for authenticated reads.",
+              "Public directory is used. Store the HackerOne API username and HACKERONE_API_TOKEN (or HACKERONE_API) for authenticated reads.",
               None if h1_user and h1_token else credentials.store_command("hackerone", "api_token"),
               key_present=bool(h1_user and h1_token)),
         _item("bugcrowd", "LIVE" if bc_token else "READ-ONLY",
@@ -102,6 +102,7 @@ def report(conn=None, store: Any = None, http=None) -> dict[str, Any]:
         except Exception:
             target = None
     needs_key = [row["id"] for row in platforms + [llm] if row["status"] == "NEEDS KEY"]
+    spend = control.zero_spend_status(conn)
     return {
         "ok": True,
         "platforms": platforms,
@@ -109,12 +110,18 @@ def report(conn=None, store: Any = None, http=None) -> dict[str, Any]:
         "payout": payout,
         "daily_target": target,
         "needs_key": needs_key,
+        "zero_spend": spend,
+        "max_daily_operating_cost_usd": spend["max_daily_operating_cost_usd"],
         "note": "Credential values are never printed. LIVE means a stored credential answered or is present for authenticated work.",
     }
 
 
 def render(payload: dict[str, Any]) -> str:
-    lines = ["Microtask Autopilot doctor", payload.get("note") or "Credential values are never printed."]
+    spend = payload.get("zero_spend") or {}
+    badge = spend.get("badge") or control.ZERO_SPEND_BADGE
+    lines = ["Microtask Autopilot doctor", badge, payload.get("note") or "Credential values are never printed."]
+    if spend.get("note"):
+        lines.append(str(spend["note"]))
     for row in payload.get("platforms") or []:
         lines.append(f"{row['id']}: {row['status']} — {row['note']}")
         if row.get("store_command"):

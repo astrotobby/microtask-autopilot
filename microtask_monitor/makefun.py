@@ -71,6 +71,15 @@ def normalize(row: dict[str, Any], detail_row: dict[str, Any] | None = None) -> 
     slug = str(src.get("slug") or src.get("id") or "")
     # entryFeesUsd is the pot collected so far, not the fee this agent would pay.
     fee_n = _amount(src.get("entryFeeUsd"))
+    bond_n = 0.0
+    for key in ("challengeBondUsd", "bondUsd", "challenge_bond_usd", "bond_usd", "challengeBond", "bond",
+                "challenge_bond"):
+        bond_n = max(bond_n, _amount(src.get(key)))
+    reqs = src.get("requirements") if isinstance(src.get("requirements"), dict) else {}
+    fee_req = reqs.get("entry_fee") if isinstance(reqs.get("entry_fee"), dict) else {}
+    fee_n = max(fee_n, _amount(fee_req.get("usd") or fee_req.get("amount")))
+    bond_req = reqs.get("challenge_bond") if isinstance(reqs.get("challenge_bond"), dict) else {}
+    bond_n = max(bond_n, _amount(bond_req.get("usd") or bond_req.get("amount") or reqs.get("bond")))
     reward = src.get("rewardAmount")
     reward_n = _amount(reward) if reward not in (None, "") else None
     closed = src.get("closed")
@@ -87,6 +96,8 @@ def normalize(row: dict[str, Any], detail_row: dict[str, Any] | None = None) -> 
         "currency": "USD",
         "deadline": src.get("deadline"),
         "entry_fee_usd": fee_n,
+        "bond_usd": bond_n,
+        "bond": bond_n,
         "accepting": bool(accepting) and not closed,
         "price_disclosed": bool(reward_n and reward_n > 0),
         "skills": src.get("skills") if isinstance(src.get("skills"), list) else [],

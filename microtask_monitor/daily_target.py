@@ -65,7 +65,8 @@ def progress(conn, today: str | None = None) -> dict[str, Any]:
             break
     costs_today = ledger.spent_today_usd(conn, today)
     net = round(received - costs_today, 4)
-    cap = float(control.settings(conn).get("max_daily_operating_cost_usd") or 0) if conn is not None else 0.0
+    spend = control.zero_spend_status(conn)
+    cap = float(spend["max_daily_operating_cost_usd"])
     return {
         "ok": True,
         "date": today,
@@ -79,6 +80,7 @@ def progress(conn, today: str | None = None) -> dict[str, Any]:
         "operating_costs_usd_today": costs_today,
         "net_pnl_usd_today": net,
         "max_daily_operating_cost_usd": cap,
+        "zero_spend": spend,
         "series_7_day": series,
         "note": "Progress uses recorded USD payments only. Advertised rewards are not income.",
     }

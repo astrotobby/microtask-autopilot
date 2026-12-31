@@ -154,6 +154,8 @@ class AutonomousPipelineTests(unittest.TestCase):
         self.assertEqual(statuses["taskmarket"], "READ-ONLY")
         self.assertEqual(statuses["immunefi"], "READ-ONLY")
         self.assertIn(payload["llm_router"]["status"], {"LIVE", "NEEDS KEY"})
+        self.assertEqual(payload["zero_spend"]["badge"], "ZERO-SPEND MODE ($0.00 max)")
+        self.assertIn("ZERO-SPEND MODE ($0.00 max)", text)
         self.assertIn("store", credentials.store_command("dealwork", "api_key"))
         missing = next(row for row in payload["platforms"] if row["id"] == "dealwork")
         if missing["status"] != "LIVE":
@@ -314,6 +316,9 @@ class AutonomousPipelineTests(unittest.TestCase):
         self.assertIn('id="reviewQueueCard"', dash)
         self.assertIn("/api/doctor", dash)
         self.assertIn("/api/review-queue", dash)
+        self.assertIn("ZERO-SPEND MODE ($0.00 max)", dash)
+        self.assertIn('id="zeroSpendBadge"', dash)
+        self.assertIn('id="doctorZeroSpend"', dash)
         self.assertNotIn("<script src=", dash.lower())
 
     def test_api_doctor_and_review_queue_endpoints(self):

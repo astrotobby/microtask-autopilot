@@ -58,6 +58,8 @@ _LIMITS = {"max_concurrency": (1, 4), "max_task_value_usd": (0, 100000), "min_ho
            "min_reward_usd": (0, 100000), "max_daily_tasks": (0, 500),
            "max_daily_operating_cost_usd": (0, 100000), "planning_cost_per_ai_run_usd": (0, 10000),
            "daily_earnings_target_usd": (0, 100000)}
+ZERO_SPEND_BADGE = "ZERO-SPEND MODE ($0.00 max)"
+SKIPPED_NONZERO_FEE = "skipped_nonzero_fee"
 
 
 class ControlError(ValueError):
@@ -75,7 +77,40 @@ def settings(conn) -> dict[str, Any]:
         with db.tx(conn):
             db.set_state(conn, "autonomy_settings", saved)
             db.set_state(conn, "autonomy_parallelism_v2_migrated", True)
-    return {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
+    merged = {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
+    if merged.get("max_daily_operating_cost_usd") is None:
+        merged["max_daily_operating_cost_usd"] = 0.0
+    return merged
+
+
+def operating_cost_cap(conn=None) -> float:
+    """Daily USD operating-cost cap. Missing or unreadable values default to 0.0."""
+    if conn is None:
+        return 0.0
+    raw = settings(conn).get("max_daily_operating_cost_usd")
+    if raw is None:
+        return 0.0
+    try:
+        return max(0.0, float(raw))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def zero_spend_mode(conn=None) -> bool:
+    return operating_cost_cap(conn) == 0.0
+
+
+def zero_spend_status(conn=None) -> dict[str, Any]:
+    cap = operating_cost_cap(conn)
+    active = cap == 0.0
+    return {
+        "active": active,
+        "max_daily_operating_cost_usd": cap,
+        "badge": ZERO_SPEND_BADGE if active else f"OPERATING-COST CAP (${cap:.2f} max)",
+        "note": "Earn-only: paid entry fees, bonds and other money-out actions stay blocked while the cap is $0.00."
+        if active else
+        "The owner raised the daily operating-cost cap. Specific money-out actions still need a recorded approval.",
+    }
 
 
 def update_settings(conn, changes: dict[str, Any]) -> dict[str, Any]:

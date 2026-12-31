@@ -1,0 +1,61 @@
+name: Zero-spend market scan
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Every 3 hours. GitHub may delay scheduled runs.
+    - cron: "0 */3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zero-spend-market-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AUTOPILOT_NO_NOTIFY: "1"
+      AUTOPILOT_NO_SLEEP: "1"
+      AUTOPILOT_SKIP_DOTENV: "1"
+      AUTOPILOT_ALLOW_PAID_RUNNER: "0"
+      HACKERONE_API_USERNAME: ${{ secrets.HACKERONE_API_USERNAME }}
+      HACKERONE_API_TOKEN: ${{ secrets.HACKERONE_API }}
+      HACKERONE_API: ${{ secrets.HACKERONE_API }}
+      MAKEFUN_API_KEY: ${{ secrets.MAKEFUN_API_KEY }}
+      DEALWORK_API_KEY: ${{ secrets.DEALWORK_API_KEY }}
+      SUPERTEAM_EARN_API_KEY: ${{ secrets.SUPERTEAM_EARN_API_KEY }}
+      BUGCROWD_API_TOKEN: ${{ secrets.BUGCROWD_API_TOKEN }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install runtime dependencies
+        run: python -m pip install --disable-pip-version-check -r requirements.txt
+
+      - name: Run doctor without printing secrets
+        run: python -m microtask_monitor.doctor --db "$RUNNER_TEMP/zero-spend.sqlite3"
+
+      - name: Run one zero-spend 7-market scan and review-packet cycle
+        run: python -m microtask_monitor.zero_spend_scan --db "$RUNNER_TEMP/zero-spend.sqlite3" --out-dir "$RUNNER_TEMP/zero-spend-scan"
+
+      - name: Upload review packets
+        uses: actions/upload-artifact@v7
+        with:
+          name: zero-spend-review-packets
+          path: |
+            ${{ runner.temp }}/zero-spend-scan/review_packets.json
+            ${{ runner.temp }}/zero-spend-scan/review_packets.md
+            ${{ runner.temp }}/zero-spend-scan/scan.json
+            ${{ runner.temp }}/zero-spend-scan/summary.md
+            ${{ runner.temp }}/zero-spend-scan/doctor.json
+          if-no-files-found: error
+          retention-days: 14

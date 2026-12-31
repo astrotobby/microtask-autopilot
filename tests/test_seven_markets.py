@@ -129,7 +129,7 @@ class SevenMarketTests(unittest.TestCase):
 
     def test_env_example_lists_optional_bounty_credentials_without_values(self):
         text = (ROOT / ".env.example").read_text(encoding="utf-8")
-        for name in ("HACKERONE_API_USERNAME=", "HACKERONE_API_TOKEN=", "BUGCROWD_API_TOKEN="):
+        for name in ("HACKERONE_API_USERNAME=", "HACKERONE_API_TOKEN=", "HACKERONE_API=", "BUGCROWD_API_TOKEN="):
             self.assertIn(name, text)
             self.assertNotRegex(text, name + r"\S")
 

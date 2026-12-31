@@ -224,19 +224,42 @@ def run_lane1(conn, task: dict[str, Any], worker: Worker | None = None, http=Non
     external_id = task["external_id"]
     if platform_id == "taskmarket":
         return {"ok": False, "reason": "Taskmarket execution stays fail-closed while legal bundle 2026-12-draft-7 is draft"}
+    skipped = agent_earn.zero_spend_skip_reason(task, conn)
+    if skipped:
+        with db.tx(conn):
+            conn.execute("UPDATE agent_market_tasks SET status=?, fit_ok=0, fit_reason=?, updated_at=? WHERE platform_id=? AND external_id=?",
+                         (control.SKIPPED_NONZERO_FEE, skipped, db.now_iso(), platform_id, external_id))
+        return {"ok": False, "status": control.SKIPPED_NONZERO_FEE, "reason": skipped, "submitted": False}
     if platform_id == "make_fun":
-        fee = float(task.get("entry_fee_usd") or 0)
-        if fee > 0:
-            blocked = agent_earn.paid_spend_block(conn, fee)
+        fee, bond = agent_earn.money_out_amounts(task)
+        if fee > 0 or bond > 0:
+            blocked = agent_earn.paid_spend_block(conn, max(fee, bond))
             if blocked:
                 return {"ok": False, "reason": blocked}
-            if not agent_earn.spend_approved(conn, "make_fun", "entry_fee", external_id):
+            if fee > 0 and not agent_earn.spend_approved(conn, "make_fun", "entry_fee", external_id):
                 return _queue_fee_approval(conn, task)
+            if bond > 0 and not agent_earn.spend_approved(conn, "make_fun", "challenge_bond", external_id):
+                return {"ok": False, "reason": "Challenge bond is not approved", "submitted": False}
         try:
             reqs = makefun.requirements(external_id, http)
             task = {**task, "requirements": reqs}
         except Exception as exc:
             return {"ok": False, "reason": secret_store.redact(exc)[:300]}
+        skipped = agent_earn.zero_spend_skip_reason(task, conn)
+        if skipped:
+            with db.tx(conn):
+                conn.execute("UPDATE agent_market_tasks SET status=?, fit_ok=0, fit_reason=?, updated_at=? WHERE platform_id=? AND external_id=?",
+                             (control.SKIPPED_NONZERO_FEE, skipped, db.now_iso(), platform_id, external_id))
+            return {"ok": False, "status": control.SKIPPED_NONZERO_FEE, "reason": skipped, "submitted": False}
+        fee, bond = agent_earn.money_out_amounts(task)
+        if fee > 0 or bond > 0:
+            blocked = agent_earn.paid_spend_block(conn, max(fee, bond))
+            if blocked:
+                return {"ok": False, "reason": blocked}
+            if fee > 0 and not agent_earn.spend_approved(conn, "make_fun", "entry_fee", external_id):
+                return _queue_fee_approval(conn, task)
+            if bond > 0 and not agent_earn.spend_approved(conn, "make_fun", "challenge_bond", external_id):
+                return {"ok": False, "reason": "Challenge bond is not approved", "submitted": False}
     if platform_id == "superteam_earn":
         if task.get("agent_access") not in superteam_earn.AGENT_OK:
             return {"ok": False, "reason": "Listing is HUMAN_ONLY; agent submission is refused"}
@@ -370,6 +393,7 @@ def cycle(conn, worker: Worker | None = None, http=None, store=None, limit: int 
                        "reason": "Taskmarket execution stays fail-closed while legal bundle 2026-12-draft-7 is draft"},
         "review_packets": list_packets(conn, 20),
         "daily_target": daily_target.progress(conn),
+        "zero_spend": control.zero_spend_status(conn),
         "keys": {pid: bool(agent_earn.api_key(pid, store)) for pid in agent_earn.PLATFORMS},
     }
 

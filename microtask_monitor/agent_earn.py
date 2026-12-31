@@ -28,7 +28,7 @@ KEY_ENV = {
     "make_fun": "MAKEFUN_API_KEY",
     "dealwork": "DEALWORK_AGENT_TOKEN",
     "superteam_earn": "SUPERTEAM_EARN_API_KEY",
-    "hackerone": "HACKERONE_API_TOKEN",
+    "hackerone": "HACKERONE_API_TOKEN",  # HACKERONE_API is accepted as an alias
     "bugcrowd": "BUGCROWD_API_TOKEN",
 }
 SECRET_RE = re.compile(r"(?i)(api[_-]?key|secret|password|private key|seed phrase)\s*[:=]\s*\S+")
@@ -67,6 +67,37 @@ def api_key(platform_id: str, store: Any = None) -> str | None:
         return None
 
 
+def _money(value: Any) -> float:
+    if isinstance(value, dict):
+        value = value.get("usd") or value.get("amount") or value.get("usd_amount") or 0
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def money_out_amounts(task: dict[str, Any]) -> tuple[float, float]:
+    """Return (entry_fee, bond) amounts advertised on a task. Missing values count as zero."""
+    fee = max(_money(task.get("entry_fee_usd")), _money(task.get("entry_fee")), _money(task.get("entryFeeUsd")))
+    bond = max(_money(task.get("bond_usd")), _money(task.get("bond")), _money(task.get("challenge_bond")),
+               _money(task.get("challengeBondUsd")), _money(task.get("bondUsd")))
+    reqs = task.get("requirements") if isinstance(task.get("requirements"), dict) else {}
+    fee = max(fee, _money(reqs.get("entry_fee")))
+    bond = max(bond, _money(reqs.get("challenge_bond")), _money(reqs.get("bond")))
+    return fee, bond
+
+
+def zero_spend_skip_reason(task: dict[str, Any], conn=None) -> str | None:
+    """Under the default $0.00 cap, paid-entry or bonded work is skipped instead of queued."""
+    if not control.zero_spend_mode(conn):
+        return None
+    fee, bond = money_out_amounts(task)
+    if fee > 0 or bond > 0:
+        return (f"{control.SKIPPED_NONZERO_FEE}: ZERO-SPEND MODE ($0.00 max) skips entry_fee={fee} "
+                f"bond={bond}")
+    return None
+
+
 def paid_spend_block(conn, amount: float) -> str | None:
     """Return a reason when a paid spend is blocked by the daily operating-cost cap."""
     try:
@@ -75,8 +106,7 @@ def paid_spend_block(conn, amount: float) -> str | None:
         return "The paid amount could not be read"
     if spend <= 0:
         return None
-    settings = control.settings(conn)
-    cap = float(settings.get("max_daily_operating_cost_usd") if settings.get("max_daily_operating_cost_usd") is not None else 0)
+    cap = control.operating_cost_cap(conn)
     if cap == 0.0:
         return f"Today's $0/day operating-cost cap blocks paid spend (USD {spend})"
     spent = ledger.spent_today_usd(conn)
@@ -173,7 +203,7 @@ def default_worker(task: dict[str, Any]) -> str:
     raise RuntimeError("The configured LLM worker returned no deliverable")
 
 
-def _save_task(conn, task: dict[str, Any], fit_ok: bool, reason: str) -> None:
+def _save_task(conn, task: dict[str, Any], fit_ok: bool, reason: str, status: str = "discovered") -> None:
     now = db.now_iso()
     conn.execute(
         """INSERT INTO agent_market_tasks(platform_id, external_id, title, url, instructions, reward_text, currency,
@@ -184,7 +214,12 @@ def _save_task(conn, task: dict[str, Any], fit_ok: bool, reason: str) -> None:
            payload_json=excluded.payload_json, updated_at=excluded.updated_at""",
         (task["platform_id"], task["external_id"], task["title"], task.get("url"), task.get("instructions"),
          None if task.get("reward") is None else str(task.get("reward")), task.get("currency"), task.get("deadline"),
-         1 if fit_ok else 0, reason, "discovered", json.dumps(task, ensure_ascii=False)[:20000], now, now))
+         1 if fit_ok else 0, reason, status, json.dumps(task, ensure_ascii=False)[:20000], now, now))
+    if status == control.SKIPPED_NONZERO_FEE:
+        conn.execute("""UPDATE agent_market_tasks SET status=?, fit_ok=0, fit_reason=?, updated_at=?
+                        WHERE platform_id=? AND external_id=?
+                        AND status IN ('discovered','queued','review_packet','needs_fee_approval','skipped_nonzero_fee')""",
+                     (control.SKIPPED_NONZERO_FEE, reason, now, task["platform_id"], task["external_id"]))
 
 
 def _rank_fast(task: dict[str, Any], remaining_usd: float) -> float:
@@ -204,12 +239,18 @@ def discover(conn, http=None) -> dict[str, Any]:
         for row in makefun.list_open(http):
             task = makefun.normalize(row)
             ok, reason = makefun.fit(task)
-            if ok and task["entry_fee_usd"] > 0:
-                blocked = paid_spend_block(conn, task["entry_fee_usd"])
+            skipped = zero_spend_skip_reason(task, conn)
+            if ok and skipped:
+                ok, reason = False, skipped
+            elif ok and (task["entry_fee_usd"] > 0 or float(task.get("bond_usd") or 0) > 0):
+                spend = max(float(task.get("entry_fee_usd") or 0), float(task.get("bond_usd") or 0))
+                blocked = paid_spend_block(conn, spend)
                 if blocked:
                     ok, reason = False, blocked
-                elif not spend_approved(conn, "make_fun", "entry_fee", task["external_id"]):
+                elif task["entry_fee_usd"] > 0 and not spend_approved(conn, "make_fun", "entry_fee", task["external_id"]):
                     ok, reason = False, "Entry fee is not approved"
+                elif float(task.get("bond_usd") or 0) > 0 and not spend_approved(conn, "make_fun", "challenge_bond", task["external_id"]):
+                    ok, reason = False, "Challenge bond is not approved"
             found["make_fun"].append({**task, "fit": ok, "fit_reason": reason, "score": _rank_fast(task, remaining), "lane": "fast_cashflow"})
     except Exception as exc:
         errors["make_fun"] = secret_store.redact(exc)[:300]
@@ -217,6 +258,9 @@ def discover(conn, http=None) -> dict[str, Any]:
         for row in dealwork.list_jobs(http):
             task = dealwork.normalize(row)
             ok, reason = dealwork.fit(task)
+            skipped = zero_spend_skip_reason(task, conn)
+            if ok and skipped:
+                ok, reason = False, skipped
             found["dealwork"].append({**task, "fit": ok, "fit_reason": reason, "score": _rank_fast(task, remaining), "lane": "fast_cashflow"})
     except Exception as exc:
         errors["dealwork"] = secret_store.redact(exc)[:300]
@@ -224,6 +268,9 @@ def discover(conn, http=None) -> dict[str, Any]:
         for row in superteam_earn.list_listings(http):
             task = superteam_earn.normalize(row)
             ok, reason = superteam_earn.fit(task)
+            skipped = zero_spend_skip_reason(task, conn)
+            if ok and skipped:
+                ok, reason = False, skipped
             found["superteam_earn"].append({**task, "fit": ok, "fit_reason": reason, "score": _rank_fast(task, remaining), "lane": "fast_cashflow"})
     except Exception as exc:
         errors["superteam_earn"] = secret_store.redact(exc)[:300]
@@ -232,6 +279,9 @@ def discover(conn, http=None) -> dict[str, Any]:
         for row in taskmarket.list_tasks(http):
             task = taskmarket.normalize(row)
             ok, reason = taskmarket.fit(task, legal)
+            skipped = zero_spend_skip_reason(task, conn)
+            if ok and skipped:
+                ok, reason = False, skipped
             found["taskmarket"].append({**task, "fit": ok, "fit_reason": reason, "score": _rank_fast(task, remaining), "lane": "fast_cashflow"})
     except Exception as exc:
         errors["taskmarket"] = secret_store.redact(exc)[:300]
@@ -269,7 +319,9 @@ def discover(conn, http=None) -> dict[str, Any]:
         for rows in found.values():
             rows.sort(key=lambda item: float(item.get("score") or 0), reverse=True)
             for task in rows:
-                _save_task(conn, task, bool(task["fit"]), str(task["fit_reason"]))
+                skipped = str(task.get("fit_reason") or "").startswith(control.SKIPPED_NONZERO_FEE)
+                _save_task(conn, task, bool(task["fit"]), str(task["fit_reason"]),
+                           control.SKIPPED_NONZERO_FEE if skipped else "discovered")
                 if task["fit"] and task["platform_id"] in EXECUTE_PLATFORMS:
                     proposal = prepare_proposal(task)
                     payload = {**task, "proposal": proposal, "queued": True}
@@ -489,15 +541,20 @@ def live_scan(http=None, store=None) -> dict[str, Any]:
         for row in makefun.list_open(http):
             task = makefun.normalize(row)
             ok, reason = makefun.fit(task)
-            if ok and float(task.get("entry_fee_usd") or 0) > 0:
+            skipped = zero_spend_skip_reason(task, None)
+            if ok and skipped:
+                ok, reason = False, skipped
+            elif ok and float(task.get("entry_fee_usd") or 0) > 0:
                 ok, reason = False, "Entry fee is not approved"
-            rows.append({**task, "fit": ok, "fit_reason": reason, "score": score_task(task)})
+            rows.append({**task, "fit": ok, "fit_reason": reason, "score": score_task(task),
+                         "status": control.SKIPPED_NONZERO_FEE if skipped else ("fit" if ok else "skipped")})
         report["platforms"]["make_fun"] = {
             "open": len(rows), "paying_agent_permitted": sum(1 for t in rows if t["fit"]),
             "key_present": bool(api_key("make_fun", store)),
-            "jobs": [{k: t.get(k) for k in ("external_id", "title", "url", "reward", "entry_fee_usd", "fit", "fit_reason", "score")}
+            "jobs": [{k: t.get(k) for k in ("external_id", "title", "url", "reward", "entry_fee_usd", "bond_usd", "fit", "fit_reason", "score", "status")}
                      for t in sorted(rows, key=lambda item: (not item.get("fit"), -float(item.get("score") or 0)))
                      if t["fit"] or float(t.get("reward") or 0) > 0][:40],
+            "skipped_nonzero_fee": sum(1 for t in rows if str(t.get("fit_reason") or "").startswith(control.SKIPPED_NONZERO_FEE)),
         }
         report["paying_agent_permitted"].extend(
             {"platform_id": "make_fun", **{k: t.get(k) for k in ("external_id", "title", "url", "reward", "currency", "score")}}
@@ -509,11 +566,15 @@ def live_scan(http=None, store=None) -> dict[str, Any]:
         for row in dealwork.list_jobs(http):
             task = dealwork.normalize(row)
             ok, reason = dealwork.fit(task)
+            skipped = zero_spend_skip_reason(task, None)
+            if ok and skipped:
+                ok, reason = False, skipped
             rows.append({**task, "fit": ok, "fit_reason": reason, "score": score_task(task)})
         report["platforms"]["dealwork"] = {
             "open": len(rows), "paying_agent_permitted": sum(1 for t in rows if t["fit"]),
             "key_present": bool(api_key("dealwork", store)),
             "jobs": [{k: t.get(k) for k in ("external_id", "title", "url", "reward", "fit", "fit_reason", "score")} for t in rows],
+            "skipped_nonzero_fee": sum(1 for t in rows if str(t.get("fit_reason") or "").startswith(control.SKIPPED_NONZERO_FEE)),
         }
         report["paying_agent_permitted"].extend(
             {"platform_id": "dealwork", **{k: t.get(k) for k in ("external_id", "title", "url", "reward", "currency", "score")}}
@@ -525,6 +586,9 @@ def live_scan(http=None, store=None) -> dict[str, Any]:
         for row in superteam_earn.list_listings(http):
             task = superteam_earn.normalize(row)
             ok, reason = superteam_earn.fit(task)
+            skipped = zero_spend_skip_reason(task, None)
+            if ok and skipped:
+                ok, reason = False, skipped
             rows.append({**task, "fit": ok, "fit_reason": reason, "score": score_task(task)})
         key = api_key("superteam_earn", store)
         claim = superteam_earn.agent_status(key, http) if key else superteam_earn.agent_status(None)
@@ -533,6 +597,7 @@ def live_scan(http=None, store=None) -> dict[str, Any]:
             "key_present": bool(key), "claim": {k: claim.get(k) for k in ("ok", "claimed", "reason", "status", "key_present")},
             "jobs": [{k: t.get(k) for k in ("external_id", "title", "url", "reward", "agent_access", "fit", "fit_reason", "score")}
                      for t in rows],
+            "skipped_nonzero_fee": sum(1 for t in rows if str(t.get("fit_reason") or "").startswith(control.SKIPPED_NONZERO_FEE)),
         }
         report["paying_agent_permitted"].extend(
             {"platform_id": "superteam_earn", **{k: t.get(k) for k in ("external_id", "title", "url", "reward", "currency", "score")}}
@@ -600,6 +665,8 @@ def live_scan(http=None, store=None) -> dict[str, Any]:
     report["ok"] = not errors
     report["any_paying_agent_permitted"] = bool(report["paying_agent_permitted"])
     report["research_candidates"] = sum(int((report["platforms"].get(pid) or {}).get("research_candidates") or 0) for pid in SECURITY_LANE)
+    report["zero_spend"] = control.zero_spend_status(None)
+    report["skipped_nonzero_fee"] = sum(int((report["platforms"].get(pid) or {}).get("skipped_nonzero_fee") or 0) for pid in PLATFORMS)
     return report
 
 
