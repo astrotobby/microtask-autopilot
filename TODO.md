@@ -8,7 +8,7 @@ The approved Blueprint is the plan. The confirmed scope is to continue the exist
 
 ## Public project overview and platform directory
 - [ ] Present the Kenya-focused Microtask Autopilot purpose, current project status, and clear safe-use boundaries.
-- [ ] Display the existing 27-platform registry with useful tracking states and make no fabricated opportunity claims.
+- [ ] Display the existing 30-platform registry with useful tracking states and make no fabricated opportunity claims.
 - [x] Record AI-permitted platform research in docs/AI_PERMITTED_PLATFORMS.md and keep draft or unclear platforms gated.
 - [x] Add official-API adapters for make.fun, dealwork.ai and Superteam Earn, with money-out actions off until the owner approves each one.
 - [x] Add the dealwork.ai connect receiver, Windows token setup, and self-test steps.

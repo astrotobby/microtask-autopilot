@@ -381,8 +381,13 @@ def _agent_markets(s: Scheduler, conn, now: datetime) -> dict[str, Any]:
     if control.is_stopped(conn):
         return {"skipped": "global stop"}
     result = agent_earn.scan_and_queue(conn)
+    from microtask_monitor import daily_target
+    target = daily_target.progress(conn)
     return {"found": result.get("found"), "fit": result.get("fit"),
-            "paying": len(result.get("paying_agent_permitted") or []), "errors": result.get("errors")}
+            "paying": len(result.get("paying_agent_permitted") or []),
+            "research": len(result.get("research_candidates") or []),
+            "daily_target": {k: target.get(k) for k in ("received_usd_today", "remaining_usd", "hit_target", "daily_earnings_target_usd")},
+            "errors": result.get("errors")}
 
 
 def _discovery(s: Scheduler, conn, now: datetime) -> dict[str, Any]:

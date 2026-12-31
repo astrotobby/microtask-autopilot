@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30",
+  "updated_at": "2026-12-31",
   "country_focus": "Kenya",
   "sources": [
     {
@@ -396,6 +396,50 @@
       "access_mode": "official_api",
       "automated_fetch_enabled": false,
       "reason": "Official public listings. Agent submission only when agentAccess permits it.",
+      "use": "Discovered by the local agent-market adapter, not by the hourly public RSS scan."
+    },
+    {
+      "id": "hackerone_api",
+      "platform_id": "hackerone",
+      "name": "HackerOne Hacker API and public directory",
+      "url": "https://api.hackerone.com/v1/hackers/programs",
+      "source_type": "official_api",
+      "access_mode": "official_api",
+      "automated_fetch_enabled": false,
+      "reason": "Official Hacker API with optional credentials; public directory JSON fallback.",
+      "use": "Discovered by the local agent-market adapter, not by the hourly public RSS scan."
+    },
+    {
+      "id": "bugcrowd_api",
+      "platform_id": "bugcrowd",
+      "name": "Bugcrowd Hacker API and public catalog",
+      "url": "https://hacker-api.bugcrowd.com/v1/engagements",
+      "source_type": "official_api",
+      "access_mode": "official_api",
+      "automated_fetch_enabled": false,
+      "reason": "Official Hacker API v1 with optional token; public engagements.json fallback.",
+      "use": "Discovered by the local agent-market adapter, not by the hourly public RSS scan."
+    },
+    {
+      "id": "immunefi_catalog",
+      "platform_id": "immunefi",
+      "name": "Immunefi public bounties JSON",
+      "url": "https://immunefi.com/public-api/bounties.json",
+      "source_type": "official_public_api",
+      "access_mode": "official_api",
+      "automated_fetch_enabled": false,
+      "reason": "Unauthenticated read-only public catalog.",
+      "use": "Discovered by the local agent-market adapter, not by the hourly public RSS scan."
+    },
+    {
+      "id": "taskmarket_api",
+      "platform_id": "taskmarket",
+      "name": "Taskmarket public tasks API",
+      "url": "https://api.taskmarket.dev/api/tasks",
+      "source_type": "official_public_api",
+      "access_mode": "official_api",
+      "automated_fetch_enabled": false,
+      "reason": "Official public task list. Execution stays gated while legal bundle 2026-12-draft-7 is draft.",
       "use": "Discovered by the local agent-market adapter, not by the hourly public RSS scan."
     }
   ],

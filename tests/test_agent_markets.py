@@ -57,6 +57,22 @@ class FakeHttp:
                 {"id": "a1", "slug": "agent-ok", "title": "Agent Python challenge", "status": "OPEN", "agentAccess": "AGENT_ALLOWED",
                  "rewardAmount": 200, "token": "USDC", "region": "Global", "isWinnersAnnounced": False},
             ]
+        if url == "https://api.taskmarket.dev/api/legal/status":
+            return 200, {"bundle": {"version": "2026-12-draft-7", "status": "draft", "enforcementEnabled": False, "acceptanceAvailable": False}}
+        if url == "https://api.taskmarket.dev/api/tasks":
+            return 200, {"tasks": [{"id": "tm-1", "status": "open", "phase": "active", "reward": "2500000",
+                                    "description": "Title: Write a Python parser\nDo the work.", "mode": "bounty"}]}
+        if url.startswith("https://hackerone.com/programs/search"):
+            return 200, {"results": [{"handle": "acme", "name": "Acme", "url": "/acme",
+                                      "meta": {"submission_state": "open", "offers_bounties": True, "minimum_bounty": 500, "default_currency": "usd"}}]}
+        if url.startswith("https://bugcrowd.com/engagements.json"):
+            return 200, {"engagements": [{"name": "Acme BB", "briefUrl": "/engagements/acme", "accessStatus": "open",
+                                          "isPrivate": False, "rewardSummary": {"maxReward": "$3,000"}}]}
+        if url == "https://immunefi.com/public-api/bounties.json":
+            return 200, [{"project": "Vault", "slug": "vault", "maxBounty": 50000, "kyc": False, "inviteOnly": False,
+                          "isPaused": False, "language": ["Solidity"], "ecosystem": ["Ethereum"],
+                          "assets": [{"url": "https://github.com/acme/vault", "type": "smart_contract"}],
+                          "pocPerTypeAndSeverity": ["smart_contract - critical"]}]
         return 404, {"error": "unexpected " + url}
 
 
@@ -209,6 +225,8 @@ class AgentMarketTests(unittest.TestCase):
         self.assertNotIn(("superteam_earn", "h1"), ids)
         text = agent_markets_scan.render(report)
         self.assertIn("dealwork", text)
+        self.assertIn("hackerone", text)
+        self.assertIn("immunefi", text)
         self.assertNotIn("ahk_", text)
         self.assertNotIn("Bearer", text)
 

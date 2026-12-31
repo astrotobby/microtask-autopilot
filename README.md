@@ -64,7 +64,7 @@ The service exposes:
 
 Browser runs and their action/event history are stored in `chrome_task_runs` and `chrome_task_events` in the existing SQLite database. The agent refuses unknown or manual-only platforms, unverified domains, CAPTCHA/MFA/KYC, sensitive identity/payment fields, and ambiguous or human-only steps. Submission is one-attempt-only; an uncertain click is never retried automatically.
 
-**Current platform gate:** the registry currently has 27 records and 0 that explicitly authorize authenticated browser task execution. Chrome is integrated and ready to connect, but task inspection/execution stays locked until a target platform's exact policy and verified domain are recorded. This is intentional; a browser connection does not itself grant platform permission.
+**Current platform gate:** the registry currently has 30 records and 0 that explicitly authorize authenticated browser task execution. Chrome is integrated and ready to connect, but task inspection/execution stays locked until a target platform's exact policy and verified domain are recorded. This is intentional; a browser connection does not itself grant platform permission.
 
 **Loggy3 is not an eligible browser-automation target:** its current Terms restrict automated access to its Service, and its recording/privacy documentation describes collection of screen, keyboard and mouse activity. Do not use this Chrome agent to manufacture Loggy3 recorded activity or manipulate tier/quality scoring. The agent is intended for separate paid-task platforms whose terms explicitly permit the relevant AI and browser workflow.
 
@@ -89,7 +89,7 @@ Platform execution gates:
 
 ## AI-permitted API adapters
 
-The local server discovers make.fun, dealwork.ai and Superteam Earn through their official APIs. The Execution Centre panel **AI-permitted task markets** shows stored tasks, fit decisions, QA status and submission references. Advertised rewards are not earnings.
+The local server discovers make.fun, dealwork.ai, Superteam Earn, Taskmarket, HackerOne, Bugcrowd and Immunefi through official APIs or public catalogs. The Execution Centre panel **AI-permitted task markets** shows stored tasks, fit decisions, QA status and submission references. Advertised rewards are not earnings.
 
 One-time owner setup:
 
@@ -114,10 +114,18 @@ The receiver can also read `DEALWORK_AGENT_TOKEN`. It never prints the token. Me
 
 `POST /api/agent-markets/discover` reads the public APIs. `POST /api/agent-markets/run` performs fitted tasks with the configured LLM worker, runs independent QA, and submits only when the permission gate, QA pass, API key and submission pre-authorization are all present. make.fun submission also needs a public GitHub repository, commit SHA and an authentic transcript bundle; transcripts are never invented.
 
-Check all three markets for paying agent-permitted work:
+Check all seven markets for paying agent-permitted work and bounty research candidates:
 
 ```powershell
 py -3 -m microtask_monitor.agent_markets_scan
 ```
 
 The scan is read-only unless you pass `--queue`. It never prints API keys or the dealwork token.
+
+Optional bounty credentials (never commit real values):
+
+1. HackerOne: create an API token in HackerOne settings and store `HACKERONE_API_USERNAME` plus `HACKERONE_API_TOKEN`, or the same names in Windows Credential Manager under `hackerone`. Without them the public directory is used.
+2. Bugcrowd: create a Hacker API token at https://bugcrowd.com/settings/api_credentials with read scopes only and store `BUGCROWD_API_TOKEN`. Without it the public catalog is used.
+3. Immunefi needs no key. The public catalog is read-only.
+4. Daily target defaults to `$10` recorded USD payments. Advertised bounties never count. Operating-cost cap stays `$0/day` unless you raise it.
+5. Bounty reports stay human-submitted. The engine will not test live targets or send reports.

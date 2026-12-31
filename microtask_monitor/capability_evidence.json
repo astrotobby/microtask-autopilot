@@ -117,6 +117,101 @@
       "notes": "Alignerr is retired in the repo. No official API found.",
       "verified_at": "2026-12-31",
       "expires_at": "2027-03-31"
+    },
+    {
+      "platform_id": "hackerone",
+      "capability": "public_discovery",
+      "state": "allowed",
+      "source_url": "https://api.hackerone.com/getting-started-hacker-api/",
+      "source_type": "api_documentation",
+      "clause": "The HackerOne Hacker API can be used to query or update information about reports, programs, bounties, and earnings.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31",
+      "scope": "Read-only program discovery via official API or public directory. Does not authorize automatic submission."
+    },
+    {
+      "platform_id": "hackerone",
+      "capability": "authenticated_monitoring",
+      "state": "allowed",
+      "source_url": "https://api.hackerone.com/getting-started-hacker-api/",
+      "source_type": "api_documentation",
+      "clause": "HTTP Basic authentication is used to authenticate to the API. As a user, you can generate and manage API Tokens from your API settings page.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31",
+      "scope": "Read-only authenticated program, scope, bounty table and eligibility reads."
+    },
+    {
+      "platform_id": "hackerone",
+      "capability": "automatic_submission",
+      "state": "prohibited",
+      "source_url": "https://www.hackerone.com/policies/code-of-conduct",
+      "source_type": "platform_terms",
+      "clause": "Hackbots must not operate in a fully autonomous manner. We employ a hacker-in-the-loop model, requiring human experts to investigate, validate, and confirm all potential vulnerabilities before submitting.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "platform_id": "bugcrowd",
+      "capability": "public_discovery",
+      "state": "allowed",
+      "source_url": "https://docs.bugcrowd.com/hacker-api/getting-started/",
+      "source_type": "api_documentation",
+      "clause": "Every endpoint path starts with the version prefix /v1. For example, to list engagements, call https://hacker-api.bugcrowd.com/v1/engagements.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31",
+      "scope": "Read-only engagement discovery via official API or public catalog."
+    },
+    {
+      "platform_id": "bugcrowd",
+      "capability": "authenticated_monitoring",
+      "state": "allowed",
+      "source_url": "https://docs.bugcrowd.com/hacker-api/authentication/",
+      "source_type": "api_documentation",
+      "clause": "All requests to the Bugcrowd Hacker API must be authenticated with an API token sent in the Authorization header.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31",
+      "scope": "Read-only engagements, scope and submission status."
+    },
+    {
+      "platform_id": "bugcrowd",
+      "capability": "automatic_submission",
+      "state": "prohibited",
+      "source_url": "https://docs.bugcrowd.com/researchers/onboarding/ai-privacy-security/",
+      "source_type": "platform_terms",
+      "clause": "Researchers must manually verify the accuracy and reproducibility of any findings assisted by GenAI. Automated or unverified outputs are not accepted as valid submissions.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "platform_id": "immunefi",
+      "capability": "public_discovery",
+      "state": "allowed",
+      "source_url": "https://immunefi.com/public-api/bounties.json",
+      "source_type": "api_documentation",
+      "clause": "Unauthenticated read-only public JSON catalog of bug bounty programs, including project, max bounty, KYC flag, ecosystems, languages, assets in scope and PoC rules.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31",
+      "scope": "Public catalog discovery only."
+    },
+    {
+      "platform_id": "immunefi",
+      "capability": "ai_execution",
+      "state": "prohibited",
+      "source_url": "https://immunefi.com/rules/",
+      "source_type": "platform_terms",
+      "clause": "Submitting AI-generated/automated scanner bug reports that lack the required information regarding the vulnerability's impact on the reported asset",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31"
+    },
+    {
+      "platform_id": "immunefi",
+      "capability": "automatic_submission",
+      "state": "prohibited",
+      "source_url": "https://immunefi.com/rules/",
+      "source_type": "platform_terms",
+      "clause": "Submitting a bug report that is not substantially your own. Submitting spam/very low-quality bug reports. Placeholder bug submissions.",
+      "verified_at": "2026-12-31",
+      "expires_at": "2027-03-31"
     }
   ]
 }

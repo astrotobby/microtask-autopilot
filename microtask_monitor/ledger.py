@@ -20,9 +20,9 @@ from datetime import date
 from typing import Any
 
 try:
-    from microtask_monitor import control, db, permissions, policy, task_intel, workflow as wf
+    from microtask_monitor import control, daily_target, db, permissions, policy, task_intel, workflow as wf
 except ImportError:  # pragma: no cover
-    import control, db, permissions, policy, task_intel, workflow as wf
+    import control, daily_target, db, permissions, policy, task_intel, workflow as wf
 
 METHODS = ("paypal", "payoneer", "bank_transfer", "mpesa", "other")
 AVAILABILITY = ("documented", "unverified", "not_available")
@@ -315,4 +315,5 @@ def planning_execution_cost(conn, assignment: dict[str, Any], automation_class: 
 def view(conn) -> dict[str, Any]:
     return {"totals": totals(conn), "entries": entries(conn), "by_platform": by_platform(conn), "trend": trend(conn),
             "payout_compatibility": payout_compatibility(conn), "methods": list(METHODS), "owned_methods": owned_methods(conn),
-            "operating_costs": list_costs(conn), "pnl": pnl(conn), "cost_categories": list(COST_CATEGORIES)}
+            "operating_costs": list_costs(conn), "pnl": pnl(conn), "cost_categories": list(COST_CATEGORIES),
+            "daily_target": daily_target.progress(conn)}

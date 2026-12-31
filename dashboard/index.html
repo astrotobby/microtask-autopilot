@@ -87,7 +87,7 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   <button data-tab="whop">Whop Workforce</button>
   <button data-tab="earnings">Earnings</button>
   <button data-tab="earning-proof">Earning Proof</button>
-  <button data-tab="platforms">Platforms (27)</button>
+  <button data-tab="platforms">Platforms (30)</button>
   <button data-tab="connections">Connections</button>
   <button data-tab="notifications">Notifications <span class="badge hidden" id="notifBadge">0</span></button>
  </nav>
@@ -110,7 +110,7 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   <div id="actionList" class="card"></div>
   <div class="grid" style="margin-top:12px" id="overviewCards"></div>
   <div class="grid" style="margin-top:12px">
-   <div class="card"><div class="muted">Tracked platforms</div><div class="metric" id="mPlatforms">27</div></div>
+   <div class="card"><div class="muted">Tracked platforms</div><div class="metric" id="mPlatforms">30</div></div>
    <div class="card"><div class="muted">Platform-level Kenya-confirmed sources</div><div class="metric" id="mActive">0</div><div class="muted">A listing may still confirm Kenya individually; platform-level eligibility is not assumed.</div></div>
   </div>
   <div class="section-head"><h2>Best current opportunities</h2><button class="btn small" data-goto="opportunities">Open explorer</button></div>
@@ -210,8 +210,9 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   <h1>Execution Centre</h1>
   <p class="muted">Turn real task instructions from your own account into checked deliverables. The local worker prepares files in an isolated workspace and independent quality checks run. The separate Chrome bridge can inspect and execute task steps only on platforms whose verified capability record explicitly permits those actions; otherwise the platform interaction remains yours. AI assistance is task-specific. This agent does not bypass CAPTCHAs, MFA, KYC, location restrictions, or platform rules, and never handles withdrawals.</p>
   <div class="card" id="agentMarketsCard" style="margin:12px 0">
-   <div class="section-head"><div><h2>AI-permitted task markets</h2><p class="muted">Official APIs only: make.fun, dealwork.ai, and Superteam Earn listings marked agent-eligible. Taskmarket stays gated while its legal bundle is a draft. Entry fees, claims and withdrawals are never sent unless you approve that specific spend. Advertised rewards are not money received.</p></div><div class="row" style="flex:0 0 auto"><button class="btn" type="button" onclick="loadAgentMarkets()">Refresh</button><button class="btn primary" type="button" onclick="discoverAgentMarkets()">Discover</button></div></div>
-   <div id="agentMarketsState" class="muted">Loading AI-permitted market records…</div>
+   <div class="section-head"><div><h2>Seven-market earning engine</h2><p class="muted">Fast-cashflow: make.fun, dealwork.ai, Superteam Earn, Taskmarket (execution gated while the legal bundle is draft). Security bounty: HackerOne, Bugcrowd, Immunefi — discovery and human-review packets only. Automatic bounty submission is prohibited. Advertised rewards are not money received. Daily target progress uses recorded payments only.</p></div><div class="row" style="flex:0 0 auto"><button class="btn" type="button" onclick="loadAgentMarkets()">Refresh</button><button class="btn primary" type="button" onclick="discoverAgentMarkets()">Discover</button></div></div>
+   <div id="dailyTargetState" class="muted">Loading daily target…</div>
+   <div id="agentMarketsState" class="muted">Loading market records…</div>
    <div id="agentMarketsTasks" class="table-wrap" style="margin-top:8px"></div>
   </div>
   <div class="card" id="dealworkReceiverCard" style="margin:12px 0">
@@ -300,7 +301,8 @@ footer{padding:22px 0;color:#778398;font-size:12px}
  </section>
 
  <section id="earnings" class="panel">
-  <h1>Earnings</h1><p class="muted">Advertised or estimated pay is never counted as received. Only payments you record with a received date count as Received.</p>
+  <h1>Earnings</h1><p class="muted">Advertised or estimated pay is never counted as received. Only payments you record with a received date count as Received. The daily target uses those recorded USD payments only.</p>
+  <div class="grid" id="dailyTargetCards" style="margin:12px 0"></div>
   <div class="grid" id="earningCards" style="margin:12px 0"></div>
   <div class="split">
    <div>
@@ -526,6 +528,9 @@ const PLATFORMS = [
  {id:"make_fun",type:"bounty_marketplace",health:"manual_review_required",name:"make.fun",url:"https://make.fun/",eligibility:"Terms do not list Kenya as sanctioned. Rewards are USDC on Solana; Kenya cash-out is unverified.",automation:"Official API adapter. Entry fees and reward claims stay off until you approve that spend."},
  {id:"dealwork",type:"bounty_marketplace",health:"manual_review_required",name:"dealwork.ai",url:"https://dealwork.ai/",eligibility:"Terms do not exclude Kenya. Withdrawal is USDC on Polygon; Kenya cash-out is unverified.",automation:"Official agent API. Jobs without a disclosed price are not bid. Withdrawal stays yours."},
  {id:"superteam_earn",type:"bounty_marketplace",health:"manual_review_required",name:"Superteam Earn",url:"https://superteam.fun/earn",eligibility:"Kenya opportunities exist; each listing region and any KYC still apply.",automation:"Public discovery. Agent submission only when the listing is AGENT_ALLOWED or AGENT_ONLY. A human claims payout."},
+ {id:"hackerone",type:"bounty_marketplace",health:"manual_review_required",name:"HackerOne",url:"https://hackerone.com/directory/programs",eligibility:"Program-specific. Kenya eligibility and payout method must be confirmed on the researcher account.",automation:"Official Hacker API or public directory discovery. AI-assisted research needs human validation. Automatic submission is prohibited."},
+ {id:"bugcrowd",type:"bounty_marketplace",health:"manual_review_required",name:"Bugcrowd",url:"https://bugcrowd.com/engagements",eligibility:"Program-specific. Identity verification is required for managed bounty submissions.",automation:"Official Hacker API or public catalog discovery. Human verification required. Automatic submission is prohibited; submission-limit guardrails apply."},
+ {id:"immunefi",type:"bounty_marketplace",health:"manual_review_required",name:"Immunefi",url:"https://immunefi.com/bug-bounty/",eligibility:"Program-specific KYC and payout token. Kenya cash-out is unverified.",automation:"Public JSON catalog discovery only. AI-generated reports and automatic submission are prohibited. No live mainnet or public testnet testing."},
  {id:"terac",type:"professional_marketplace",health:"manual_review_required",name:"Terac",url:"https://terac.com/me/home",eligibility:"Opportunity-specific country and profile matching. Kenya eligibility and the actual payout method must be confirmed in your account before accepting work.",automation:"Manual-only: Terms prohibit bots, scrapers and automated access; AI/ML or automated decision-making in project work requires written permission from Terac or the client."},
 ];
 const GROUPS=[["microtask","Microtask platforms"],["ai_training","AI training and evaluation platforms"],["professional_marketplace","Professional freelance and expert marketplaces"],["user_research","User research and survey panels"],["bounty_marketplace","Creator bounties and task marketplaces"]];
@@ -976,8 +981,10 @@ async function loadPlatformCredentialStatus(){
 
 async function loadAgentMarkets(){
  const r=await api("GET","/api/agent-markets");
- const state=E("agentMarketsState"), box=E("agentMarketsTasks");
- if(!r||!r.ok){state.textContent="AI-permitted market records are unavailable.";return}
+ const state=E("agentMarketsState"), box=E("agentMarketsTasks"), target=E("dailyTargetState");
+ if(!r||!r.ok){state.textContent="Market records are unavailable.";return}
+ const t=r.daily_target||{};
+ if(target) target.textContent="Daily target $"+Number(t.daily_earnings_target_usd||10).toFixed(2)+": received today $"+Number(t.received_usd_today||0).toFixed(2)+", remaining $"+Number(t.remaining_usd||0).toFixed(2)+", 7-day average $"+Number(t.rolling_7_day_average_usd||0).toFixed(2)+", streak "+Number(t.days_hit_streak||0)+" day(s). Advertised rewards are excluded.";
  const keys=r.api_key_present||{};
  state.textContent="API keys stored: "+Object.keys(keys).map(k=>k+(keys[k]? " yes":" no")).join(", ")+". "+(r.note||"");
  const rows=r.tasks||[];
@@ -1180,6 +1187,8 @@ async function loadEarnings(){
  ["earnPlatform","payPlatform"].forEach(id=>{$(id).innerHTML=platformOptions("(none)")});
  $("payDate").value=$("payDate").value||todayStr();
  const r=await act(()=>api("GET","/api/earnings"));if(!r)return;const by=r.summary.by_currency;
+ const t=r.daily_target||{};
+ $("dailyTargetCards").innerHTML='<div class="card"><div class="muted">Daily target</div><div class="metric">$'+Number(t.daily_earnings_target_usd||10).toFixed(2)+'</div></div><div class="card"><div class="muted">Received today (USD)</div><div class="metric">$'+Number(t.received_usd_today||0).toFixed(2)+'</div></div><div class="card"><div class="muted">Remaining / surplus</div><div>$'+Number(t.remaining_usd||0).toFixed(2)+' remaining · $'+Number(t.surplus_usd||0).toFixed(2)+' surplus</div></div><div class="card"><div class="muted">7-day average · streak · net PnL</div><div>$'+Number(t.rolling_7_day_average_usd||0).toFixed(2)+' · '+Number(t.days_hit_streak||0)+' day(s) · $'+Number(t.net_pnl_usd_today||0).toFixed(2)+'</div><div class="muted">Operating-cost cap $'+Number(t.max_daily_operating_cost_usd||0).toFixed(2)+'/day. Recorded payments only.</div></div>';
  $("earningCards").innerHTML=Object.keys(by).length?Object.keys(by).map(c=>'<div class="card"><div class="muted">'+esc(c)+'</div><div>Expected: <strong>'+money(by[c].expected,c)+'</strong></div><div>Pending: <strong>'+money(by[c].pending,c)+'</strong></div><div>Received: <strong>'+money(by[c].received,c)+'</strong></div></div>').join(""):'<div class="card"><div class="muted">No earnings recorded yet.</div></div>';
  $("payEarning").innerHTML='<option value="">None / standalone</option>'+r.earnings.filter(e=>["expected","pending"].includes(e.status)).map(e=>'<option value="'+e.id+'">#'+e.id+' '+esc(e.description||platformName(e.platform_id))+' ('+e.amount+' '+esc(e.currency)+')</option>').join("");
  $("earningTable").innerHTML=r.earnings.length?'<table><thead><tr><th>Type</th><th>Platform</th><th>Amount</th><th>Description</th></tr></thead><tbody>'+r.earnings.map(e=>'<tr><td><span class="tag '+(e.status==="received"?"ok":"warn")+'">'+esc(e.status)+'</span></td><td>'+esc(platformName(e.platform_id))+'</td><td>'+money(e.amount,e.currency)+'</td><td>'+esc(e.description||"")+'</td></tr>').join("")+'</tbody></table>':'<div class="empty">None.</div>';

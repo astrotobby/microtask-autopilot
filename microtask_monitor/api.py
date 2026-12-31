@@ -150,7 +150,11 @@ class Api:
         if parts[:1] == ["tasks"]:
             return self.tasks(conn, method, parts[1:], body)
         if key == ("GET", "earnings"):
-            return {"ok": True, **wf.list_earnings(conn)}
+            from microtask_monitor import daily_target
+            return {"ok": True, **wf.list_earnings(conn), "daily_target": daily_target.progress(conn)}
+        if key == ("GET", "daily-target"):
+            from microtask_monitor import daily_target
+            return daily_target.progress(conn)
         if key == ("POST", "earnings"):
             return {"ok": True, "earning": wf.add_earning(conn, body.get("amount"), body.get("currency"), body.get("status", "expected"),
                                                           body.get("platform_id"), body.get("task_id"), str(body.get("description", "")),

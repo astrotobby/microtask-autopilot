@@ -72,6 +72,7 @@
     ],
     "min_hourly_usd": null
   },
+  "daily_earnings_target_usd": 10.0,
   "contact": {
     "full_name": "Tobias Chanzera",
     "email": "chanzera.tobias@gmail.com",
