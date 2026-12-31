@@ -484,11 +484,20 @@ def _m17_dealwork_receiver(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_dealwork_deliveries_status ON dealwork_deliveries(status, updated_at)")
 
 
+def _m18_review_packets(conn: sqlite3.Connection) -> None:
+    """Owner review queue for HUMAN_ONLY Superteam packets, bounty research packets and fee approvals."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS review_packets (
+        platform_id TEXT NOT NULL, external_id TEXT NOT NULL, lane TEXT NOT NULL, title TEXT,
+        url TEXT, status TEXT NOT NULL, packet_json TEXT NOT NULL, created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL, PRIMARY KEY (platform_id, external_id))""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_review_packets_status ON review_packets(status, updated_at)")
+
+
 MIGRATIONS = [(1, _m1_baseline), (2, _m2_intelligence_and_work), (3, _m3_daily_pipeline), (4, _m4_first_earning_workflow), (5, _m5_execution_engine), (6, _m6_platform_connections),
               (7, _m7_assignments_and_whop), (8, _m8_converge_risk_and_assignments), (9, _m9_autonomy_engine),
               (10, _m10_owner_shorts), (11, _m11_owner_outreach), (12, _m12_freelance_business), (13, _m13_employer_crm),
               (14, _m14_active_country_shortlist), (15, _m15_operating_costs),
-              (16, _m16_agent_markets), (17, _m17_dealwork_receiver)]
+              (16, _m16_agent_markets), (17, _m17_dealwork_receiver), (18, _m18_review_packets)]
 LATEST_VERSION = MIGRATIONS[-1][0]
 
 

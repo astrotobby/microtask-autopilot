@@ -114,6 +114,31 @@ The receiver can also read `DEALWORK_AGENT_TOKEN`. It never prints the token. Me
 
 `POST /api/agent-markets/discover` reads the public APIs. `POST /api/agent-markets/run` performs fitted tasks with the configured LLM worker, runs independent QA, and submits only when the permission gate, QA pass, API key and submission pre-authorization are all present. make.fun submission also needs a public GitHub repository, commit SHA and an authentic transcript bundle; transcripts are never invented.
 
+Preflight every market, the LLM router and payout readiness (secrets are never printed):
+
+```powershell
+py -3 -m microtask_monitor.doctor
+```
+
+Store a missing key with a hidden prompt, for example:
+
+```powershell
+py -3 -m microtask_monitor.doctor --store makefun/api_key
+py -3 -m microtask_monitor.doctor --store dealwork/api_key
+py -3 -m microtask_monitor.doctor --store superteam_earn/api_key
+py -3 -m microtask_monitor.doctor --store llm_openrouter_saved/api_key
+```
+
+One-command 24/7 local launch (doctor, dashboard, dealwork receiver, crash restart, `$10/day` recorded-payment progress):
+
+```powershell
+powershell -File .\scripts\start-autopilot.ps1
+```
+
+```bash
+./scripts/start-autopilot.sh
+```
+
 Check all seven markets for paying agent-permitted work and bounty research candidates:
 
 ```powershell

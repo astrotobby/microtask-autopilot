@@ -7,7 +7,6 @@ Automatic report submission is never called.
 from __future__ import annotations
 
 import base64
-import os
 from typing import Any, Callable
 from urllib.parse import quote
 
@@ -27,16 +26,12 @@ def _http(http: Http | None) -> Http:
 
 
 def credentials(store: Any = None) -> tuple[str | None, str | None]:
-    user = (os.environ.get("HACKERONE_API_USERNAME") or "").strip() or None
-    token = (os.environ.get("HACKERONE_API_TOKEN") or "").strip() or None
-    if user and token:
-        return user, token
     try:
-        vault = store or secret_store.default_store()
-        user = user or ((vault.get(PLATFORM, "api_username") or "").strip() or None)
-        token = token or ((vault.get(PLATFORM, "api_token") or "").strip() or None)
-    except Exception:
-        pass
+        from microtask_monitor import credentials as creds
+    except ImportError:  # pragma: no cover
+        import credentials as creds
+    user = creds.resolve("hackerone", "api_username", store)
+    token = creds.resolve("hackerone", "api_token", store)
     return user, token
 
 

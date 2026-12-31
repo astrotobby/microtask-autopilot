@@ -209,11 +209,21 @@ footer{padding:22px 0;color:#778398;font-size:12px}
  <section id="execution" class="panel">
   <h1>Execution Centre</h1>
   <p class="muted">Turn real task instructions from your own account into checked deliverables. The local worker prepares files in an isolated workspace and independent quality checks run. The separate Chrome bridge can inspect and execute task steps only on platforms whose verified capability record explicitly permits those actions; otherwise the platform interaction remains yours. AI assistance is task-specific. This agent does not bypass CAPTCHAs, MFA, KYC, location restrictions, or platform rules, and never handles withdrawals.</p>
+  <div class="card" id="doctorCard" style="margin:12px 0">
+   <div class="section-head"><div><h2>Preflight doctor</h2><p class="muted">Checks every earning market, the LLM router and payout readiness. Secret values are never shown. LIVE means a stored credential is present for authenticated work. READ-ONLY means public discovery can run. NEEDS KEY names the hidden-prompt store command.</p></div><button class="btn" type="button" onclick="loadDoctor()">Refresh</button></div>
+   <div id="doctorState" class="muted">Checking credentials…</div>
+   <div id="doctorTable" class="table-wrap" style="margin-top:8px"></div>
+  </div>
   <div class="card" id="agentMarketsCard" style="margin:12px 0">
-   <div class="section-head"><div><h2>Seven-market earning engine</h2><p class="muted">Fast-cashflow: make.fun, dealwork.ai, Superteam Earn, Taskmarket (execution gated while the legal bundle is draft). Security bounty: HackerOne, Bugcrowd, Immunefi — discovery and human-review packets only. Automatic bounty submission is prohibited. Advertised rewards are not money received. Daily target progress uses recorded payments only.</p></div><div class="row" style="flex:0 0 auto"><button class="btn" type="button" onclick="loadAgentMarkets()">Refresh</button><button class="btn primary" type="button" onclick="discoverAgentMarkets()">Discover</button></div></div>
+   <div class="section-head"><div><h2>Seven-market earning engine</h2><p class="muted">Lane 1 runs agent-permitted work on make.fun, dealwork.ai and Superteam Earn AGENT_ONLY / AGENT_ALLOWED. Lane 2 drafts HUMAN_ONLY Superteam packets and bounty research packets for your review. Taskmarket execution stays gated while the legal bundle is draft. Automatic bounty submission is prohibited. Advertised rewards are not money received. Daily target progress uses recorded payments only.</p></div><div class="row" style="flex:0 0 auto"><button class="btn" type="button" onclick="loadAgentMarkets()">Refresh</button><button class="btn primary" type="button" onclick="discoverAgentMarkets()">Discover</button><button class="btn" type="button" onclick="runAutonomousCycle()">Run cycle</button></div></div>
    <div id="dailyTargetState" class="muted">Loading daily target…</div>
    <div id="agentMarketsState" class="muted">Loading market records…</div>
    <div id="agentMarketsTasks" class="table-wrap" style="margin-top:8px"></div>
+  </div>
+  <div class="card" id="reviewQueueCard" style="margin:12px 0">
+   <div class="section-head"><div><h2>Owner review queue</h2><p class="muted">HUMAN_ONLY Superteam Earn deliverable packets and authorized security research packets. Submission stays with you. HUMAN_ONLY API enforcement is not bypassed.</p></div><button class="btn" type="button" onclick="loadReviewQueue()">Refresh</button></div>
+   <div id="reviewQueueState" class="muted">Loading review packets…</div>
+   <div id="reviewQueueTable" class="table-wrap" style="margin-top:8px"></div>
   </div>
   <div class="card" id="dealworkReceiverCard" style="margin:12px 0">
    <div class="section-head"><div><h2>Dealwork connect receiver</h2><p class="muted">Shows whether the Windows receiver is online. The agent token is never sent to this page.</p></div><button class="btn" type="button" onclick="loadDealworkReceiver()">Refresh</button></div>
@@ -979,6 +989,27 @@ async function loadPlatformCredentialStatus(){
  }
 }
 
+async function loadDoctor(){
+ const r=await api("GET","/api/doctor");
+ const state=E("doctorState"), box=E("doctorTable");
+ if(!r||!r.ok){state.textContent="Doctor report is unavailable.";return}
+ const rows=(r.platforms||[]).concat(r.llm_router?[r.llm_router]:[]);
+ state.textContent=(r.payout&&r.payout.note)||r.note||"";
+ box.innerHTML="<table><thead><tr><th>Check</th><th>Status</th><th>Note</th><th>Store command</th></tr></thead><tbody>"+rows.map(x=>"<tr><td>"+esc(x.id)+"</td><td>"+esc(x.status)+"</td><td>"+esc(x.note||"")+"</td><td>"+esc(x.store_command||"")+"</td></tr>").join("")+"</tbody></table>";
+}
+async function loadReviewQueue(){
+ const r=await api("GET","/api/review-queue");
+ const state=E("reviewQueueState"), box=E("reviewQueueTable");
+ if(!r||!r.ok){state.textContent="Review queue is unavailable.";return}
+ const rows=r.packets||[];
+ state.textContent=rows.length+" packet(s). "+(r.note||"");
+ if(!rows.length){box.innerHTML='<div class="empty">No review packets yet. Run a market cycle to draft HUMAN_ONLY and bounty packets.</div>';return}
+ box.innerHTML="<table><thead><tr><th>Platform</th><th>Lane</th><th>Title</th><th>Status</th><th>Open</th></tr></thead><tbody>"+rows.map(t=>"<tr><td>"+esc(t.platform_id)+"</td><td>"+esc(t.lane)+"</td><td>"+esc(t.title||t.external_id)+"</td><td>"+esc(t.status)+"</td><td>"+(t.url?link(t.url,"Open"):"")+"</td></tr>").join("")+"</tbody></table>";
+}
+async function runAutonomousCycle(){
+ const r=await act(()=>api("POST","/api/agent-markets/run",{limit:3}));
+ if(r){await loadAgentMarkets();await loadReviewQueue();await loadDoctor();}
+}
 async function loadAgentMarkets(){
  const r=await api("GET","/api/agent-markets");
  const state=E("agentMarketsState"), box=E("agentMarketsTasks"), target=E("dailyTargetState");
@@ -1092,7 +1123,9 @@ async function loadChromeRuns(){
 async function loadExecutions(){
  loadCentre();
  loadChromeBridge();
+ loadDoctor();
  loadAgentMarkets();
+ loadReviewQueue();
  loadDealworkReceiver();
  loadPlatformCredentialStatus();
  const r=await act(()=>api("GET","/api/executions"));if(!r)return;execData=r;
