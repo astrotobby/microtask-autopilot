@@ -15,15 +15,23 @@ from pathlib import Path
 from typing import Any, Callable
 
 try:
-    from microtask_monitor import (bounty_research, bugcrowd, control, daily_target, db, dealwork, hackerone,
-                                   immunefi, ledger, makefun, permissions, secret_store, superteam_earn, taskmarket)
+    from microtask_monitor import (algora, bounty_research, bugcrowd, control, daily_target, db, dealwork, hackerone,
+                                   immunefi, ledger, makefun, onlydust, opire, permissions, polar, sandbox_verify,
+                                   secret_store, superteam_earn, taskmarket)
 except ImportError:  # pragma: no cover
-    import bounty_research, bugcrowd, control, daily_target, db, dealwork, hackerone, immunefi, ledger, makefun, permissions, secret_store, superteam_earn, taskmarket
+    import algora, bounty_research, bugcrowd, control, daily_target, db, dealwork, hackerone, immunefi, ledger, makefun, onlydust, opire, permissions, polar, sandbox_verify, secret_store, superteam_earn, taskmarket
 
 FAST_CASHFLOW = ("make_fun", "dealwork", "superteam_earn", "taskmarket")
 SECURITY_LANE = ("hackerone", "bugcrowd", "immunefi")
-PLATFORMS = FAST_CASHFLOW + SECURITY_LANE
+OSS_BOUNTY_LANE = ("algora", "opire", "polar", "onlydust")
+PLATFORMS = FAST_CASHFLOW + SECURITY_LANE + OSS_BOUNTY_LANE
 EXECUTE_PLATFORMS = ("make_fun", "dealwork", "superteam_earn")
+OSS_GATE = {
+    "algora": algora.GATE_REASON,
+    "opire": opire.GATE_REASON,
+    "polar": polar.GATE_REASON,
+    "onlydust": onlydust.GATE_REASON,
+}
 KEY_ENV = {
     "make_fun": "MAKEFUN_API_KEY",
     "dealwork": "DEALWORK_AGENT_TOKEN",
@@ -96,6 +104,14 @@ def zero_spend_skip_reason(task: dict[str, Any], conn=None) -> str | None:
         return (f"{control.SKIPPED_NONZERO_FEE}: ZERO-SPEND MODE ($0.00 max) skips entry_fee={fee} "
                 f"bond={bond}")
     return None
+
+
+def common_spam(task: dict[str, Any]) -> bool:
+    try:
+        from microtask_monitor.oss_bounty_common import looks_like_spam
+    except ImportError:  # pragma: no cover
+        from oss_bounty_common import looks_like_spam
+    return looks_like_spam(str(task.get("title") or ""), str(task.get("instructions") or ""))
 
 
 def paid_spend_block(conn, amount: float) -> str | None:
@@ -315,6 +331,31 @@ def discover(conn, http=None) -> dict[str, Any]:
                                       "packet": packet, "lane": "security_bounty"})
     except Exception as exc:
         errors["immunefi"] = secret_store.redact(exc)[:300]
+    try:
+        for row in opire.list_rewards(http):
+            task = opire.normalize(row)
+            ok, reason = opire.fit(task)
+            skipped = zero_spend_skip_reason(task, conn)
+            if ok and skipped:
+                ok, reason = False, skipped
+            if ok:
+                task = opire.enrich_from_github(task, http)
+                if task.get("github_state") and task.get("github_state") != "open":
+                    ok, reason = False, "The GitHub issue is not open"
+                elif common_spam(task):
+                    ok, reason = False, "Listing looks like spam, a CAPTCHA task, or a synthetic example"
+            found["opire"].append({**task, "fit": ok, "fit_reason": reason, "score": _rank_fast(task, remaining),
+                                   "lane": "oss_bounty"})
+    except Exception as exc:
+        errors["opire"] = secret_store.redact(exc)[:300]
+    for pid, adapter in (("algora", algora), ("polar", polar), ("onlydust", onlydust)):
+        try:
+            adapter.list_open(http)
+            task = adapter.normalize({})
+            ok, reason = adapter.fit(task)
+            found[pid].append({**task, "fit": ok, "fit_reason": reason, "score": 0, "lane": "oss_bounty"})
+        except Exception as exc:
+            errors[pid] = secret_store.redact(exc)[:300]
     with db.tx(conn):
         for rows in found.values():
             rows.sort(key=lambda item: float(item.get("score") or 0), reverse=True)
@@ -328,6 +369,13 @@ def discover(conn, http=None) -> dict[str, Any]:
                     conn.execute("""UPDATE agent_market_tasks SET status=?, payload_json=?, updated_at=?
                                     WHERE platform_id=? AND external_id=? AND status IN ('discovered','queued')""",
                                  ("queued", json.dumps(payload, ensure_ascii=False)[:20000], db.now_iso(),
+                                  task["platform_id"], task["external_id"]))
+                    continue
+                elif task["fit"] and task["platform_id"] in OSS_BOUNTY_LANE:
+                    payload = {**task, "queued": True, "status_note": "oss_bounty_review_packet"}
+                    conn.execute("""UPDATE agent_market_tasks SET status=?, payload_json=?, updated_at=?
+                                    WHERE platform_id=? AND external_id=? AND status IN ('discovered','queued')""",
+                                 ("review_packet", json.dumps(payload, ensure_ascii=False)[:20000], db.now_iso(),
                                   task["platform_id"], task["external_id"]))
                     continue
                 elif task["fit"] and task["platform_id"] in SECURITY_LANE:
@@ -381,6 +429,8 @@ def run_one(conn, platform_id: str, external_id: str, worker: Worker | None = No
         return {"ok": False, "reason": row["fit_reason"]}
     if platform_id in SECURITY_LANE:
         return {"ok": False, "reason": "Security bounty work stays in human-reviewed research packets; automatic execution and submission are prohibited"}
+    if platform_id in OSS_BOUNTY_LANE:
+        return {"ok": False, "submitted": False, "reason": OSS_GATE.get(platform_id) or "OSS bounty submission stays fail-closed"}
     if platform_id == "taskmarket":
         return {"ok": False, "reason": "Taskmarket execution stays fail-closed while legal bundle 2026-12-draft-7 is draft"}
     settings = control.settings(conn)
@@ -405,6 +455,15 @@ def run_one(conn, platform_id: str, external_id: str, worker: Worker | None = No
         return {"ok": False, "reason": "The LLM worker did not produce a deliverable", "error": str(exc)[:300]}
     isolated_text = (work_dir(platform_id, external_id, exec_root) / "deliverable.txt").read_text(encoding="utf-8")
     qa = independent_qa(task, isolated_text)
+    github = task.get("github") if isinstance(task.get("github"), dict) else None
+    patch = task.get("patch") if isinstance(task.get("patch"), str) else ""
+    if qa["status"] == "PASS" and github and patch:
+        sandbox = sandbox_verify.verify_before_submit(
+            github.get("clone_url") or "", patch, str(task.get("instructions") or ""), conn=conn)
+        qa = {**qa, "sandbox": sandbox}
+        if sandbox.get("status") != "PASS":
+            qa["status"] = "FAIL"
+            qa["summary"] = "Sandbox verification failed: " + str(sandbox.get("reason") or "checks failed")
     deliverable = isolated_text
     digest = hashlib.sha256(deliverable.encode()).hexdigest()
     with db.tx(conn):
@@ -432,7 +491,7 @@ def submit_ready(conn, platform_id: str, external_id: str, http=None, store=None
         "needs_ai": True}, settings=settings)
     if not decision["allowed"]:
         return {"ok": False, "reason": "; ".join(decision["reasons"]), "qa": "PASS"}
-    if platform_id in SECURITY_LANE or platform_id == "taskmarket":
+    if platform_id in SECURITY_LANE or platform_id == "taskmarket" or platform_id in OSS_BOUNTY_LANE:
         return {"ok": False, "submitted": False, "reason": "Automatic submission is fail-closed for this market"}
     key = api_key(platform_id, store)
     if not key:
@@ -521,8 +580,9 @@ def snapshot(conn) -> dict[str, Any]:
     return {"ok": True, "platforms": list(PLATFORMS), "api_key_present": keys, "tasks": tasks, "earnings": earnings,
             "queued_paying": queued, "superteam_claim": {k: claim.get(k) for k in ("ok", "key_present", "claimed", "reason", "status")},
             "daily_target": daily_target.progress(conn),
-            "lanes": {"fast_cashflow": list(FAST_CASHFLOW), "security_bounty": list(SECURITY_LANE)},
-            "note": "Advertised rewards are not money received. Withdrawals and wallet claims stay with the owner. Bounty submission stays human-only."}
+            "lanes": {"fast_cashflow": list(FAST_CASHFLOW), "security_bounty": list(SECURITY_LANE),
+                      "oss_bounty": list(OSS_BOUNTY_LANE)},
+            "note": "Advertised rewards are not money received. Withdrawals and wallet claims stay with the owner. Bounty submission stays human-only. OSS bounty platforms stay fail-closed for claims and pull requests."}
 
 
 def scan_and_queue(conn, http=None) -> dict[str, Any]:
@@ -534,7 +594,8 @@ def scan_and_queue(conn, http=None) -> dict[str, Any]:
 def live_scan(http=None, store=None) -> dict[str, Any]:
     """Read-only public scan. Does not write SQLite, submit work, or print secrets."""
     report = {"ok": True, "checked_at": datetime.now(timezone.utc).isoformat(), "platforms": {}, "paying_agent_permitted": [],
-              "lanes": {"fast_cashflow": list(FAST_CASHFLOW), "security_bounty": list(SECURITY_LANE)}}
+              "lanes": {"fast_cashflow": list(FAST_CASHFLOW), "security_bounty": list(SECURITY_LANE),
+                        "oss_bounty": list(OSS_BOUNTY_LANE)}}
     errors = {}
     try:
         rows = []
@@ -661,10 +722,36 @@ def live_scan(http=None, store=None) -> dict[str, Any]:
         }
     except Exception as exc:
         errors["immunefi"] = secret_store.redact(exc)[:300]
+    try:
+        rows = []
+        for row in opire.list_rewards(http):
+            task = opire.normalize(row)
+            ok, reason = opire.fit(task)
+            skipped = zero_spend_skip_reason(task, None)
+            if ok and skipped:
+                ok, reason = False, skipped
+            rows.append({**task, "fit": ok, "fit_reason": reason, "score": score_task(task)})
+        report["platforms"]["opire"] = {
+            "open": len(rows), "paying_agent_permitted": 0, "research_candidates": sum(1 for t in rows if t["fit"]),
+            "key_present": False, "automatic_submission": False,
+            "jobs": [{k: t.get(k) for k in ("external_id", "title", "url", "reward", "fit", "fit_reason", "score")}
+                     for t in sorted(rows, key=lambda item: -float(item.get("score") or 0))[:40]],
+            "skipped_nonzero_fee": sum(1 for t in rows if str(t.get("fit_reason") or "").startswith(control.SKIPPED_NONZERO_FEE)),
+            "gate": opire.GATE_REASON,
+        }
+    except Exception as exc:
+        errors["opire"] = secret_store.redact(exc)[:300]
+    for pid, adapter in (("algora", algora), ("polar", polar), ("onlydust", onlydust)):
+        status = adapter.status()
+        report["platforms"][pid] = {
+            "open": 0, "paying_agent_permitted": 0, "research_candidates": 0, "key_present": False,
+            "automatic_submission": False, "jobs": [], "gate": status["reason"],
+        }
     report["errors"] = errors
     report["ok"] = not errors
     report["any_paying_agent_permitted"] = bool(report["paying_agent_permitted"])
-    report["research_candidates"] = sum(int((report["platforms"].get(pid) or {}).get("research_candidates") or 0) for pid in SECURITY_LANE)
+    report["research_candidates"] = sum(int((report["platforms"].get(pid) or {}).get("research_candidates") or 0)
+                                        for pid in SECURITY_LANE + OSS_BOUNTY_LANE)
     report["zero_spend"] = control.zero_spend_status(None)
     report["skipped_nonzero_fee"] = sum(int((report["platforms"].get(pid) or {}).get("skipped_nonzero_fee") or 0) for pid in PLATFORMS)
     return report

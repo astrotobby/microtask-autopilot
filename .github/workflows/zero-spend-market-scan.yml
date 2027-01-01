@@ -29,6 +29,7 @@ jobs:
       DEALWORK_API_KEY: ${{ secrets.DEALWORK_API_KEY }}
       SUPERTEAM_EARN_API_KEY: ${{ secrets.SUPERTEAM_EARN_API_KEY }}
       BUGCROWD_API_TOKEN: ${{ secrets.BUGCROWD_API_TOKEN }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Check out source
         uses: actions/checkout@v7

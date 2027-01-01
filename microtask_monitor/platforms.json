@@ -744,6 +744,89 @@
         "fabricated_evidence_or_identity"
       ],
       "notes": "Reviewed 2026-12-31. Unauthenticated public catalog https://immunefi.com/public-api/bounties.json. Rules prohibit AI-generated or automated scanner reports that lack required impact information, and prohibit testing on mainnet or public testnet. Automatic submission and raw AI execution stay fail-closed. Kenya payout unverified."
+    },
+    {
+      "id": "opire",
+      "name": "Opire",
+      "platform_type": "bounty_marketplace",
+      "official_url": "https://opire.dev/",
+      "dashboard_url": "https://app.opire.dev/",
+      "identity_status": "official_site_and_public_rewards_list_reviewed",
+      "kenya_eligibility": "stripe_payout_kenya_cashout_unverified",
+      "automation_status": "public_rewards_discovery_claim_and_pr_human_only",
+      "allowed_actions": [
+        "track_status",
+        "public_information_review",
+        "official_api_discovery",
+        "open_official_site"
+      ],
+      "blocked_actions": [
+        "automatic_claim",
+        "automatic_pull_request",
+        "captcha_or_identity_bypass",
+        "fabricated_evidence_or_identity"
+      ],
+      "notes": "Reviewed 2027-01-01. Public unauthenticated rewards list GET https://api.opire.dev/rewards. Docs describe finding bounties and claiming with a GitHub PR plus /claim. Terms last updated 2024-08-24 do not explicitly permit AI-agent automation. Developer receives 100% of the bounty; the creator pays the 4% Opire fee. Kenya Stripe cash-out is unverified."
+    },
+    {
+      "id": "algora",
+      "name": "Algora",
+      "platform_type": "bounty_marketplace",
+      "official_url": "https://algora.io/",
+      "dashboard_url": "https://algora.io/",
+      "identity_status": "official_homepage_reviewed_bounty_board_closed",
+      "kenya_eligibility": "not_an_open_bounty_rail",
+      "automation_status": "automation_prohibited_bounty_board_closed",
+      "allowed_actions": [
+        "track_status",
+        "public_information_review"
+      ],
+      "blocked_actions": [
+        "automated_access",
+        "automatic_submission",
+        "captcha_or_identity_bypass"
+      ],
+      "notes": "Reviewed 2027-01-01. Homepage presents Algora as a recruiter. https://algora.io/bounties returned 404. Terms section 8: Use any robot, spider, or other automatic device, process, or means to access Service for any purpose. This project does not contact algora.io."
+    },
+    {
+      "id": "polar",
+      "name": "Polar",
+      "platform_type": "bounty_marketplace",
+      "official_url": "https://polar.sh/",
+      "dashboard_url": "https://polar.sh/",
+      "identity_status": "official_docs_reviewed_issue_funding_removed",
+      "kenya_eligibility": "not_an_open_bounty_rail",
+      "automation_status": "issue_funding_removed_not_an_earning_rail",
+      "allowed_actions": [
+        "track_status",
+        "public_information_review"
+      ],
+      "blocked_actions": [
+        "invented_funding_api",
+        "automatic_submission",
+        "captcha_or_identity_bypass"
+      ],
+      "notes": "Reviewed 2027-01-01. Polar is a merchant-of-record payments platform. https://polar.sh/docs/features/issue-funding returned 404. Current docs list no funded GitHub-issue bounty feature. Not an autonomous earning platform."
+    },
+    {
+      "id": "onlydust",
+      "name": "OnlyDust",
+      "platform_type": "bounty_marketplace",
+      "official_url": "https://www.onlydust.com/",
+      "dashboard_url": "https://app.onlydust.com/",
+      "identity_status": "official_app_reviewed_service_closed",
+      "kenya_eligibility": "platform_closed",
+      "automation_status": "service_discontinued",
+      "allowed_actions": [
+        "track_status",
+        "public_information_review"
+      ],
+      "blocked_actions": [
+        "automated_access",
+        "automatic_submission",
+        "captcha_or_identity_bypass"
+      ],
+      "notes": "Reviewed 2027-01-01. https://app.onlydust.com/ says OnlyDust Has Closed. There is no live funded-issue board."
     }
   ]
 }

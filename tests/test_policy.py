@@ -78,7 +78,7 @@ class IndividualReviewTests(unittest.TestCase):
 
     def test_automation_is_prohibited_only_where_the_evidence_says_so(self):
         explicit = {pid for pid, rec in CAPS.items() if "AUTOMATION_PROHIBITED" in rec["levels"]}
-        self.assertEqual(explicit, {"microworkers", "handshake_ai", "gainworkers", "reworkio", "sproutgigs", "terac"})
+        self.assertEqual(explicit, {"microworkers", "handshake_ai", "gainworkers", "reworkio", "sproutgigs", "terac", "algora"})
         for pid in explicit:
             clause = CAPS[pid]["review"]["automation_clause"]
             self.assertTrue(clause.startswith(("explicit_prohibition", "restricted_per_robots", "policy_monitor_only", "undocumented_private")), f"{pid}: {clause}")
@@ -141,7 +141,7 @@ class EnforcementTests(unittest.TestCase):
     def test_only_documented_public_apis_may_use_public_discovery_and_api_read(self):
         allowed_discovery = [p for p in ALL_IDS if policy.check_action(p, "public_discovery").allowed]
         allowed_api = [p for p in ALL_IDS if policy.check_action(p, "api_read").allowed]
-        self.assertEqual(sorted(allowed_discovery), ["bugcrowd", "dealwork", "hackerone", "immunefi", "make_fun", "opentrain_ai", "superteam_earn"])
+        self.assertEqual(sorted(allowed_discovery), ["bugcrowd", "dealwork", "hackerone", "immunefi", "make_fun", "opentrain_ai", "opire", "superteam_earn"])
         # OpenTrain: public jobs API. Whop: documented API with the owner's own OAuth authorization (read scope only).
         # make.fun, dealwork and Superteam Earn: official public listing APIs checked 2026-12-30.
         # HackerOne and Bugcrowd: official Hacker APIs, read-only. Immunefi public catalog is discovery, not account api_read.
@@ -205,9 +205,9 @@ class AdapterEnforcementTests(unittest.TestCase):
 class PersistenceTests(unittest.TestCase):
     def test_capabilities_are_mirrored_into_the_database(self):
         with tempfile.TemporaryDirectory() as tmp, db.session(Path(tmp) / "a.sqlite3") as conn:
-            self.assertEqual(policy.sync_to_db(conn), 30)
-            self.assertEqual(policy.sync_to_db(conn), 30)         # idempotent
-            self.assertEqual(conn.execute("SELECT COUNT(*) FROM platform_capabilities").fetchone()[0], 30)
+            self.assertEqual(policy.sync_to_db(conn), 34)
+            self.assertEqual(policy.sync_to_db(conn), 34)         # idempotent
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM platform_capabilities").fetchone()[0], 34)
             self.assertIsNone(conn.execute("SELECT 1 FROM platform_capabilities WHERE platform_id='mindrift'").fetchone())
             self.assertIsNotNone(conn.execute("SELECT 1 FROM platform_capabilities WHERE platform_id='opentrain_ai'").fetchone())
 

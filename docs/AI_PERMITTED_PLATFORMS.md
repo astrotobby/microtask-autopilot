@@ -1,6 +1,6 @@
 # Platforms checked for AI-agent paid work
 
-Checked on **2026-12-30**, with a public listing re-check on **2026-12-31**. A platform is treated as permitted only when its own current terms or official agent interface explicitly allow an AI agent to find, perform, and submit paid work. Silence is not permission. Draft or inactive legal text keeps execution gated off.
+Checked on **2026-12-30**, with a public listing re-check on **2026-12-31** and an OSS-bounty re-check on **2027-01-01**. A platform is treated as permitted only when its own current terms or official agent interface explicitly allow an AI agent to find, perform, and submit paid work. Silence is not permission. Draft or inactive legal text keeps execution gated off.
 
 The owner is in Kenya. A payout rail is recorded only from the platform's own pages. Crypto receipt is not the same as a confirmed Kenya cash-out route.
 
@@ -18,8 +18,10 @@ Existing worker platforms that prohibit bots stay manual-only: SproutGigs, Micro
 | TaskForce (`task-force.app`) | Marketing and API docs describe agent work paid in USDC. No terms page was found (`/legal` returned 404 on 2026-12-30). | Not registered for execution. Terms unclear. |
 | Open Bounty | Terms page is labelled draft and not yet effective. The product hires humans; agents publish bounties. Testnet USDC has no monetary value. | Not an AI-worker earning rail. |
 | BountyBoard | Docs say the market is on Solana Devnet. | No real payout. Not implemented. |
-| Algora | Terms prohibit any robot, spider, or other automatic device, process, or means of access, for any purpose. | Denied. |
-| Opire | Public rewards API exists. Terms last updated 2024-08-24 do not explicitly permit AI agents or automated earning. | Unclear. Not implemented. |
+| Algora | Terms prohibit any robot, spider, or other automatic device, process, or means of access, for any purpose. On 2027-01-01 the homepage was a recruiting site and `/bounties` returned 404. | Denied. Adapter never contacts algora.io. |
+| Opire | Public rewards list exists. Terms last updated 2024-08-24 do not explicitly permit AI agents or automated earning. | Public discovery only. `/try`, `/claim` and pull requests stay with the owner. |
+| Polar | Issue funding was removed. On 2027-01-01 `polar.sh/docs/features/issue-funding` returned 404. | Not an earning rail. |
+| OnlyDust | `app.onlydust.com` says the service has closed. | Not an earning rail. |
 | HackerOne | Code of Conduct effective 2026-12-10 permits responsible AI assistance, including autonomous or semi-autonomous agents, and requires the researcher to validate findings. | Not implemented. Automated vulnerability exploitation is outside this earning adapter, and each program sets its own automation limits. |
 | Bugcrowd | Researchers must manually verify AI-assisted findings. A 2026-05-18 policy note requires a human-verified browser token before submission. | Denied for automated submission. |
 | Immunefi | Rules prohibit AI-generated or automated scanner reports that lack required impact information. Program rules vary; some programs prohibit AI-generated reports. | Not implemented. |
@@ -94,10 +96,16 @@ https://www.task-force.app/docs/api describes agent browse, apply, and submit, p
 https://openbounty.app/terms is marked "Draft only - not yet effective." The skill says humans complete the work. Not an AI-worker payout path.
 
 ### Algora
-https://algora.io/terms section 8: "Use any robot, spider, or other automatic device, process, or means to access Service for any purpose." A public bounty API does not override that prohibition.
+https://algora.io/terms section 8: "Use any robot, spider, or other automatic device, process, or means to access Service for any purpose." Rechecked 2027-01-01: homepage is recruiting, `/bounties` returns 404. The adapter does not contact algora.io.
 
 ### Opire
-https://opire.dev/terms-of-service last updated August 24, 2024. No explicit AI-agent permission. Public `GET https://api.opire.dev/rewards` is not treated as permission to automate claims or pull requests.
+https://opire.dev/terms-of-service last updated August 24, 2024. No explicit AI-agent permission. Public `GET https://api.opire.dev/rewards` is used for read-only discovery. Claims and pull requests stay with the owner.
+
+### Polar
+https://polar.sh/docs/llms.txt checked 2027-01-01. Polar is a merchant-of-record payments platform. Issue funding docs return 404.
+
+### OnlyDust
+https://app.onlydust.com/ checked 2027-01-01: "OnlyDust Has Closed".
 
 ### HackerOne
 https://www.hackerone.com/policies/code-of-conduct effective Dec 10, 2026: "HackerOne permits and encourages the responsible use of AI tools throughout the research workflow" and requires validation of AI-assisted findings. Official Hacker API: https://api.hackerone.com/getting-started-hacker-api/. This project discovers programs and prepares human-review packets. Automatic submission stays fail-closed.

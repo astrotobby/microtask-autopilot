@@ -32,11 +32,11 @@ class FakeHttp:
             return 200, {"items": [{
                 "slug": "python-solver", "title": "Python exact solver", "description": "Write a Python solver.",
                 "status": "open", "acceptingSubmissions": True, "closed": None, "entryFeeUsd": 0,
-                "rewardAmount": 10, "deadline": "2027-01-01T00:00:00.000Z", "skills": ["Python"], "category": "Code",
+                "rewardAmount": 10, "deadline": "2027-12-31T00:00:00.000Z", "skills": ["Python"], "category": "Code",
             }, {
                 "slug": "paid-entry", "title": "Python paid entry solver", "description": "Write a Python solver.",
                 "status": "open", "acceptingSubmissions": True, "closed": None, "entryFeeUsd": 1.75,
-                "rewardAmount": 10, "deadline": "2027-01-01T00:00:00.000Z", "skills": ["Python"], "category": "Code",
+                "rewardAmount": 10, "deadline": "2027-12-31T00:00:00.000Z", "skills": ["Python"], "category": "Code",
             }]}
         if url.endswith("/requirements"):
             fee = 1.75 if "paid-entry" in url else 0
@@ -96,7 +96,11 @@ class FakeHttp:
                           "pocPerTypeAndSeverity": ["smart_contract - critical"]}]
         if url.startswith("https://api.github.com/repos/"):
             return 200, {"full_name": "acme/vault", "language": "Solidity", "default_branch": "main",
-                         "archived": False, "html_url": "https://github.com/acme/vault"}
+                         "archived": False, "html_url": "https://github.com/acme/vault",
+                         "title": "Issue", "body": "Fix the bug.", "state": "open",
+                         "repository": {"private": False, "visibility": "public"}}
+        if url == "https://api.opire.dev/rewards":
+            return 200, []
         return 404, {"error": "unexpected " + url}
 
 

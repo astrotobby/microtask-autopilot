@@ -55,9 +55,9 @@ def grant(pid="opentrain_ai", capability="ai_execution", **kw):
 
 # --------------------------------------------------------------------------------------------- capabilities and evidence
 class CapabilityTests(Base):
-    def test_all_30_active_platforms_have_eleven_capabilities_in_three_states(self):
+    def test_all_34_active_platforms_have_eleven_capabilities_in_three_states(self):
         profiles = capmod.all_profiles()
-        self.assertEqual(len(profiles), 30)
+        self.assertEqual(len(profiles), 34)
         for p in profiles:
             self.assertEqual(tuple(p["capabilities"]), capmod.CAPABILITIES)
             self.assertTrue(set(p["capabilities"].values()) <= set(capmod.STATES), p["platform_id"])
@@ -155,7 +155,7 @@ class AdapterTests(Base):
 
     def test_all_30_active_platforms_have_the_standard_interface(self):
         ads = pa.all_adapters(self.conn)
-        self.assertEqual(len(ads), 30)
+        self.assertEqual(len(ads), 34)
         for ad in ads:
             for m in self.METHODS:
                 self.assertTrue(callable(getattr(ad, m)), f"{ad.platform_id}.{m}")
@@ -173,7 +173,7 @@ class AdapterTests(Base):
 
     def test_control_centre_lists_30_from_real_records(self):
         rows = pa.control_centre(self.conn)
-        self.assertEqual(len(rows), 30)
+        self.assertEqual(len(rows), 34)
         modes = {r["platform_id"]: r["submission_mode"] for r in rows}
         self.assertEqual(modes["whop_workforce"], "automatic")
         automatic = {"whop_workforce", "make_fun", "dealwork", "superteam_earn"}
@@ -440,7 +440,7 @@ class StateLedgerApiTests(Base):
     def test_endpoints(self):
         ed.import_messages(self.conn, ed.EmlFolder(SAMPLES).fetch(), "eml_folder")
         r = engine_api.route(None, self.conn, "GET", ["capabilities"], {}, {})
-        self.assertEqual(len(r["platforms"]), 30)
+        self.assertEqual(len(r["platforms"]), 34)
         r = engine_api.route(None, self.conn, "GET", ["opportunities"], {}, {})
         self.assertEqual(len(r["opportunities"]), 2)
         self.assertEqual(sum(c["count"] for c in r["category_counts"]), 2)

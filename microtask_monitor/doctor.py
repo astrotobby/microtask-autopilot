@@ -12,9 +12,10 @@ import sys
 from typing import Any
 
 try:
-    from microtask_monitor import control, credentials, daily_target, db, secret_store, superteam_earn
+    from microtask_monitor import (algora, control, credentials, daily_target, db, github_pr, onlydust,
+                                   opire, polar, secret_store, superteam_earn)
 except ImportError:  # pragma: no cover
-    import control, credentials, daily_target, db, secret_store, superteam_earn
+    import algora, control, credentials, daily_target, db, github_pr, onlydust, opire, polar, secret_store, superteam_earn
 
 STATUSES = ("LIVE", "READ-ONLY", "NEEDS KEY")
 
@@ -74,7 +75,17 @@ def report(conn=None, store: Any = None, http=None) -> dict[str, Any]:
               else "Public bounty catalog needs no key. Optional handle can be stored for payout identity.",
               None if immuno_handle else credentials.store_command("immunefi", "handle"),
               key_present=immuno_handle),
+        _item("opire", "READ-ONLY",
+              "Public rewards list can be read. " + opire.GATE_REASON,
+              None, key_present=False, lane="oss_bounty", automatic_submission=False),
+        _item("algora", "READ-ONLY", algora.GATE_REASON, None, key_present=False,
+              lane="oss_bounty", automatic_submission=False),
+        _item("polar", "READ-ONLY", polar.GATE_REASON, None, key_present=False,
+              lane="oss_bounty", automatic_submission=False),
+        _item("onlydust", "READ-ONLY", onlydust.GATE_REASON, None, key_present=False,
+              lane="oss_bounty", automatic_submission=False),
     ]
+    github = github_pr.github_auth_status()
     llm_live = openrouter or gemini
     llm = _item("llm_router", "LIVE" if llm_live else "NEEDS KEY",
                 "A hosted LLM key is stored. Free-first routing still respects the daily operating-cost cap."
@@ -112,7 +123,13 @@ def report(conn=None, store: Any = None, http=None) -> dict[str, Any]:
         "needs_key": needs_key,
         "zero_spend": spend,
         "max_daily_operating_cost_usd": spend["max_daily_operating_cost_usd"],
-        "note": "Credential values are never printed. LIVE means a stored credential answered or is present for authenticated work.",
+        "github_auth": {"ok": bool(github.get("ok")), "source": github.get("source"), "reason": github.get("reason")},
+        "lanes": {
+            "autonomous": ["make_fun", "dealwork", "superteam_earn"],
+            "recon_or_draft": ["taskmarket", "hackerone", "bugcrowd", "immunefi"],
+            "oss_bounty_fail_closed": ["opire", "algora", "polar", "onlydust"],
+        },
+        "note": "Credential values are never printed. LIVE means a stored credential answered or is present for authenticated work. OSS bounty platforms are discovered or gated; they are not fully autonomous.",
     }
 
 

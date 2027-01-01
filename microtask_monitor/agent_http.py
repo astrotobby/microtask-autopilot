@@ -17,7 +17,7 @@ ALLOWED_HOSTS = frozenset({
     "api.taskmarket.dev", "taskmarket.dev",
     "api.hackerone.com", "hackerone.com",
     "hacker-api.bugcrowd.com", "hacker-api.eu.bugcrowd.net", "bugcrowd.com",
-    "immunefi.com", "api.github.com",
+    "immunefi.com", "api.github.com", "api.opire.dev",
 })
 MAX_BYTES = 2 * 1024 * 1024
 HOST_MAX_BYTES = {"immunefi.com": 12 * 1024 * 1024}

@@ -117,6 +117,8 @@ class SevenMarketTests(unittest.TestCase):
                 return 200, {"engagements": [{"name": "Acme", "briefUrl": "/engagements/acme", "accessStatus": "open", "rewardSummary": {"maxReward": "$500"}}]}
             if url.endswith("bounties.json"):
                 return 200, [{"project": "Vault", "slug": "vault", "maxBounty": 9000, "assets": [{"url": "https://github.com/acme/vault"}]}]
+            if url == "https://api.opire.dev/rewards":
+                return 200, []
             return 404, {}
         result = agent_earn.discover(self.conn, http)
         self.assertEqual(set(result["found"]), set(agent_earn.PLATFORMS))

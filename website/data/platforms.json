@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-31",
-  "platform_count": 30,
+  "updated_at": "2027-01-01",
+  "platform_count": 34,
   "automated_public_discovery_sources": 1,
   "fully_autonomous_earning_sources": 0,
   "platforms": [
@@ -303,6 +303,46 @@
       "discovery": "Manual review only — no automated task discovery",
       "tracking_status": "Manual review required",
       "review_date": "2026-12-31"
+    },
+    {
+      "id": "opire",
+      "name": "Opire",
+      "type": "bounty_marketplace",
+      "official_url": "https://opire.dev/",
+      "kenya_status": "Unverified",
+      "discovery": "Public discovery or recorded status only — submission stays human-only or unavailable",
+      "tracking_status": "Manual review required",
+      "review_date": "2027-01-01"
+    },
+    {
+      "id": "algora",
+      "name": "Algora",
+      "type": "bounty_marketplace",
+      "official_url": "https://algora.io/",
+      "kenya_status": "Unverified",
+      "discovery": "Public discovery or recorded status only — submission stays human-only or unavailable",
+      "tracking_status": "Manual review required",
+      "review_date": "2027-01-01"
+    },
+    {
+      "id": "polar",
+      "name": "Polar",
+      "type": "bounty_marketplace",
+      "official_url": "https://polar.sh/",
+      "kenya_status": "Unverified",
+      "discovery": "Public discovery or recorded status only — submission stays human-only or unavailable",
+      "tracking_status": "Manual review required",
+      "review_date": "2027-01-01"
+    },
+    {
+      "id": "onlydust",
+      "name": "OnlyDust",
+      "type": "bounty_marketplace",
+      "official_url": "https://www.onlydust.com/",
+      "kenya_status": "Unverified",
+      "discovery": "Public discovery or recorded status only — submission stays human-only or unavailable",
+      "tracking_status": "Manual review required",
+      "review_date": "2027-01-01"
     }
   ]
 }

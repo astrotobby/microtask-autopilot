@@ -89,7 +89,7 @@ Platform execution gates:
 
 ## AI-permitted API adapters
 
-The local server discovers make.fun, dealwork.ai, Superteam Earn, Taskmarket, HackerOne, Bugcrowd and Immunefi through official APIs or public catalogs. The Execution Centre panel **AI-permitted task markets** shows stored tasks, fit decisions, QA status and submission references. Advertised rewards are not earnings.
+The local server discovers make.fun, dealwork.ai, Superteam Earn, Taskmarket, HackerOne, Bugcrowd and Immunefi through official APIs or public catalogs. Opire public rewards are discovered read-only. Algora, Polar and OnlyDust are registered with fail-closed status: Algora terms prohibit automated access and the bounty board is closed, Polar removed issue funding, and OnlyDust has closed. The Execution Centre panel **AI-permitted task markets** shows stored tasks, fit decisions, QA status and submission references. Advertised rewards are not earnings.
 
 One-time owner setup:
 
@@ -156,3 +156,10 @@ Optional bounty credentials (never commit real values):
 3. Immunefi needs no key. The public catalog is read-only.
 4. Daily target defaults to `$10` recorded USD payments. Advertised bounties never count. Operating-cost cap stays `$0/day` unless you raise it.
 5. Bounty reports stay human-submitted. The engine will not test live targets or send reports.
+6. Optional GitHub token: store `GITHUB_TOKEN` or `GH_TOKEN`, or run `gh auth login` on the Windows PC, to raise the public GitHub API rate limit when reading issue bodies. Pull-request submission stays fail-closed unless a platform permission record allows it and sandbox verification has passed.
+
+Install the 24/7 watchdog (logon, session unlock, every 5 minutes):
+
+```powershell
+powershell -File .\scripts\install-watchdog.ps1
+```

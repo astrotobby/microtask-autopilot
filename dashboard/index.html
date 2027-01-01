@@ -87,7 +87,7 @@ footer{padding:22px 0;color:#778398;font-size:12px}
   <button data-tab="whop">Whop Workforce</button>
   <button data-tab="earnings">Earnings</button>
   <button data-tab="earning-proof">Earning Proof</button>
-  <button data-tab="platforms">Platforms (30)</button>
+  <button data-tab="platforms">Platforms (34)</button>
   <button data-tab="connections">Connections</button>
   <button data-tab="notifications">Notifications <span class="badge hidden" id="notifBadge">0</span></button>
  </nav>
@@ -543,6 +543,10 @@ const PLATFORMS = [
  {id:"hackerone",type:"bounty_marketplace",health:"manual_review_required",name:"HackerOne",url:"https://hackerone.com/directory/programs",eligibility:"Program-specific. Kenya eligibility and payout method must be confirmed on the researcher account.",automation:"Official Hacker API or public directory discovery. AI-assisted research needs human validation. Automatic submission is prohibited."},
  {id:"bugcrowd",type:"bounty_marketplace",health:"manual_review_required",name:"Bugcrowd",url:"https://bugcrowd.com/engagements",eligibility:"Program-specific. Identity verification is required for managed bounty submissions.",automation:"Official Hacker API or public catalog discovery. Human verification required. Automatic submission is prohibited; submission-limit guardrails apply."},
  {id:"immunefi",type:"bounty_marketplace",health:"manual_review_required",name:"Immunefi",url:"https://immunefi.com/bug-bounty/",eligibility:"Program-specific KYC and payout token. Kenya cash-out is unverified.",automation:"Public JSON catalog discovery only. AI-generated reports and automatic submission are prohibited. No live mainnet or public testnet testing."},
+ {id:"opire",type:"bounty_marketplace",health:"manual_review_required",name:"Opire",url:"https://opire.dev/",eligibility:"USD bounties on GitHub issues. Stripe payout; Kenya cash-out is unverified.",automation:"Public rewards list discovery only. /try, /claim and pull-request submission stay with you."},
+ {id:"algora",type:"bounty_marketplace",health:"manual_review_required",name:"Algora",url:"https://algora.io/",eligibility:"Not an open bounty rail. Homepage is recruiting; bounty list returned 404.",automation:"Denied. Terms prohibit robots, spiders or any automatic device accessing the Service."},
+ {id:"polar",type:"bounty_marketplace",health:"manual_review_required",name:"Polar",url:"https://polar.sh/",eligibility:"Not an open bounty rail. Issue funding was removed.",automation:"No funded GitHub-issue bounty API. Polar is a payments platform."},
+ {id:"onlydust",type:"bounty_marketplace",health:"manual_review_required",name:"OnlyDust",url:"https://www.onlydust.com/",eligibility:"Platform closed.",automation:"Service discontinued. No live funded-issue board."},
  {id:"terac",type:"professional_marketplace",health:"manual_review_required",name:"Terac",url:"https://terac.com/me/home",eligibility:"Opportunity-specific country and profile matching. Kenya eligibility and the actual payout method must be confirmed in your account before accepting work.",automation:"Manual-only: Terms prohibit bots, scrapers and automated access; AI/ML or automated decision-making in project work requires written permission from Terac or the client."},
 ];
 const GROUPS=[["microtask","Microtask platforms"],["ai_training","AI training and evaluation platforms"],["professional_marketplace","Professional freelance and expert marketplaces"],["user_research","User research and survey panels"],["bounty_marketplace","Creator bounties and task marketplaces"]];

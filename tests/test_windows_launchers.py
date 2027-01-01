@@ -50,6 +50,20 @@ class WindowsLauncherTests(unittest.TestCase):
         self.assertIn("AUTOPILOT_ALLOW_PAID_RUNNER", text)
         self.assertIn("AUTOPILOT_ENABLE_CLOUD_AI", text)
 
+    def test_scripts_watchdog_registers_logon_unlock_and_five_minute_checks(self):
+        install = (ROOT / "scripts" / "install-watchdog.ps1").read_text(encoding="utf-8")
+        watch = (ROOT / "scripts" / "watchdog-autopilot.ps1").read_text(encoding="utf-8")
+        self.assertIn('TaskName "MicrotaskAutopilotWatchdog"', install)
+        self.assertIn("New-ScheduledTaskTrigger -AtLogOn", install)
+        self.assertIn("RepetitionInterval (New-TimeSpan -Minutes 5)", install)
+        self.assertIn("StateChange = 8", install)
+        self.assertIn("-Force", install)
+        self.assertIn("http://127.0.0.1:8765/", watch)
+        self.assertIn("microtask_monitor.dealwork_receiver", watch)
+        self.assertIn("scripts\\start-autopilot.ps1", watch)
+        self.assertIn("duplicate launcher skipped", watch)
+        self.assertIn("[switch]$Once", watch)
+
     def test_linux_watchdog_checks_scheduler_heartbeat(self):
         text = (ROOT / "watchdog-autopilot.sh").read_text(encoding="utf-8")
         self.assertIn("/api/healthz", text)

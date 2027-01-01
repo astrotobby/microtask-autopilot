@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-31",
+  "updated_at": "2027-01-01",
   "note": "User-confirmed browser sessions are recorded separately from API verification and from permission to automate platform actions.",
   "platforms": {
     "clickworker": {
@@ -181,6 +181,30 @@
       "authenticated_manual_review": "no",
       "automation_permitted": "discovery_only_human_submission",
       "health": "discovery_ready_submission_human_only"
+    },
+    "opire": {
+      "public_discovery": "public_rewards_list",
+      "authenticated_manual_review": "yes",
+      "automation_permitted": "discovery_only_human_submission",
+      "health": "discovery_ready_submission_human_only"
+    },
+    "algora": {
+      "public_discovery": "none",
+      "authenticated_manual_review": "no",
+      "automation_permitted": "none",
+      "health": "unavailable_or_prohibited"
+    },
+    "polar": {
+      "public_discovery": "none",
+      "authenticated_manual_review": "no",
+      "automation_permitted": "none",
+      "health": "unavailable_or_prohibited"
+    },
+    "onlydust": {
+      "public_discovery": "none",
+      "authenticated_manual_review": "no",
+      "automation_permitted": "none",
+      "health": "unavailable_or_prohibited"
     }
   }
 }

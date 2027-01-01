@@ -30,15 +30,15 @@ class FakeHttp:
             return 200, {"items": [{
                 "slug": "python-solver", "title": "Python exact solver", "description": "Write a Python solver.",
                 "status": "open", "acceptingSubmissions": True, "closed": None, "entryFeeUsd": 0,
-                "rewardAmount": 10, "deadline": "2027-01-01T00:00:00.000Z", "skills": ["Python"], "category": "Code",
+                "rewardAmount": 10, "deadline": "2027-12-31T00:00:00.000Z", "skills": ["Python"], "category": "Code",
             }, {
                 "slug": "paid-entry", "title": "Python paid entry solver", "description": "Write a Python solver.",
                 "status": "open", "acceptingSubmissions": True, "closed": None, "entryFeeUsd": 1.75,
-                "rewardAmount": 10, "deadline": "2027-01-01T00:00:00.000Z", "skills": ["Python"], "category": "Code",
+                "rewardAmount": 10, "deadline": "2027-12-31T00:00:00.000Z", "skills": ["Python"], "category": "Code",
             }, {
                 "slug": "bonded-entry", "title": "Python bonded solver", "description": "Write a Python solver.",
                 "status": "open", "acceptingSubmissions": True, "closed": None, "entryFeeUsd": 0, "bondUsd": 2.5,
-                "rewardAmount": 12, "deadline": "2027-01-01T00:00:00.000Z", "skills": ["Python"], "category": "Code",
+                "rewardAmount": 12, "deadline": "2027-12-31T00:00:00.000Z", "skills": ["Python"], "category": "Code",
             }]}
         if url.endswith("/requirements"):
             fee = 1.75 if "paid-entry" in url else 0
@@ -60,6 +60,8 @@ class FakeHttp:
         if url.startswith("https://bugcrowd.com/engagements.json"):
             return 200, {"engagements": []}
         if url == "https://immunefi.com/public-api/bounties.json":
+            return 200, []
+        if url == "https://api.opire.dev/rewards":
             return 200, []
         return 404, {"error": "unexpected " + url}
 
@@ -143,7 +145,7 @@ class ZeroSpendTests(unittest.TestCase):
         task = makefun.normalize({
             "slug": "paid-entry", "title": "Python paid entry solver", "description": "Write a Python solver.",
             "status": "open", "acceptingSubmissions": True, "entryFeeUsd": 1.75, "rewardAmount": 10,
-            "deadline": "2027-01-01T00:00:00.000Z", "skills": ["Python"], "category": "Code",
+            "deadline": "2027-12-31T00:00:00.000Z", "skills": ["Python"], "category": "Code",
         })
         result = autonomous_worker.run_lane1(self.conn, task, worker=lambda item: "x" * 50, http=http, store=self.store)
         self.assertEqual(result["status"], "skipped_nonzero_fee")
