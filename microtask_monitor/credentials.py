@@ -67,6 +67,12 @@ SPECS: dict[str, dict[str, Any]] = {
             "vault": (("immunefi", "handle"),),
         },
     },
+    "github": {
+        "token": {
+            "env": ("GITHUB_TOKEN", "GH_TOKEN"),
+            "vault": (("github", "token"),),
+        },
+    },
     "opentrain_ai": {
         "api_key": {
             "env": ("OPENTRAIN_API_KEY",),
@@ -96,6 +102,7 @@ STORE_TARGETS = {
     ("hackerone", "api_token"): "hackerone/api_token",
     ("bugcrowd", "api_token"): "bugcrowd/api_token",
     ("immunefi", "handle"): "immunefi/handle",
+    ("github", "token"): "github/token",
     ("llm_openrouter_saved", "api_key"): "llm_openrouter_saved/api_key",
 }
 

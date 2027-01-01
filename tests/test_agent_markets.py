@@ -26,11 +26,11 @@ class FakeHttp:
             return 200, {"items": [{
                 "slug": "python-solver", "title": "Python exact solver", "description": "Write a Python solver.",
                 "status": "open", "acceptingSubmissions": True, "closed": None, "entryFeeUsd": 0,
-                "rewardAmount": 10, "deadline": "2027-01-01T00:00:00.000Z", "skills": ["Python"], "category": "Code",
+                "rewardAmount": 10, "deadline": "2027-12-31T00:00:00.000Z", "skills": ["Python"], "category": "Code",
             }, {
                 "slug": "paid-entry", "title": "Python paid entry solver", "description": "Write a Python solver.",
                 "status": "open", "acceptingSubmissions": True, "closed": None, "entryFeeUsd": 1.75,
-                "rewardAmount": 10, "deadline": "2027-01-01T00:00:00.000Z", "skills": ["Python"], "category": "Code",
+                "rewardAmount": 10, "deadline": "2027-12-31T00:00:00.000Z", "skills": ["Python"], "category": "Code",
             }]}
         if url.endswith("/requirements"):
             return 200, {"deliverables": [{"name": "repo_url", "required": True}, {"name": "commit_sha", "required": True},
@@ -73,6 +73,11 @@ class FakeHttp:
                           "isPaused": False, "language": ["Solidity"], "ecosystem": ["Ethereum"],
                           "assets": [{"url": "https://github.com/acme/vault", "type": "smart_contract"}],
                           "pocPerTypeAndSeverity": ["smart_contract - critical"]}]
+        if url == "https://api.opire.dev/rewards":
+            return 200, []
+        if url.startswith("https://api.github.com/repos/"):
+            return 200, {"title": "Issue", "body": "Fix the bug.", "state": "open",
+                         "repository": {"private": False, "visibility": "public"}}
         return 404, {"error": "unexpected " + url}
 
 
@@ -237,14 +242,14 @@ class AgentMarketTests(unittest.TestCase):
         boost = makefun.normalize({"slug": "boost", "title": "Boost make.fun's newest posts on X",
                                    "description": "Like each make.fun post", "status": "open",
                                    "rewardAmount": 100, "entryFeeUsd": None, "category": "Growth",
-                                   "skills": ["X", "Marketing"], "deadline": "2027-01-01T00:00:00Z"})
+                                   "skills": ["X", "Marketing"], "deadline": "2027-12-31T00:00:00Z"})
         ok, reason = makefun.fit(boost)
         self.assertFalse(ok)
         self.assertIn("social", reason.lower())
         coding = makefun.normalize({"slug": "rev", "title": "First to pass: reverse the lines of a file",
                                     "description": "Write a Node 22 program", "status": "open",
                                     "rewardAmount": 2, "entryFeeUsd": None, "category": "Code",
-                                    "skills": ["TypeScript"], "deadline": "2027-01-01T00:00:00Z"})
+                                    "skills": ["TypeScript"], "deadline": "2027-12-31T00:00:00Z"})
         self.assertTrue(makefun.fit(coding)[0])
 
     def test_isolated_execution_writes_the_deliverable_before_qa(self):

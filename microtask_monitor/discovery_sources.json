@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-31",
+  "updated_at": "2027-01-01",
   "country_focus": "Kenya",
   "sources": [
     {
@@ -441,6 +441,50 @@
       "automated_fetch_enabled": false,
       "reason": "Official public task list. Execution stays gated while legal bundle 2026-12-draft-7 is draft.",
       "use": "Discovered by the local agent-market adapter, not by the hourly public RSS scan."
+    },
+    {
+      "id": "opire_rewards",
+      "platform_id": "opire",
+      "name": "Opire public rewards list",
+      "url": "https://api.opire.dev/rewards",
+      "source_type": "public_json_list",
+      "access_mode": "public_read",
+      "automated_fetch_enabled": false,
+      "reason": "Unauthenticated public rewards list. Claims and pull requests stay human-only.",
+      "use": "Discovered by the local agent-market adapter, not by the hourly public RSS scan."
+    },
+    {
+      "id": "algora_status",
+      "platform_id": "algora",
+      "name": "Algora terms and closed bounty board",
+      "url": "https://algora.io/terms",
+      "source_type": "policy_page",
+      "access_mode": "manual_review_required",
+      "automated_fetch_enabled": false,
+      "reason": "Terms prohibit automated access. The bounty board returned 404.",
+      "use": "Recorded status only. The adapter does not contact algora.io."
+    },
+    {
+      "id": "polar_status",
+      "platform_id": "polar",
+      "name": "Polar docs index",
+      "url": "https://polar.sh/docs/llms.txt",
+      "source_type": "policy_page",
+      "access_mode": "manual_review_required",
+      "automated_fetch_enabled": false,
+      "reason": "Issue funding was removed. Polar is not a bounty earning rail.",
+      "use": "Recorded status only."
+    },
+    {
+      "id": "onlydust_status",
+      "platform_id": "onlydust",
+      "name": "OnlyDust closed app",
+      "url": "https://app.onlydust.com/",
+      "source_type": "status_page",
+      "access_mode": "manual_review_required",
+      "automated_fetch_enabled": false,
+      "reason": "The app says OnlyDust Has Closed.",
+      "use": "Recorded status only."
     }
   ],
   "current_reviewed_roles": [

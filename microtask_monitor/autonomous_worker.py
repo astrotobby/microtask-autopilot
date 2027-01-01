@@ -24,6 +24,7 @@ Worker = Callable[[dict[str, Any]], str]
 LANE1 = ("make_fun", "dealwork", "superteam_earn")
 LANE2_HUMAN = ("superteam_earn",)
 LANE2_BOUNTY = ("hackerone", "bugcrowd", "immunefi")
+OSS_BOUNTY = ("algora", "opire", "polar", "onlydust")
 
 
 def payout_effort_roi(task: dict[str, Any]) -> float:
@@ -378,6 +379,24 @@ def cycle(conn, worker: Worker | None = None, http=None, store=None, limit: int 
     for program in bounty_rows[: max(8, limit)]:
         lane2_bounty.append({"platform_id": program["platform_id"], "external_id": program["external_id"],
                              **run_lane2_bounty(conn, program, http=http)})
+    oss_rows = [t for pid in OSS_BOUNTY for t in discovered["tasks"].get(pid, []) if t.get("fit")]
+    oss_packets = []
+    for task in oss_rows[: max(8, limit)]:
+        packet = {
+            "platform_id": task["platform_id"], "external_id": task["external_id"], "lane": "oss_bounty",
+            "title": task.get("title"), "url": task.get("url"), "status": "ready_for_owner",
+            "automatic_submission": False,
+            "reason": agent_earn.OSS_GATE.get(task["platform_id"]),
+            "checklist": [
+                "Review the GitHub issue yourself.",
+                "Do not let the engine post /try, /claim or open a pull request.",
+                "A quoted reward is not earnings.",
+            ],
+        }
+        with db.tx(conn):
+            _save_packet(conn, packet)
+        oss_packets.append({"platform_id": task["platform_id"], "external_id": task["external_id"],
+                            "ok": True, "status": "ready_for_owner", "packet": packet, "submitted": False})
     legal = None
     try:
         legal = taskmarket.legal_status(http)
@@ -389,6 +408,7 @@ def cycle(conn, worker: Worker | None = None, http=None, store=None, limit: int 
         "lane1": lane1,
         "lane2_human_only": lane2_human,
         "lane2_bounty": lane2_bounty,
+        "oss_bounty": oss_packets,
         "taskmarket": {"execution_allowed": False, "legal": legal,
                        "reason": "Taskmarket execution stays fail-closed while legal bundle 2026-12-draft-7 is draft"},
         "review_packets": list_packets(conn, 20),

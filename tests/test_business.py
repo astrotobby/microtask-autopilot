@@ -652,7 +652,7 @@ class PreservationTests(Base):
         self.assertEqual(db.user_version(self.conn), db.LATEST_VERSION)
         tables = {r[0] for r in self.conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         self.assertTrue({"assignments", "payments", "opportunities", "outreach_leads", "biz_leads", "biz_projects", "biz_invoices", "biz_audit", "employer_contacts", "employer_threads", "employer_messages"} <= tables)
-        self.assertEqual(len(policy.load_capabilities()), 30)
+        self.assertEqual(len(policy.load_capabilities()), 34)
 
     def test_business_modules_stay_within_their_bounds(self):
         for name in ("biz_config", "biz_proposals", "biz_projects", "biz_finance", "biz_portfolio", "biz_engine", "biz_api"):

@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-31",
+  "updated_at": "2027-01-01",
   "levels": [
     "PUBLIC_DISCOVERY_ALLOWED",
     "DOCUMENTED_API_ALLOWED",
@@ -2530,6 +2530,297 @@
       "api_account_access": [],
       "official_url": "https://immunefi.com/rules/",
       "official_domain": "immunefi.com"
+    },
+    {
+      "platform_id": "opire",
+      "name": "Opire",
+      "levels": [
+        "PUBLIC_DISCOVERY_ALLOWED"
+      ],
+      "public_discovery": "public_rewards_list",
+      "documented_api": {
+        "available": false,
+        "url": "https://docs.opire.dev/overview/getting-started",
+        "scope": "Public rewards list; no documented agent submission API"
+      },
+      "login_required": true,
+      "manual_task_access": true,
+      "permitted_automation": [
+        "opportunity_discovery"
+      ],
+      "prohibited_automation": [
+        "automated_claim",
+        "automated_evidence_submission",
+        "captcha_mfa_kyc_bypass",
+        "automated_application_submission"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "Stripe payout; Kenya cash-out unverified"
+      },
+      "payment_verification": {
+        "status": "documented_rail_kenya_cashout_unverified",
+        "note": "Developer receives 100% of the bounty; creator pays Opire 4%"
+      },
+      "last_policy_verified": "2027-01-01",
+      "policy_urls": [
+        "https://opire.dev/terms-of-service",
+        "https://docs.opire.dev/overview/getting-started",
+        "https://docs.opire.dev/overview/commands",
+        "https://docs.opire.dev/rewards/pricing"
+      ],
+      "notes": "Public discovery only. Claims and pull requests stay with the owner.",
+      "review": {
+        "reviewed_on": "2027-01-01",
+        "public_listing_interface": "Public rewards list",
+        "automation_clause": "On our platform, you can search through all available bounties based on technology, price, etc.",
+        "terms_read": [
+          "https://opire.dev/terms-of-service",
+          "https://docs.opire.dev/overview/getting-started",
+          "https://docs.opire.dev/overview/commands"
+        ],
+        "not_read_or_unavailable": [
+          "No official agent API or AI-automation clause was found."
+        ],
+        "findings": [
+          "On our platform, you can search through all available bounties based on technology, price, etc.",
+          "Terms last updated August 24, 2024 do not explicitly permit AI agents."
+        ]
+      },
+      "execution": {
+        "verified_on": "2027-01-01",
+        "discovery": "Public rewards list",
+        "instructions_retrieval": "GitHub issue body after public discovery",
+        "ai_assistance": {
+          "status": "unverified",
+          "note": "Silence is not permission"
+        },
+        "automated_discovery_of_task_instructions": true,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Open the GitHub issue",
+          "Submit a pull request yourself",
+          "Claim from the dashboard or /claim"
+        ]
+      },
+      "access_class": "official_api_permitted",
+      "access_note": "Public read-only discovery. Submission stays with you.",
+      "api_account_access": [],
+      "official_url": "https://opire.dev/terms-of-service",
+      "official_domain": "opire.dev"
+    },
+    {
+      "platform_id": "algora",
+      "name": "Algora",
+      "levels": [
+        "AUTOMATION_PROHIBITED",
+        "MANUAL_ONLY"
+      ],
+      "public_discovery": "none_platform_unavailable_or_prohibited",
+      "documented_api": {
+        "available": false,
+        "url": "https://algora.io/terms",
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": false,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "robots_spiders_scrapers"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "Not an open earning rail"
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "No live bounty payout rail"
+      },
+      "last_policy_verified": "2027-01-01",
+      "policy_urls": [
+        "https://algora.io/terms"
+      ],
+      "notes": "explicit_prohibition: Use any robot, spider, or other automatic device, process, or means to access Service for any purpose.",
+      "review": {
+        "reviewed_on": "2027-01-01",
+        "public_listing_interface": "No live bounty board",
+        "automation_clause": "explicit_prohibition: Use any robot, spider, or other automatic device, process, or means to access Service for any purpose.",
+        "terms_read": [
+          "https://algora.io/terms"
+        ],
+        "not_read_or_unavailable": [],
+        "findings": [
+          "Use any robot, spider, or other automatic device, process, or means to access Service for any purpose."
+        ]
+      },
+      "execution": {
+        "verified_on": "2027-01-01",
+        "discovery": "No live bounty discovery",
+        "instructions_retrieval": "Unavailable",
+        "ai_assistance": {
+          "status": "prohibited",
+          "note": "explicit_prohibition: Use any robot, spider, or other automatic device, process, or means to access Service for any purpose."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Do not automate this closed or prohibited surface"
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "explicit_prohibition: Use any robot, spider, or other automatic device, process, or means to access Service for any purpose.",
+      "api_account_access": [],
+      "official_url": "https://algora.io/terms",
+      "official_domain": "algora.io"
+    },
+    {
+      "platform_id": "polar",
+      "name": "Polar",
+      "levels": [
+        "MANUAL_ONLY",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none_platform_unavailable_or_prohibited",
+      "documented_api": {
+        "available": false,
+        "url": "https://polar.sh/docs/llms.txt",
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": false,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "robots_spiders_scrapers"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "Not an open earning rail"
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "No live bounty payout rail"
+      },
+      "last_policy_verified": "2027-01-01",
+      "policy_urls": [
+        "https://polar.sh/docs/llms.txt"
+      ],
+      "notes": "Polar removed issue funding; current docs list no funded GitHub-issue bounty feature.",
+      "review": {
+        "reviewed_on": "2027-01-01",
+        "public_listing_interface": "No live bounty board",
+        "automation_clause": "Polar removed issue funding; current docs list no funded GitHub-issue bounty feature.",
+        "terms_read": [
+          "https://polar.sh/docs/llms.txt"
+        ],
+        "not_read_or_unavailable": [],
+        "findings": [
+          "Polar removed issue funding; current docs list no funded GitHub-issue bounty feature."
+        ]
+      },
+      "execution": {
+        "verified_on": "2027-01-01",
+        "discovery": "No live bounty discovery",
+        "instructions_retrieval": "Unavailable",
+        "ai_assistance": {
+          "status": "unverified",
+          "note": "Polar removed issue funding; current docs list no funded GitHub-issue bounty feature."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Do not automate this closed or prohibited surface"
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "Polar removed issue funding; current docs list no funded GitHub-issue bounty feature.",
+      "api_account_access": [],
+      "official_url": "https://polar.sh/docs/llms.txt",
+      "official_domain": "polar.sh"
+    },
+    {
+      "platform_id": "onlydust",
+      "name": "OnlyDust",
+      "levels": [
+        "MANUAL_ONLY",
+        "UNVERIFIED"
+      ],
+      "public_discovery": "none_platform_unavailable_or_prohibited",
+      "documented_api": {
+        "available": false,
+        "url": "https://www.onlydust.com/terms",
+        "scope": null
+      },
+      "login_required": true,
+      "manual_task_access": false,
+      "permitted_automation": [],
+      "prohibited_automation": [
+        "automated_application_submission",
+        "automated_task_completion",
+        "automated_evidence_submission",
+        "robots_spiders_scrapers"
+      ],
+      "application_submission": "human_only",
+      "evidence_submission": "human_only",
+      "country_eligibility": {
+        "kenya": "unverified",
+        "note": "Not an open earning rail"
+      },
+      "payment_verification": {
+        "status": "unverified",
+        "note": "No live bounty payout rail"
+      },
+      "last_policy_verified": "2027-01-01",
+      "policy_urls": [
+        "https://www.onlydust.com/terms"
+      ],
+      "notes": "OnlyDust Has Closed. There is no live funded-issue board.",
+      "review": {
+        "reviewed_on": "2027-01-01",
+        "public_listing_interface": "No live bounty board",
+        "automation_clause": "OnlyDust Has Closed. There is no live funded-issue board.",
+        "terms_read": [
+          "https://www.onlydust.com/terms"
+        ],
+        "not_read_or_unavailable": [],
+        "findings": [
+          "OnlyDust Has Closed. There is no live funded-issue board."
+        ]
+      },
+      "execution": {
+        "verified_on": "2027-01-01",
+        "discovery": "No live bounty discovery",
+        "instructions_retrieval": "Unavailable",
+        "ai_assistance": {
+          "status": "unverified",
+          "note": "OnlyDust Has Closed. There is no live funded-issue board."
+        },
+        "automated_discovery_of_task_instructions": false,
+        "automated_task_execution_on_platform": false,
+        "automated_submission": false,
+        "manual_steps": [
+          "Do not automate this closed or prohibited surface"
+        ]
+      },
+      "access_class": "prohibited_or_unverified",
+      "access_note": "OnlyDust Has Closed. There is no live funded-issue board.",
+      "api_account_access": [],
+      "official_url": "https://www.onlydust.com/terms",
+      "official_domain": "onlydust.com"
     }
   ]
 }
